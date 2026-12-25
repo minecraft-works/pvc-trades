@@ -91,7 +91,7 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * black-and-white, so it doesn't compete with the selected shop (blue).
  * They are map markers, so they move with the zoom animation, at one size.
  * All dots (at most a few hundred shops) are on the map; where they would
- * overlap only the best deal shows, with a "+N" (shop-map-groups.ts).
+ * overlap only the best deal shows, stacked (shop-map-groups.ts).
  * @param map - Results map
  * @param options - Shops, world and click handler
  * @returns The grouped dots, and the layer that holds them
@@ -107,7 +107,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         if (!icon) {
             icon = leaflet().divIcon({
                 className: modifier ? `shop-dot-marker shop-dot-marker--${modifier}` : 'shop-dot-marker',
-                html: '<span class="shop-dot"></span><span class="shop-dot-more"></span>',
+                html: '<span class="shop-dot-more"></span><span class="shop-dot"></span>',
                 iconSize: [dotSize, dotSize],
                 iconAnchor: [half, half],
             });
@@ -159,7 +159,7 @@ const SELECTED_TILE = 'placed-marker--selected';
  * @returns The tile's content
  */
 function placedIcon(name: string, drawn: HTMLElement | undefined): HTMLElement {
-    const icon = renderToElement(html`<span class="placed-marker-picture" role="img" aria-label=${name}></span><span class="shop-dot-more"></span>`);
+    const icon = renderToElement(html`<span class="shop-dot-more"></span><span class="placed-marker-picture" role="img" aria-label=${name}></span>`);
     // A slot still on the map belongs to another tile (the same thing twice): this one draws its own
     if (drawn && !drawn.isConnected) { icon.querySelector('.placed-marker-picture')?.replaceWith(drawn); }
     return icon;
@@ -168,7 +168,7 @@ function placedIcon(name: string, drawn: HTMLElement | undefined): HTMLElement {
 /**
  * Add a tile for everything placed in this world: the thing itself (an item,
  * a picture) on a small framed tile, over the shop dots; where tiles would
- * overlap the first shows with a "+N", as the dots do. A tile is drawn only
+ * overlap the first shows stacked, as the dots do. A tile is drawn only
  * once it shows near the map's view: a far-off picture isn't fetched
  * @param map - Results map
  * @param options - Shops, world and click handler

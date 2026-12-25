@@ -326,7 +326,7 @@ the map there and select as the entry says
 **Every shop's dot sits on its spot, at one size, and never moves**, so
 zooming is smooth. Where dots would overlap at the current zoom, only the
 best deal among them shows (the lowest Deal %, the selected shop always),
-with a small **"+N"** for the shops behind it; those fade out, and fade in once
+stacked (a second dot peeking out behind it; a small "+N" until December 2026) for the shops behind it; those fade out, and fade in once
 the map is zoomed in far enough to set them apart (`map/shop-map-groups.ts`;
 collision hiding, as Mapbox and Google Maps place their symbols). Clicking a
 dot with a "+N" **selects its shop and flies in** (animated, 0.6 s) at most two zoom levels, at most
