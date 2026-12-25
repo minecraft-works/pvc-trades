@@ -178,22 +178,19 @@
     opacity: 0;
 }
 
-/* Results map (ADR-043): a shop's dot takes the colour of its best deal, kept
-   inside the white ring and a dark halo so it shows on grass and netherrack
-   alike. */
-.shop-dot-marker--good {
-    --deal-color: var(--color-good-deal);
+/* Results map (ADR-043): a player's shop is a white dot in a dark ring, an
+   admin shop a black one in a white ring, so the two tell apart on any
+   terrain; deals don't colour the dots. */
+.shop-dot-marker--player .shop-dot {
+    background: #fff;
+    border-color: #262626;
 }
 
-.shop-dot-marker--bad {
-    --deal-color: var(--color-bad-deal);
-}
-
-:is(.shop-dot-marker--good, .shop-dot-marker--bad) .shop-dot,
-:is(.shop-dot-marker--good, .shop-dot-marker--bad):hover .shop-dot {
-    background: var(--deal-color);
+.shop-dot-marker--admin .shop-dot,
+.shop-dot-marker--admin:hover .shop-dot {
+    background: var(--color-admin-shop);
     border-color: #fff;
-    box-shadow: 0 0 0 2px #262626;
+    box-shadow: 0 0 0 1px var(--color-admin-shop);
 }
 
 /* A place where an item was seen, not a shop: the selected shop's blue with
@@ -418,19 +415,16 @@
 }
 
 .map-legend-dot {
-    width: 10px;
-    height: 10px;
+    width: 12px;
+    height: 12px;
     border-radius: 50%;
-    background: #262626;
-    border: 2px solid #fff;
+    background: #fff;
+    border: 2px solid #262626;
 }
 
-.map-legend-dot--good {
-    background: var(--color-good-deal);
-}
-
-.map-legend-dot--bad {
-    background: var(--color-bad-deal);
+.map-legend-dot--admin {
+    background: var(--color-admin-shop);
+    border-color: #fff;
 }
 
 /* The Nearby circle and its centre: spawn, or me */

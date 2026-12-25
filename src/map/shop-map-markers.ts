@@ -55,7 +55,7 @@ export interface ShopMapMarkersOptions<S extends ShopLocation = ShopLocation> {
     readonly selected: S | undefined;
     /** Shops to show as clickable dots */
     readonly shops: readonly S[];
-    /** A modifier for a shop's dot, e.g. its deal (`shop-dot-marker--good`) */
+    /** A modifier for a shop's dot, e.g. what it is (`shop-dot-marker--admin`) */
     readonly dotModifier: (shop: S) => string;
     /** How to draw a placed thing, which shows as itself, not as a dot; undefined for a shop */
     readonly placedDraw?: (shop: S) => PlacedMark['draw'] | undefined;

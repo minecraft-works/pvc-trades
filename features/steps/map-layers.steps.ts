@@ -146,6 +146,26 @@ Then('the Layers menu\'s button and choices are at least 44 pixels tall', async 
     for (const height of heights) { expect(height).toBeGreaterThanOrEqual(44); }
 });
 
+When('I tap the {string} layer', async ({ page }, label: string) => {
+    await openLayers(page, true);
+    await page.locator(`${PANEL} .map-layer`, { hasText: new RegExp(`^${label}$`, 'u') }).tap();
+});
+
+Then('the map draws {int} player shop(s) and {int} admin shop(s)', async ({ page }, players: number, admins: number) => {
+    // Every shop has its marker, also one hidden behind an overlapping dot
+    await expect(page.locator('#map-container .shop-dot-marker--player')).toHaveCount(players);
+    await expect(page.locator('#map-container .shop-dot-marker--admin')).toHaveCount(admins);
+});
+
+Then('the player shops\' dots are white and the admin shops\' black', async ({ page }) => {
+    await expect(page.locator('#map-container .shop-dot-marker--player .shop-dot').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(page.locator('#map-container .shop-dot-marker--admin .shop-dot').first()).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+});
+
+Then('the map\'s legend reads {string} and {string}', async ({ page }, player: string, admin: string) => {
+    await expect(page.locator('#map-dialog .map-legend li')).toHaveText([player, admin]);
+});
+
 Then('the collectables\' filter is on {string}', async ({ page }, choice: string) => {
     await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toHaveText(new RegExp(`^${choice}`, 'u'));
 });

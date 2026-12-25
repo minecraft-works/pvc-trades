@@ -171,14 +171,16 @@ without each view knowing them.
 A player looking at what hangs in item frames asks where, and the Map tab
 is where the page answers where. So the Map view has **layers, each on or
 off apart**, chosen in its Layers menu (a button top right, where a modal
-map has its ✕; `map/map-layers-view.ts`): **Players**, **Shops** (the
-search's shops, coloured by their best deal) and one for each gallery
+map has its ✕; `map/map-layers-view.ts`): **Players**, **Player shops**
+and **Admin shops** (the search's shops, the server's apart from the
+players', `shopsOfLayers()`; one layer until December 2026, still stored as
+`shops`) and one for each gallery
 view, **Collectables** and **Art**, with the gallery's choice of where:
 **In shops** (each item at the search's shops that sell it, or take it),
 **Placed** (where players placed it) or **All** (both). Choosing where
 turns its layer on. The layers are remembered on the device
-(`stores/map-layers-store.ts`, not synced); at first Players and Shops are
-on and the galleries off, the map as it always was.
+(`stores/map-layers-store.ts`, not synced); at first Players and both shop
+layers are on and the galleries off, the map as it always was.
 
 A gallery layer **follows the search as its view does** (`createShownCheck`
 with the layer's choice): "buying coin" shows the coins on the map. A view
