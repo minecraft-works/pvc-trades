@@ -32,13 +32,11 @@ export interface ResultShop extends ShopLocation {
     readonly noun?: readonly [string, string];
 }
 
-/** The shops of the results, capped */
+/** The shops of the results */
 export interface ResultShops {
-    /** The first `maxShops` shops in the results' order */
+    /** Every shop in the results, in their order */
     readonly shops: readonly ResultShop[];
-    /** All shops in the results */
-    readonly total: number;
-    /** The shop at the focus location, if the results have one there (also past the cap) */
+    /** The shop at the focus location, if the results have one there */
     readonly focused: ResultShop | undefined;
 }
 
@@ -99,20 +97,18 @@ function toResultShop(
 }
 
 /**
- * Group the results by shop location
+ * Group the results by shop location: every shop of the results
  * @param results - Results in their shown order
  * @param getDeviation - A trade's Deal %, if known
- * @param maxShops - Most shops to keep (the first ones in the results' order)
  * @param focus - A shop to find among them, e.g. the one of a clicked row
- * @returns Shops with their trades and best deal, how many there were, and the focused shop
+ * @returns Shops with their trades and best deal, and the focused shop
  *
  * @example
- * aggregateResultShops(results, getDeviation, 300).shops[0]?.tone // 'good'
+ * aggregateResultShops(results, getDeviation).shops[0]?.tone // 'good'
  */
 export function aggregateResultShops(
     results: readonly FilterResult[],
     getDeviation: (trade: Trade) => DeviationResult | undefined,
-    maxShops: number,
     focus?: ShopPosition,
 ): ResultShops {
     const byLocation = new Map<string, { readonly first: Trade; readonly results: FilterResult[] }>();
@@ -121,12 +117,9 @@ export function aggregateResultShops(
         const group = byLocation.get(key);
         if (group) { group.results.push(result); } else { byLocation.set(key, { first: result.trade, results: [result] }); }
     }
-    const groups = [...byLocation.values()];
-    const shops = groups.slice(0, maxShops).map(group => toResultShop(group, getDeviation));
-    const focusIndex = focus ? groups.findIndex(({ first }) => positionKey(first) === positionKey(focus)) : -1;
-    const focusGroup = groups[focusIndex];
-    const focused = shops[focusIndex] ?? (focusGroup && toResultShop(focusGroup, getDeviation));
-    return { shops, focused, total: byLocation.size };
+    const shops = [...byLocation.values()].map(group => toResultShop(group, getDeviation));
+    const focused = focus && shops.find(shop => positionKey(shop) === positionKey(focus));
+    return { shops, focused };
 }
 
 /**

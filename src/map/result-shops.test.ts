@@ -27,33 +27,25 @@ describe('aggregateResultShops', () => {
     const results = [dear, full, cheap, unjudged, guess].map(trade => resultOf(trade));
 
     test('one shop per location, in the results\' order, with its trades', () => {
-        const { shops, total } = aggregateResultShops(results, trade => deviations.get(trade), 10);
-        expect(total).toBe(3);
+        const { shops } = aggregateResultShops(results, trade => deviations.get(trade));
         expect(shops.map(shop => shop.results.map(result => result.trade.resultName))).toEqual([['Dear', 'Cheap'], ['Full', 'Guess'], ['Unjudged']]);
     });
 
     test('a shop takes its best deal, leaving out full chests and estimates', () => {
-        const { shops } = aggregateResultShops(results, trade => deviations.get(trade), 10);
+        const { shops } = aggregateResultShops(results, trade => deviations.get(trade));
         expect(shops.map(shop => [shop.best?.percent, shop.tone])).toEqual([[-30, 'good'], [undefined, 'none'], [undefined, 'none']]);
-        expect(aggregateResultShops([resultOf(dear)], trade => deviations.get(trade), 10).shops[0]?.tone).toBe('bad');
+        expect(aggregateResultShops([resultOf(dear)], trade => deviations.get(trade)).shops[0]?.tone).toBe('bad');
     });
 
-    test('keeps the first shops up to the cap and counts them all', () => {
-        const { shops, total } = aggregateResultShops(results, trade => deviations.get(trade), 2);
-        expect(shops).toHaveLength(2);
-        expect(total).toBe(3);
-    });
-
-    test('finds the focused shop among the shops, past the cap, or not at all', () => {
+    test('finds the focused shop among the shops, or not at all', () => {
         const getDeviation = deviations.get.bind(deviations);
-        const within = aggregateResultShops(results, getDeviation, 10, { x: 100, y: 64, z: 0, world: 'world' });
+        const within = aggregateResultShops(results, getDeviation, { x: 100, y: 64, z: 0, world: 'world' });
         expect(within.focused).toBe(within.shops[1]);
         // The world's spelling doesn't matter
-        const past = aggregateResultShops(results, getDeviation, 2, { x: 200, y: 64, z: 0, world: 'the_nether' });
-        expect(past.shops).not.toContain(past.focused);
-        expect(past.focused?.results.map(result => result.trade.resultName)).toEqual(['Unjudged']);
-        expect(aggregateResultShops(results, getDeviation, 10, { x: 0, y: 65, z: 0, world: 'world' }).focused).toBeUndefined();
-        expect(aggregateResultShops(results, getDeviation, 10).focused).toBeUndefined();
+        const nether = aggregateResultShops(results, getDeviation, { x: 200, y: 64, z: 0, world: 'the_nether' });
+        expect(nether.focused).toBe(nether.shops[2]);
+        expect(aggregateResultShops(results, getDeviation, { x: 0, y: 65, z: 0, world: 'world' }).focused).toBeUndefined();
+        expect(aggregateResultShops(results, getDeviation).focused).toBeUndefined();
     });
 });
 

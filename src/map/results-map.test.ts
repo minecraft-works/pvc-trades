@@ -18,7 +18,7 @@ function noDeviation(): DeviationResult | undefined {
 }
 
 const view = (shops: readonly ResultShop[], overrides: Partial<ResultsMapView> = {}): ResultsMapView => ({
-    search: '', shops, total: shops.length, getDeviation: noDeviation, nearby: undefined, ...overrides,
+    search: '', shops, getDeviation: noDeviation, nearby: undefined, ...overrides,
 });
 
 describe('getResultsCenter', () => {
@@ -71,7 +71,7 @@ describe('describeResults', () => {
     test('counts the world\'s shops', () => {
         const shops = [shop(0, 0, 'world'), shop(5, 5, 'world_nether'), shop(9, 9, 'world_nether')];
         expect(describeResults(view(shops), 'overworld')).toBe('Overworld: 1 shop');
-        expect(describeResults(view(shops, { total: 400 }), 'the_nether')).toBe('Nether: 2 shops');
+        expect(describeResults(view(shops), 'the_nether')).toBe('Nether: 2 shops');
     });
 
     test('counts the layers\' items after the shops, by what they are, here and in the title', () => {
@@ -99,8 +99,8 @@ describe('describeResultsTitle', () => {
         expect(describeResultsTitle(view(shops.slice(1), { search: 'by ValeriaShares' }))).toBe('By ValeriaShares: 1 shop');
     });
 
-    test('says when there is no search, and when the map shows only the first shops', () => {
-        expect(describeResultsTitle(view([shop(0, 0, 'world')], { total: 812 }))).toBe('All results: the first 1 of 812 shops');
+    test('says when there is no search', () => {
+        expect(describeResultsTitle(view([shop(0, 0, 'world'), shop(5, 5, 'world')]))).toBe('All results: 2 shops');
     });
 });
 
