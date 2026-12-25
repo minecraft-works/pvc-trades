@@ -96,10 +96,14 @@ they count in the prices as one independent shop (ADR-024, section 3).
 
 The button only helps a player who opens the right shopkeeper, and server
 shops the mapper missed kept going unnoticed. So the mod points them out: a
-mob with a name tag and no AI (as the Shopkeepers plugin's are), in sight
+mob without AI (as the Shopkeepers plugin's are; natural mobs and pets always
+have AI, and a shopkeeper may show no name tag, such as a spider at spawn),
 within the deals distance, where no shop the website knows stands, gets a
 black square over its head: the route marker's square, in a colour no world
-has, so it never reads as a stop. It shows only where the button
+has, so it never reads as a stop. Like the route marker it shows through
+walls: low shopkeepers behind counters were missed by a line of sight, and a
+shop hidden in a building is one to find (shop places are public on the
+website anyway). It shows only where the button
 would (paired, on the trade server, the shop deals in) and has its own
 setting.
 
@@ -111,7 +115,9 @@ the mod already fetches every 10 minutes, no extra request. The button uses the
 same list, so it no longer offers to report an empty player shop, which the
 shops Worker would leave out anyway. Villagers named "Lobotomite" (the
 server's villager optimisation freezes them) are no shop and are left out;
-a shop the player reported stops being pointed out at once.
+a shop the player reported stops being pointed out at once. The button follows
+the same rule, and names a shopkeeper without a name tag by its trade window's
+title. `/pvctrades shopkeepers` says why each mob around is marked or not.
 
 ### 5. Threat model: trusted accounts are moderators (2026-12)
 
