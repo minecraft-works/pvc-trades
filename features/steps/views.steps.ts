@@ -428,8 +428,8 @@ Then('the Map view is zoomed in as I left it', async ({ page }) => {
 });
 
 When('I pick a shop on the Map view', async ({ page }) => {
-    // A shop's own dot: no "+N" (that zooms in)
-    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').filter({ hasNot: page.locator('.shop-dot-more:not(:empty)') }).first().click();
+    // A shop's own dot: not stacked (that zooms in)
+    await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden):not([data-behind])').first().click();
 });
 
 Then('a shop is selected on the Map view', async ({ page }) => {

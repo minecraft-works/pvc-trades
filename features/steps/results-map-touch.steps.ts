@@ -66,7 +66,7 @@ async function tapDot(page: Page, dot: Locator): Promise<void> {
 }
 
 When('I tap the dot for {int} shops', async ({ page }, count: number) => {
-    await tapDot(page, page.locator(SHOWN_DOT).filter({ has: page.locator('.shop-dot-more', { hasText: `+${String(count - 1)}` }) }));
+    await tapDot(page, page.locator(`#map-container .shop-dot-marker[data-behind="${String(count - 1)}"]:not(.shop-dot-marker--hidden)`));
 });
 
 When('I tap the shop {string} on the map', async ({ page }, name: string) => {

@@ -147,11 +147,16 @@
    white ring on dark ground). The 22 px marker is the click area, the dot
    12 px inside it, the same at every zoom: nothing moves or grows while the
    map zooms (shop-map-groups.ts). */
+.shop-dot-marker {
+    --dot-fill: #262626;
+    --dot-ring: #fff;
+}
+
 .shop-dot-marker .shop-dot {
     position: absolute;
     inset: 5px;
-    background: #262626;
-    border: 2px solid #fff;
+    background: var(--dot-fill);
+    border: 2px solid var(--dot-ring);
     border-radius: 50%;
     transition:
         transform 0.15s cubic-bezier(0, 0, 0.25, 1),
@@ -181,21 +186,36 @@
 /* Results map (ADR-043): a player's shop is a white dot in a dark ring, an
    admin shop a black one in a white ring, so the two tell apart on any
    terrain; deals don't colour the dots. */
-.shop-dot-marker--player .shop-dot {
-    background: #fff;
-    border-color: #262626;
+.shop-dot-marker--player {
+    --dot-fill: #fff;
+    --dot-ring: #262626;
+}
+
+.shop-dot-marker--admin {
+    --dot-fill: var(--color-admin-shop);
+    --dot-ring: #fff;
 }
 
 .shop-dot-marker--admin .shop-dot,
 .shop-dot-marker--admin:hover .shop-dot {
-    background: var(--color-admin-shop);
-    border-color: #fff;
+    background: var(--dot-fill);
+    border-color: var(--dot-ring);
     box-shadow: 0 0 0 1px var(--color-admin-shop);
 }
 
 /* A place where an item was seen, not a shop: the selected shop's blue with
    its halo, larger, and a ring that pulses three times as the map opens, so
    each shows on busy terrain (map art at spawn) */
+.shop-dot-marker--place {
+    --dot-fill: var(--color-map-marker);
+    --dot-ring: #fff;
+}
+
+.shop-dot-marker--place > .shop-dot-more {
+    inset: 2px;
+    border-width: 3px;
+}
+
 .shop-dot-marker--place .shop-dot {
     inset: 2px;
     background: var(--color-map-marker);
@@ -278,25 +298,32 @@
     image-rendering: pixelated;
 }
 
-/* How many shops hide behind a dot: "+3" at its top right; a click zooms in on them */
+/* Shops hidden behind a dot: it shows stacked, a second dot of its kind
+   peeking out behind it at the top right; a click zooms in on them. No
+   count: on a busy map the numbers were clutter */
 .shop-dot-more {
     position: absolute;
-    bottom: 62%;
-    left: 78%;
-    min-width: 14px;
-    height: 13px;
-    padding: 0 3px;
-    font: 700 0.55rem/11px var(--font-mono);
-    text-align: center;
-    color: #262626;
-    background: #fff;
-    border: 1px solid #262626;
-    border-radius: 999px;
+    inset: 5px;
+    display: none;
+    background: var(--dot-fill);
+    border: 2px solid var(--dot-ring);
+    border-radius: 50%;
+    opacity: 0.8;
+    transform: translate(3px, -3px);
     pointer-events: none;
 }
 
-.shop-dot-more:empty {
-    display: none;
+[data-behind] > .shop-dot-more {
+    display: block;
+}
+
+/* A placed thing's tile stacks as a tile */
+.placed-marker > .shop-dot-more {
+    inset: 2px;
+    background: color-mix(in srgb, var(--color-bg) 85%, transparent);
+    border-color: #fff;
+    border-radius: 6px;
+    transform: translate(4px, -4px);
 }
 
 /* The shops behind a dot that zooming can't set apart, to pick one */

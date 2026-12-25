@@ -144,19 +144,29 @@ Given('the app is loaded with elytra shops at spawn and one far away', async ({ 
 const SHOWN_DOT = '#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)';
 
 /**
- * The dot that shows for a number of shops: it and a "+N" for those behind it
+ * The dot that shows for a number of shops: stacked, the others behind it
  * @param page
  * @param count
  */
 const groupDot = (page: Page, count: number): Locator =>
-    page.locator(SHOWN_DOT).filter({ has: page.locator('.shop-dot-more', { hasText: `+${String(count - 1)}` }) });
+    page.locator(`#map-container .shop-dot-marker[data-behind="${String(count - 1)}"]:not(.shop-dot-marker--hidden)`);
+
+Then('the results map shows the dot for {int} shops stacked, without a count', async ({ page }, count: number) => {
+    const dot = groupDot(page, count);
+    await expect(dot.locator('.shop-dot-more')).toBeVisible();
+    await expect(dot).toHaveText('');
+    const [front, back] = await Promise.all([dot.locator('.shop-dot').boundingBox(), dot.locator('.shop-dot-more').boundingBox()]);
+    // The one behind peeks out at the top right
+    expect((back?.x ?? 0) - (front?.x ?? 0)).toBeGreaterThan(1);
+    expect((front?.y ?? 0) - (back?.y ?? 0)).toBeGreaterThan(1);
+});
 
 Then('the results map shows a dot for {int} shops', async ({ page }, count: number) => {
     await expect(groupDot(page, count)).toHaveCount(1);
 });
 
 Then('the results map shows no grouped dot', async ({ page }) => {
-    await expect(page.locator('#map-container .shop-dot-more:not(:empty)')).toHaveCount(0);
+    await expect(page.locator('#map-container [data-behind]:not(.shop-dot-marker--hidden)')).toHaveCount(0);
 });
 
 When('I click the dot for {int} shops', async ({ page }, count: number) => {
