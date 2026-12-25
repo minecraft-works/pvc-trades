@@ -205,7 +205,7 @@ function leave(app: App, state: ViewsState): void {
 }
 
 /**
- * A step on the shown view's map (a shop picked, a group opened): one more
+ * A step on the shown view's map (a shop picked, the shop put away): one more
  * history entry of this visit with what it shows, so Back returns to the one before
  * @param shown - What the map shows after the step: the selected shop, the spread group
  */

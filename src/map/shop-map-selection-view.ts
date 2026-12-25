@@ -1,6 +1,7 @@
 /**
  * What the shop map dialog keeps between its sessions, and what is selected
- * on it: a shop (its pin and details), a player, or nothing; and where the
+ * on it: a shop (its pin and details), a player, or nothing (a click on the
+ * map's ground); and where the
  * Map view's map looked, so it looks there
  * again when shown again and when Back or Forward returns to an entry
  * (ADR-058). Lazy, with the map.
@@ -88,11 +89,12 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
 }
 
 /**
- * Select no shop: the map's summary shows again
+ * Select no shop and no player: the map's summary shows again, and the card goes
+ * (a click on the map's ground, or Back to an entry without a shop)
  * @param state - The dialog's state
  * @param shown - What the map shows
  */
-function deselect(state: MapDialogState, shown: ShownMap): void {
+export function deselect(state: MapDialogState, shown: ShownMap): void {
     state.selected = undefined;
     state.player = undefined;
     state.session?.players.select(undefined);

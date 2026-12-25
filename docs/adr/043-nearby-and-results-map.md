@@ -123,8 +123,16 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   one, `map/dot-groups.ts`, pure): only the best deal shows, with a "+N" for
   the shops behind it, which fade in as the map zooms in
   (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
-  flies in at most two zoom levels; shops on one spot are listed to pick
-  from (ADR-058 §4).- The **shops are the point**: player markers stack beneath the shop dots
+  selects its shop and flies in at most two zoom levels; shops on one spot
+  are listed to pick from (ADR-058 §4).
+- **A click selects what it is on, a click on the ground selects nothing**:
+  every dot click (a "+N" too) shows its shop's card, and a click on the
+  map where no marker is puts the card away (a step on the Map view, so Back
+  brings it back). A "+N" click used to fly in only, so the card kept the
+  shop picked before (often far away), and nothing but Back put it away; on
+  a phone, where most dots carry a "+N", tapping other shops seemed to do
+  nothing.
+- The **shops are the point**: player markers stack beneath the shop dots
   (and the Nearby origin, which sits on the spawn's admin shops) and shrink
   to faint dots, named on hover; the rim markers fade too. Both are a
   neutral grey in a dark ring, the reverse of a shop dot, so no player reads

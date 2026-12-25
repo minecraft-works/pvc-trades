@@ -32,7 +32,7 @@ import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
 import { addNearbyCircle, describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
-import { looksAt, type MapDialogState, readLook, readView, restoreEntry, selectShop } from './shop-map-selection-view.js';
+import { deselect, looksAt, type MapDialogState, readLook, readView, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -56,7 +56,7 @@ export interface ShopMapDialogDependencies {
     showShopTrades: (filter: ShopFilter) => void;
     /** The shops of the current results, for the results map; with a focus, also the shop there */
     getResultsView: (focus?: ShopPosition) => ResultsMapView;
-    /** A step on the Map view's map Back undoes (a shop picked, a group opened): a history entry with what it shows */
+    /** A step on the Map view's map Back undoes (a shop picked, the shop put away): a history entry with what it shows */
     step: (entry: MapStep) => void;
     /** Where the Map view's map looks now and the shop selected, kept in its history entry (zooming and moving are no steps) */
     note: (shown: MapViewEntry) => void;
@@ -563,9 +563,9 @@ interface SessionContext {
 }
 
 /**
- * Start a map session once Leaflet is in: on the Map view a picked shop and
- * a "+N" flight are steps Back undoes, and where the map looks is kept in
- * its history entry
+ * Start a map session once Leaflet is in: on the Map view a picked shop (a
+ * "+N" dot too) and the shop put away (a click on the ground) are steps Back
+ * undoes, and where the map looks is kept in its history entry
  * @param context - The dialog and what the map shows
  * @param run - Ends the session when aborted; the player feed
  * @param run.signal - Ends the session when aborted
@@ -583,14 +583,26 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
     };
     state.session = startMapSession(elements, content, {
         ...run,
-        // Made before the map pans; zooming and moving are no steps
-        onSelectShop: (shop) => {
-            if (shop.draw && openPlaced(shop, inPage, deps)) { return; }
+        // Made before the map pans or flies in on the shops behind the dot; zooming and moving are no steps
+        onSelectShop: (shop, { pan }) => {
+            if (shop.draw) {
+                // A placed thing's "+N" only flies in (a step Back undoes): which one to open is picked once they stand apart
+                if (!pan) {
+                    if (inPage) { step({ shop: state.selected && placeOf(state.selected) }); }
+                    return;
+                }
+                if (openPlaced(shop, inPage, deps)) { return; }
+            }
             if (inPage) { step({ shop: placeOf(shop) }); }
             // What the map shows now: it changes in place (the layers, a refresh)
-            selectShop(state, shop, state.shown?.content ?? content);
+            selectShop(state, shop, state.shown?.content ?? content, pan);
         },
-        onOpenGroup: inPage ? () => { step({ shop: state.selected && placeOf(state.selected) }); } : undefined,
+        onGroundClick: () => {
+            const { shown } = state;
+            if (!shown || (state.selected === undefined && state.player === undefined)) { return; }
+            if (inPage) { step({}); }
+            deselect(state, shown);
+        },
         onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
