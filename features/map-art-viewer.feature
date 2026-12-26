@@ -171,3 +171,14 @@ Feature: The Map Art viewer
     And I tap the photo "Sunset"
     And I show the viewer's older places
     Then the viewer's details hold all they list
+
+  @map-art
+  Scenario: A photo zooms in to a fixed size of a map pixel and back
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Sunset"
+    And I press "+" in the viewer
+    Then the viewer's picture is zoomed in
+    When I press "0" in the viewer
+    Then the viewer's picture is fitted
