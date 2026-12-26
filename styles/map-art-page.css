@@ -641,6 +641,8 @@
     display: grid;
     place-items: center;
     min-height: 0;
+    overflow: hidden;
+    touch-action: none;
     container-type: size;
 }
 
@@ -648,6 +650,7 @@
 .map-art-viewer-frame {
     width: min(100cqw - 128px, (100cqh - 96px) * var(--ratio));
     aspect-ratio: var(--ratio);
+    will-change: transform;
 }
 
 .map-art-viewer-picture {
@@ -661,6 +664,7 @@
 .map-art-viewer-close,
 .map-art-viewer-step {
     position: absolute;
+    z-index: 1;
     color: #fff;
     background: rgb(255 255 255 / 8%);
     border-radius: 50%;
@@ -1065,4 +1069,33 @@
     .map-art-arrange-ghost {
         scale: none;
     }
+}
+
+/* Zoom (map-art-viewer-zoom.ts): the picture pans and zooms inside the stage; the badge says how large a map pixel is */
+.map-art-viewer-stage--zoomed {
+    cursor: grab;
+}
+
+.map-art-viewer-stage--zoomed:active {
+    cursor: grabbing;
+}
+
+.map-art-viewer-zoom {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    z-index: 1;
+    translate: -50% 0;
+    padding: 4px 10px;
+    color: #fff;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    background: rgb(255 255 255 / 12%);
+    border: none;
+    border-radius: 999px;
+}
+
+.map-art-viewer-zoom:hover {
+    background: rgb(255 255 255 / 22%);
 }

@@ -28,6 +28,7 @@ import type { Trade } from '../types.js';
 import { type CardActions, pictureRatio, pictureTemplate, pictureTitle } from './map-art-cards.js';
 import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { describeSales } from './map-art-sales.js';
+import { listenForZoom, resetZoom, zoomKey } from './map-art-zoom-view.js';
 import { stackOf } from './map-art-stacks.js';
 
 /** What the viewer shows, and how */
@@ -292,6 +293,7 @@ function viewerTemplate(picture: GalleryPicture, current: ViewerState): Template
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
             ${keyed(frameKey, html`<div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>`)}
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
+            <button type="button" class="map-art-viewer-zoom" title="Back to fitted (0)" aria-label="Zoom: back to fitted" hidden></button>
             ${copiesTemplate(current)}
         </div>
         ${keyed(picture.hash, infoTemplate(picture, current))}`;
@@ -308,6 +310,8 @@ function draw(current: ViewerState): void {
     renderTemplate(viewerTemplate(picture, current), dialog);
     const canvas = dialog.querySelector('canvas.map-art-viewer-picture:not([data-painted])');
     if (!(canvas instanceof HTMLCanvasElement)) { return; }
+    // A picture of its own: fitted again
+    resetZoom(dialog);
     if (current.marking) {
         // The original against every copy; a copy against the original
         const [front, ...copies] = stackShown(current);
@@ -336,9 +340,12 @@ function arrowStep(key: string): { readonly copies: boolean; readonly step: numb
  */
 function onKeyDown(event: KeyboardEvent): void {
     const arrow = arrowStep(event.key);
-    if (!state || !arrow || event.defaultPrevented) { return; }
+    if (!state || event.defaultPrevented) { return; }
     const { target } = event;
     if (!(target instanceof Node) || !(target === document.body || state.dialog.contains(target))) { return; }
+    // + - 0 zoom the picture
+    if (zoomKey(state.dialog, event)) { event.preventDefault(); return; }
+    if (!arrow) { return; }
     // Up and down scroll the panel unless the photo is a stack
     if (arrow.copies && stackShown(state).length < 2) { return; }
     event.preventDefault();
@@ -360,6 +367,7 @@ export function openViewer(request: ViewerRequest): void {
     if (dialog.dataset['listening'] !== 'true') {
         dialog.dataset['listening'] = 'true';
         document.addEventListener('keydown', onKeyDown);
+        listenForZoom(dialog);
         dialog.addEventListener('close', () => { state = undefined; });
         // Escape and the backdrop close it as its ✕ does: its history entry ends
         setupDialogBackdropClose(dialog, () => { state?.request.dismiss(); });

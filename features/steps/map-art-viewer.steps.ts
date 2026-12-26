@@ -125,3 +125,17 @@ Then('the viewer\'s details hold all they list', async ({ page }) => {
     const [box, last] = await Promise.all([info.boundingBox(), info.locator('.map-art-card-section').last().boundingBox()]);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual((last?.y ?? 0) + (last?.height ?? 0));
 });
+
+When('I press {string} in the viewer', async ({ page }, key: string) => {
+    await page.keyboard.press(key);
+});
+
+Then("the viewer's picture is zoomed in", async ({ page }) => {
+    await expect(page.locator(`${VIEWER} .map-art-viewer-zoom`)).toBeVisible();
+    await expect(page.locator(`${VIEWER} .map-art-viewer-frame`)).toHaveCSS('transform', /matrix/u);
+});
+
+Then("the viewer's picture is fitted", async ({ page }) => {
+    await expect(page.locator(`${VIEWER} .map-art-viewer-zoom`)).toBeHidden();
+    await expect(page.locator(`${VIEWER} .map-art-viewer-frame`)).toHaveCSS('transform', 'none');
+});
