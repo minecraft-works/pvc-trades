@@ -435,6 +435,8 @@ export default tseslint.config(
             'src/map-art/map-art-arrange-mode.ts',
             'src/map-art/map-art-arrange-api.ts',
             'src/map-art/map-art-viewer.ts',
+            // The viewer's zoom and pan: a picture's view and the pointers on it
+            'src/map-art/map-art-zoom-view.ts',
             'src/map-art/map-art-sort-menu.ts',
             // Groups made by hand: dragging photos between groups
             'src/map-art/map-art-group-edit.ts',
@@ -516,6 +518,7 @@ export default tseslint.config(
             'src/map-art/map-art-sort.ts',
             'src/map-art/map-art-stacks.ts',
             'src/map-art/map-art-twins.ts',
+            'src/map-art/map-art-zoom.ts',
             'src/contracts/map-colors.ts',
             'src/collectables/collectable-items.ts',
             'src/collectables/collectables-page-state.ts',
