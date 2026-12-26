@@ -141,7 +141,7 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
         for (const entry of entries) {
             if (!entry.isIntersecting || !(entry.target instanceof HTMLCanvasElement)) { continue; }
             observer?.unobserve(entry.target);
-            paint(entry.target, pictures, historyUrl);
+            void paint(entry.target, pictures, historyUrl);
         }
     }, { rootMargin: '400px 0px' });
     for (const canvas of body.querySelectorAll(canvases)) { observer.observe(canvas); }
@@ -477,8 +477,8 @@ function viewerRequest(app: App, page: HTMLElement, listed: readonly GalleryPict
         index: front ? Math.max(0, listed.indexOf(front)) : 0,
         copy: front ? Math.max(0, stackOf(front).findIndex(({ hash }) => hash === shownHash)) : 0,
         arrangeable: canArrange(),
-        paint: (canvas) => { paint(canvas, everyPhoto, historyUrl); },
-        paintMarked: (canvas, shown, others) => { void paintDifferences(canvas, { shown, others }, historyUrl); },
+        paint: canvas => paint(canvas, everyPhoto, historyUrl),
+        paintMarked: (canvas, shown, others) => paintDifferences(canvas, { shown, others }, historyUrl),
         dismiss: () => { viewer?.dismiss(); },
         moved: (shown) => {
             const entry = readViewerEntry(history.state);

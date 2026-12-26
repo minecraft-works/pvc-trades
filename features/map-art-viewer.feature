@@ -146,9 +146,11 @@ Feature: The Map Art viewer
     When I open the Map Art page
     And I open the photo "Chess"
     Then the viewer says its picture could not be loaded
+    And the viewer's download button is disabled
     When I go to the next photo
     Then the viewer shows "Sunset"
     And the picture is drawn in the game's colours
+    And the viewer's download button is enabled
 
   @map-art @touch
   Scenario: On a touch screen the viewer is all taps, with large buttons
@@ -171,6 +173,22 @@ Feature: The Map Art viewer
     And I tap the photo "Sunset"
     And I show the viewer's older places
     Then the viewer's details hold all they list
+
+  @map-art
+  Scenario: A photo can be downloaded as a PNG
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Sunset"
+    Then clicking the viewer's download button saves "Sunset.png"
+
+  @map-art @keyboard
+  Scenario: A photo can be downloaded with the keyboard
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Sunset" with the keyboard
+    Then pressing Enter on the viewer's download button saves "Sunset.png"
 
   @map-art
   Scenario: A photo zooms in to a fixed size of a map pixel and back
