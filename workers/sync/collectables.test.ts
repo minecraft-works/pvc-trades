@@ -69,6 +69,7 @@ describe('POST /collectables', () => {
         expect(items[1]).toMatchObject({
             type: 'LINGERING_POTION',
             name: 'Dose of Rotten Cats',
+            color: 2_668_680,
             effects: [
                 { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 },
                 { id: 'minecraft:haste', amplifier: 0, duration: 60 },

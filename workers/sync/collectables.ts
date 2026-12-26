@@ -65,11 +65,13 @@ interface Reporter { readonly by: string; readonly isTrusted: boolean; readonly 
 function itemStatement(database: D1Database, keyed: Keyed, reporter: Reporter): D1PreparedStatement {
     const { key, item } = keyed;
     const { by, isTrusted, now } = reporter;
-    return database.prepare(`INSERT INTO collectable (key, type, name, lore, enchant, effects, account, first_at, last_at, pending)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)
-        ON CONFLICT (key) DO UPDATE SET account = excluded.account, last_at = excluded.last_at, pending = excluded.pending
+    return database.prepare(`INSERT INTO collectable (key, type, name, lore, enchant, effects, color, account, first_at, last_at, pending)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)
+        ON CONFLICT (key) DO UPDATE SET
+            color = CASE WHEN excluded.color >= 0 THEN excluded.color ELSE collectable.color END,
+            account = excluded.account, last_at = excluded.last_at, pending = excluded.pending
         WHERE excluded.pending = 0 OR collectable.pending = 1`)
-        .bind(key, item.type, item.name, JSON.stringify(item.lore), JSON.stringify(item.enchant), JSON.stringify(item.effects), by, now, isTrusted ? 0 : 1);
+        .bind(key, item.type, item.name, JSON.stringify(item.lore), JSON.stringify(item.enchant), JSON.stringify(item.effects), item.color ?? -1, by, now, isTrusted ? 0 : 1);
 }
 
 /**

@@ -271,6 +271,14 @@
     image-rendering: pixelated;
 }
 
+/* Tinted texture layer (e.g. potion_overlay): multiplied by its RGB colour and masked to its pixels */
+.item-icon-layer--tinted {
+    background-blend-mode: multiply;
+    mask-position: top;
+    mask-repeat: no-repeat;
+    mask-size: 100% auto;
+}
+
 /* Without its texture: the item's first letter, on show like the item would be */
 .item-icon-letter {
     display: grid;

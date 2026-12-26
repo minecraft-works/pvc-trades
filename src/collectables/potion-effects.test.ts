@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatEffectName, formatPotionEffect } from './potion-effects.js';
+import { formatEffectName, formatPotionEffect, potionTint } from './potion-effects.js';
 
 describe('formatEffectName', () => {
     test('strips namespace and title-cases words', () => {
@@ -22,5 +22,22 @@ describe('formatPotionEffect', () => {
         expect(formatPotionEffect({ id: 'minecraft:speed', amplifier: 1, duration: -1 })).toBe('Speed II (\u221E)');
         expect(formatPotionEffect({ id: 'minecraft:instant_health', amplifier: 1, duration: 1 })).toBe('Instant Health II');
         expect(formatPotionEffect({ id: 'minecraft:regeneration', amplifier: 0, duration: 1800 })).toBe('Regeneration (01:30)');
+    });
+});
+
+describe('potionTint', () => {
+    test('uses the explicit RGB colour when provided', () => {
+        expect(potionTint([], 0x28_B8_88)).toBe('#28b888');
+        expect(potionTint([{ id: 'minecraft:haste', amplifier: 0, duration: 60 }], 0x00_0F_A0)).toBe('#000fa0');
+    });
+
+    test('blends vanilla effect colours weighted by amplifier + 1 when no explicit colour is set', () => {
+        expect(potionTint([{ id: 'minecraft:haste', amplifier: 0, duration: 60 }])).toBe('#d9c043');
+        expect(potionTint([
+            { id: 'minecraft:instant_health', amplifier: 0, duration: 1 },
+            { id: 'minecraft:speed', amplifier: 1, duration: 60 },
+        ])).toBe('#75a9b6');
+        expect(potionTint([])).toBeUndefined();
+        expect(potionTint([{ id: 'minecraft:unknown_effect', amplifier: 0, duration: 60 }])).toBeUndefined();
     });
 });

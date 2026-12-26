@@ -164,6 +164,8 @@ const CollectableItemSchema = v.object({
     enchant: v.optional(v.record(EnchantmentIdSchema, v.pipe(Integer, v.minValue(1), v.maxValue(255))), {}),
     /** Custom potion effects (vote potions and other server potions); empty for none */
     effects: v.optional(v.pipe(v.array(PotionEffectSchema), v.maxLength(SYNC_LIMITS.MAX_EFFECTS)), []),
+    /** Potion liquid RGB colour (0x000000–0xFFFFFF), from `potion_contents` */
+    color: v.optional(v.pipe(Integer, v.minValue(0), v.maxValue(0xFF_FF_FF))),
 });
 
 /** A block in a world: where an item frame or item display is, or a rare block is placed */

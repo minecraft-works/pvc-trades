@@ -13,9 +13,9 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import type { TextStyle } from './minecraft-text.js';
 
-/** An item's textures, loaded: flat layers bottom first, or a cube's top, left and right faces */
+/** An item's textures, loaded: flat layers bottom first (layer 0 optionally tinted), or a cube's top, left and right faces */
 export type DrawnIcon =
-    | { readonly kind: 'flat'; readonly layers: readonly string[]; readonly glint?: string | undefined }
+    | { readonly kind: 'flat'; readonly layers: readonly string[]; readonly glint?: string | undefined; readonly tint?: string | undefined }
     | { readonly kind: 'cube'; readonly faces: readonly [string, string, string]; readonly glint?: string | undefined };
 
 /** Letters an obfuscated run cycles through in the game; here one picked per letter */
@@ -73,12 +73,17 @@ function faceTemplate(side: 'top' | 'left' | 'right', texture: string, glint: st
 }
 
 /**
- * A flat item's layer
+ * A flat item's layer, optionally multiplied by a tint colour (e.g. a potion's liquid layer)
  * @param texture - Its texture
+ * @param tint - CSS hex colour to multiply layer pixels by, or undefined
  * @returns Template
  */
-function layerTemplate(texture: string): TemplateResult {
-    return html`<span class="item-icon-layer" style="background-image: ${cssUrl(texture)}"></span>`;
+function layerTemplate(texture: string, tint?: string): TemplateResult {
+    const url = cssUrl(texture);
+    if (tint === undefined) {
+        return html`<span class="item-icon-layer" style="background-image: ${url}"></span>`;
+    }
+    return html`<span class="item-icon-layer item-icon-layer--tinted" style="background-color: ${tint}; background-image: ${url}; mask-image: ${url}; -webkit-mask-image: ${url}"></span>`;
 }
 
 /**
@@ -93,7 +98,7 @@ export function iconTemplate(icon: DrawnIcon | undefined, name: string): Templat
         const [top, left, right] = icon.faces;
         return html`<span class="item-cube" aria-hidden="true">${faceTemplate('top', top, icon.glint)}${faceTemplate('left', left, icon.glint)}${faceTemplate('right', right, icon.glint)}</span>`;
     }
-    const layers = icon.layers.map(layer => layerTemplate(layer));
+    const layers = icon.layers.map((layer, index) => layerTemplate(layer, index === 0 ? icon.tint : undefined));
     return html`${layers}${glintTemplate(icon.glint, icon.layers)}`;
 }
 

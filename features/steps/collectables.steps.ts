@@ -313,6 +313,7 @@ Given('players\' game mods saw a vote potion {string} with custom effects', asyn
             name,
             lore: [],
             enchant: {},
+            color: 0x28_B8_88,
             effects: [
                 { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 },
                 { id: 'minecraft:jump_boost', amplifier: 252, duration: 80 },

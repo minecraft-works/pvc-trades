@@ -43,6 +43,8 @@ export interface Collectable {
     readonly overMax: readonly (readonly [string, number])[];
     /** Custom potion effects (vote potions and other server potions) */
     readonly effects: readonly PotionEffect[];
+    /** Explicit potion liquid RGB colour (0x000000–0xFFFFFF), when reported by the game mod */
+    readonly color?: number | undefined;
     /** Stacks of it that differ in lore or enchantments */
     readonly variants: number;
     /** Trades that sell it, tradable first */
@@ -182,7 +184,7 @@ function variantKey(item: Item, effects: readonly PotionEffect[]): string {
 
 /** A collectable while the trades are read */
 interface Draft {
-    readonly stacks: Map<string, { item: Item; effects: readonly PotionEffect[]; count: number }>;
+    readonly stacks: Map<string, { item: Item; effects: readonly PotionEffect[]; color?: number | undefined; count: number }>;
     readonly reasons: Set<CollectableReason>;
     readonly sold: Trade[];
     readonly wanted: Trade[];
@@ -270,6 +272,7 @@ function finish(key: string, draft: Draft, listed: ListedNames): Collectable {
     }
     const item = best?.item ?? { type: 'AIR', name: '', amount: 0 };
     const effects = best?.effects ?? [];
+    const color = best?.color;
     const name = displayName(item);
     const lore = stacks.flatMap(stack => (stack.item.lore ?? []).map(line => withoutFormatCodes(line)));
     const effectText = effects.map(effect => formatPotionEffect(effect));
@@ -278,6 +281,7 @@ function finish(key: string, draft: Draft, listed: ListedNames): Collectable {
         item,
         name,
         effects,
+        color,
         group: collectableGroupOf({ item, name, lore, effects }),
         reasons: [...draft.reasons],
         overMax: overMaxLevels(item),
@@ -329,7 +333,7 @@ function seenItem(seen: Readonly<SeenCollectable>): Item {
 export function findCollectables(trades: readonly Trade[], options: CollectableOptions = {}): readonly Collectable[] {
     const drafts = new Map<string, Draft>();
     const restore = options.restore ?? ((item: Item): Item => item);
-    const draftOf = (item: Item, count: number, effects: readonly PotionEffect[] = []): Draft | undefined => {
+    const draftOf = (item: Item, count: number, effects: readonly PotionEffect[] = [], color?: number): Draft | undefined => {
         const reasons = serverItemReasons({ ...item, effects });
         if (reasons.length === 0) { return undefined; }
         const key = collectableKey(item, effects);
@@ -337,7 +341,8 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
         drafts.set(key, draft);
         for (const reason of reasons) { draft.reasons.add(reason); }
         const variant = variantKey(item, effects);
-        const stack = draft.stacks.get(variant) ?? { item, effects, count: 0 };
+        const stack = draft.stacks.get(variant) ?? { item, effects, color, count: 0 };
+        stack.color ??= color;
         stack.count += count;
         draft.stacks.set(variant, stack);
         return draft;
@@ -354,7 +359,7 @@ export function findCollectables(trades: readonly Trade[], options: CollectableO
         add(trade.item1, trade, 'wanted');
         add(trade.item2, trade, 'wanted');
     }
-    for (const seen of options.seen ?? []) { draftOf(seenItem(seen), 0, seen.effects)?.sightings.push(seen); }
+    for (const seen of options.seen ?? []) { draftOf(seenItem(seen), 0, seen.effects, seen.color)?.sightings.push(seen); }
     // Known before anyone trades or sees one (a dragon egg): listed as they are
     const types = new Set([...drafts.values()].flatMap(draft => [...draft.stacks.values()].map(stack => stack.item.type)));
     for (const type of options.known ?? []) {

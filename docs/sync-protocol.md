@@ -347,13 +347,14 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   the lists (gear, what else takes enchantments, potions, the rare types, what
   is left out: shulker boxes, bundles, maps, written books). Send
   `POST /collectables` with `items`
-  `[{ type, name, lore, enchant, effects?, seen? }]`, 1–10 items
+  `[{ type, name, lore, enchant, effects?, color?, seen? }]`, 1–10 items
   ([example](sync-protocol/examples/http-collectables.json)): `type` and
   `enchant` as the feed writes them, `name` the custom name as plain text
   (`""` for none), `lore` its lines with the game's `§` codes (up to 16 of
-  256 characters), and `effects` its custom potion effects (`[{ id, amplifier,
+  256 characters), `effects` its custom potion effects (`[{ id, amplifier,
   duration }]`, up to 16; `id` with namespace, `amplifier` 0–255, `duration` in
-  ticks or −1 for infinite). Read the items in the player's inventory, in the
+  ticks or −1 for infinite), and optional `color` (24-bit RGB `0–16777215`) for
+  a potion's liquid tint. Read the items in the player's inventory, in the
   containers they open and in the trade windows of shops, without `seen`:
   nothing tells where anyone keeps their things. An item in an **item frame
   or item display** (also in private land or claims) comes with `seen`
