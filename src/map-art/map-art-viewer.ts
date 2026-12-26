@@ -28,8 +28,8 @@ import type { Trade } from '../types.js';
 import { type CardActions, pictureRatio, pictureTemplate, pictureTitle } from './map-art-cards.js';
 import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { describeSales } from './map-art-sales.js';
-import { listenForZoom, resetZoom, zoomKey } from './map-art-zoom-view.js';
 import { stackOf } from './map-art-stacks.js';
+import { listenForZoom, resetZoom, zoomKey } from './map-art-zoom-view.js';
 
 /** What the viewer shows, and how */
 export interface ViewerRequest {

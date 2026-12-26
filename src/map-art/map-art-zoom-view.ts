@@ -5,7 +5,7 @@
  *
  * @module map-art/map-art-zoom-view
  */
-import { clampView, FITTED, maxScale, pixelSize, ZOOM_STEP, zoomAt, type ZoomView } from './map-art-zoom.js';
+import { clampView, FITTED, maxScale, pixelSize, type Point, ZOOM_STEP, zoomAt, type ZoomView } from './map-art-zoom.js';
 
 /** The stage's parts the zoom works on */
 interface Parts {
@@ -18,7 +18,7 @@ interface Parts {
 /** The zoom of the open picture */
 let view: ZoomView = FITTED;
 /** Pointers pressed on the stage, for dragging and pinching */
-const pointers = new Map<number, { x: number; y: number }>();
+const pointers = new Map<number, Point>();
 /** Distance between two pointers when a pinch last moved */
 let pinchSpan = 0;
 
@@ -67,7 +67,7 @@ function apply(found: Parts, next: ZoomView): void {
  * @param point - Client coordinates
  * @returns Offset in CSS pixels
  */
-function fromCentre(stage: HTMLElement, point: { x: number; y: number }): { x: number; y: number } {
+function fromCentre(stage: HTMLElement, point: Point): Point {
     const box = stage.getBoundingClientRect();
     return { x: point.x - (box.left + box.width / 2), y: point.y - (box.top + box.height / 2) };
 }
@@ -78,7 +78,7 @@ function fromCentre(stage: HTMLElement, point: { x: number; y: number }): { x: n
  * @param factor - Multiplies the scale
  * @param at - The point in client coordinates; the stage's centre without one
  */
-function zoomBy(found: Parts, factor: number, at?: { x: number; y: number }): void {
+function zoomBy(found: Parts, factor: number, at?: Point): void {
     const fitted = fittedSize(found.frame);
     const limit = maxScale(fitted.width, found.canvas.width);
     apply(found, zoomAt(view, factor, at ? fromCentre(found.stage, at) : { x: 0, y: 0 }, fitted, limit));

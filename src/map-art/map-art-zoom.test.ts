@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { clampView, FITTED, MAX_PIXEL_SIZE, maxScale, pixelSize, zoomAt } from './map-art-zoom.js';
 
 const fitted = { width: 800, height: 800 };

@@ -19,6 +19,18 @@ export interface ZoomView {
     readonly y: number;
 }
 
+/** A size in CSS pixels */
+export interface Size {
+    readonly width: number;
+    readonly height: number;
+}
+
+/** A point or an offset in CSS pixels */
+export interface Point {
+    readonly x: number;
+    readonly y: number;
+}
+
 /** No zoom: the picture fitted */
 export const FITTED: ZoomView = { scale: 1, x: 0, y: 0 };
 
@@ -41,7 +53,7 @@ export function maxScale(fittedWidth: number, pictureWidth: number): number {
  * @param limit - The largest scale
  * @returns The view within limits
  */
-export function clampView(view: ZoomView, fitted: { readonly width: number; readonly height: number }, limit: number): ZoomView {
+export function clampView(view: ZoomView, fitted: Size, limit: number): ZoomView {
     const scale = Math.min(limit, Math.max(1, view.scale));
     if (scale <= 1) { return FITTED; }
     const reachX = (fitted.width * scale) / 2;
@@ -58,7 +70,7 @@ export function clampView(view: ZoomView, fitted: { readonly width: number; read
  * @param limit - The largest scale
  * @returns The new view
  */
-export function zoomAt(view: ZoomView, factor: number, at: { readonly x: number; readonly y: number }, fitted: { readonly width: number; readonly height: number }, limit: number): ZoomView {
+export function zoomAt(view: ZoomView, factor: number, at: Point, fitted: Size, limit: number): ZoomView {
     const scale = Math.min(limit, Math.max(1, view.scale * factor));
     const ratio = scale / view.scale;
     return clampView({ scale, x: at.x - (at.x - view.x) * ratio, y: at.y - (at.y - view.y) * ratio }, fitted, limit);
