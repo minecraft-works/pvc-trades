@@ -19,7 +19,7 @@ import { html } from 'lit-html';
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
-import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
+import { isPotionType, SERVER_ITEM_RULES } from '../contracts/collectables.js';
 import { LoadCache } from '../load-cache.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { renderTemplate, replaceContent } from '../rendering/render.js';
@@ -33,6 +33,7 @@ import { loadRestore, loadSeen } from './collectable-sources-loader.js';
 import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, loadingTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
+import { potionTint } from './potion-effects.js';
 import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
 import { loadTexture } from './texture-loader.js';
 
@@ -124,10 +125,11 @@ function findInShops(app: App): InShops {
 /**
  * Load an item's textures
  * @param index - The texture index
- * @param item - The stack
+ * @param collectable - The collectable
  * @returns Its icon, loaded, or undefined when the index can't draw it or a texture can't be had
  */
-async function drawnIcon(index: TextureIndex, item: Item): Promise<DrawnIcon | undefined> {
+async function drawnIcon(index: TextureIndex, collectable: Collectable): Promise<DrawnIcon | undefined> {
+    const { item } = collectable;
     const icon = itemIcon(index, item.type);
     if (!icon) { return undefined; }
     const enchanted = Object.keys(item.enchant ?? {}).length > 0;
@@ -140,7 +142,8 @@ async function drawnIcon(index: TextureIndex, item: Item): Promise<DrawnIcon | u
     }
     const layers = await Promise.all(icon.layers.map(async layer => load(layer)));
     const loaded = layers.filter(layer => layer !== undefined);
-    return loaded.length === layers.length ? { kind: 'flat', layers: loaded, glint } : undefined;
+    const tint = isPotionType(item.type) ? potionTint(collectable.effects, collectable.color) : undefined;
+    return loaded.length === layers.length ? { kind: 'flat', layers: loaded, glint, tint } : undefined;
 }
 
 /**
@@ -154,7 +157,7 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
     if (!collectable) { return; }
     renderTemplate(iconTemplate(undefined, collectable.name), slot);
     if (!index) { return; }
-    void drawnIcon(index, collectable.item).then((icon) => {
+    void drawnIcon(index, collectable).then((icon) => {
         // The card may show another item by now
         if (icon && slot.dataset['key'] === key) {
             renderTemplate(iconTemplate(icon, collectable.name), slot);
@@ -170,7 +173,7 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
  */
 function drawOnMap(slot: HTMLElement, collectable: Collectable): void {
     renderTemplate(html`<span class="item-icon">${iconTemplate(undefined, collectable.name)}</span>`, slot);
-    void loadIndex().then(async index => (index ? drawnIcon(index, collectable.item) : undefined)).then((icon) => {
+    void loadIndex().then(async index => (index ? drawnIcon(index, collectable) : undefined)).then((icon) => {
         if (icon) { renderTemplate(html`<span class="item-icon">${iconTemplate(icon, collectable.name)}</span>`, slot); }
     });
 }
