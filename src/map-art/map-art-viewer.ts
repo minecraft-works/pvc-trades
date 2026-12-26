@@ -26,6 +26,7 @@ import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
 import { type CardActions, pictureRatio, pictureTemplate, pictureTitle } from './map-art-cards.js';
+import { downloadPicture } from './map-art-download-view.js';
 import { describeDay, describePlace, type GalleryPicture, type MapArtPlace } from './map-art-index.js';
 import { describeSales } from './map-art-sales.js';
 import { stackOf } from './map-art-stacks.js';
@@ -42,10 +43,10 @@ export interface ViewerRequest {
     readonly actions: CardActions;
     /** Fix layout and Remove are offered (a trusted player's paired browser) */
     readonly arrangeable: boolean;
-    /** Draws a canvas's picture */
-    readonly paint: (canvas: HTMLCanvasElement) => void;
+    /** Draws a canvas's picture; resolves true once drawn, false if it failed */
+    readonly paint: (canvas: HTMLCanvasElement) => Promise<boolean>;
     /** Draws a canvas's picture with the pixels that differ from the others in its stack marked */
-    readonly paintMarked: (canvas: HTMLCanvasElement, shown: GalleryPicture, others: readonly GalleryPicture[]) => void;
+    readonly paintMarked: (canvas: HTMLCanvasElement, shown: GalleryPicture, others: readonly GalleryPicture[]) => Promise<void>;
     /** The player closes it (its ✕, Escape, the backdrop, or a button that leaves it): ends its history entry, which closes it */
     readonly dismiss: () => void;
     /** ‹ › (or a stack's copy buttons) showed another photo */
@@ -290,6 +291,8 @@ function viewerTemplate(picture: GalleryPicture, current: ViewerState): Template
     const frameKey = `${picture.hash}:${String(current.marking)}`;
     return html`<div class="map-art-viewer-stage">
             <button type="button" class="icon-button map-art-viewer-close" aria-label="Close" title="Close (Esc)" @click=${close}>${icon('close')}</button>
+            <button type="button" class="icon-button map-art-viewer-download" aria-label="Download PNG" title="Download PNG" disabled
+                @click=${() => { downloadPicture(current.dialog, picture); }}>${extraIcon('download')}</button>
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--previous" aria-label="Previous picture" title="Previous (\u2190)" @click=${() => { go(current, -1); }}>${extraIcon('chevronDown')}</button>` : nothing}
             ${keyed(frameKey, html`<div class="map-art-viewer-frame" style="--ratio: ${pictureRatio(picture)}">${pictureTemplate(picture, 'map-art-viewer-picture')}</div>`)}
             ${many ? html`<button type="button" class="icon-button map-art-viewer-step map-art-viewer-step--next" aria-label="Next picture" title="Next (\u2192)" @click=${() => { go(current, 1); }}>${extraIcon('chevronDown')}</button>` : nothing}
@@ -312,13 +315,16 @@ function draw(current: ViewerState): void {
     if (!(canvas instanceof HTMLCanvasElement)) { return; }
     // A picture of its own: fitted again
     resetZoom(dialog);
-    if (current.marking) {
-        // The original against every copy; a copy against the original
-        const [front, ...copies] = stackShown(current);
-        request.paintMarked(canvas, picture, current.copy === 0 ? copies : [front].filter(photo => photo !== undefined));
-    } else {
-        request.paint(canvas);
-    }
+    const download = dialog.querySelector<HTMLButtonElement>('.map-art-viewer-download');
+    if (download) { download.disabled = true; }
+    const [front, ...copies] = stackShown(current);
+    const others = current.copy === 0 ? copies : [front].filter(photo => photo !== undefined);
+    const painted = current.marking
+        ? request.paintMarked(canvas, picture, others).then(() => !canvas.classList.contains('map-art-failed'))
+        : request.paint(canvas);
+    void painted.then((drawn) => {
+        if (state === current && shownPicture(current)?.hash === picture.hash && download && drawn) { download.disabled = false; }
+    });
 }
 
 /**

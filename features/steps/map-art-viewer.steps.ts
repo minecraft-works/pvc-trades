@@ -3,7 +3,9 @@
  * screen, gone through with ‹ › or the arrow keys, closed with Escape or ✕,
  * by mouse, keyboard and touch
  */
-import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+import { expect, type Page } from '@playwright/test';
 
 import { Given, Then, When } from './fixtures';
 import { mockMapArt, PAGE, photo, type Place, plain, SUNSET, VIEWER } from './helpers/map-art';
@@ -112,10 +114,47 @@ Then('the viewer says nobody said where it hangs', async ({ page }) => {
 });
 
 Then('the viewer\'s buttons are at least {int} pixels', async ({ page }, pixels: number) => {
-    for (const label of ['Close', 'Next picture', 'Previous picture']) {
+    for (const label of ['Close', 'Download PNG', 'Next picture', 'Previous picture']) {
         const box = await page.locator(VIEWER).getByRole('button', { name: label, exact: true }).boundingBox();
         expect(Math.min(box?.width ?? 0, box?.height ?? 0), label).toBeGreaterThanOrEqual(pixels);
     }
+});
+
+/**
+ * Run a download action and assert that a valid PNG with the expected file name is saved
+ * @param page - Playwright page
+ * @param action - User action that triggers the download
+ * @param filename - Expected suggested file name
+ */
+async function expectPngDownload(page: Page, action: () => Promise<void>, filename: string): Promise<void> {
+    const [download] = await Promise.all([page.waitForEvent('download'), action()]);
+    expect(download.suggestedFilename()).toBe(filename);
+    const savedPath = await download.path();
+    expect(savedPath).toBeTruthy();
+    const bytes = await readFile(savedPath ?? '');
+    expect([...bytes.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4E, 0x47]);
+}
+
+Then(/^the viewer's download button is (enabled|disabled)$/u, async ({ page }, state: string) => {
+    const button = page.locator(VIEWER).getByRole('button', { name: 'Download PNG', exact: true });
+    if (state === 'disabled') {
+        await expect(button).toBeDisabled();
+    } else {
+        await expect(button).toBeEnabled();
+    }
+});
+
+Then('clicking the viewer\'s download button saves {string}', async ({ page }, filename: string) => {
+    const button = page.locator(VIEWER).getByRole('button', { name: 'Download PNG', exact: true });
+    await expect(button).toBeEnabled();
+    await expectPngDownload(page, async () => { await button.click(); }, filename);
+});
+
+Then('pressing Enter on the viewer\'s download button saves {string}', async ({ page }, filename: string) => {
+    const button = page.locator(VIEWER).getByRole('button', { name: 'Download PNG', exact: true });
+    await expect(button).toBeEnabled();
+    await button.focus();
+    await expectPngDownload(page, async () => { await page.keyboard.press('Enter'); }, filename);
 });
 
 Then('the viewer\'s details hold all they list', async ({ page }) => {

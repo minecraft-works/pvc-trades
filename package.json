@@ -72,7 +72,7 @@
     {
       "name": "lazy: map art page (map-art-page)",
       "path": "dist/assets/map-art-page-????????.js",
-      "limit": "18.5 kB"
+      "limit": "19 kB"
     },
     {
       "name": "lazy: map art client (map-art-client)",
@@ -142,7 +142,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "7.8 kB"
+      "limit": "7.85 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",

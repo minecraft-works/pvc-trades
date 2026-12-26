@@ -29,12 +29,14 @@ export function paintMapPicture(canvas: HTMLCanvasElement, indices: Uint8Array):
  * @param canvas - The canvas, `width × 128` by `height × 128`
  * @param piece - Its layout
  * @param historyUrl - The history Worker
+ * @returns True if at least one map tile was drawn
  */
-export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, historyUrl: string): Promise<void> {
+export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, historyUrl: string): Promise<boolean> {
     const context = canvas.getContext('2d');
-    if (!context) { return; }
+    if (!context) { return false; }
     context.imageSmoothingEnabled = false;
     const half = MAP_SIZE / 2;
+    let drawn = false;
     await Promise.all(piece.cells.map(async (cell, index) => {
         const indices = cell && await loadMapPicture(historyUrl, cell.hash);
         if (!cell || !indices) { return; }
@@ -46,7 +48,9 @@ export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, 
         context.restore();
         // Drawn: free its memory now rather than when it is collected (a large gallery has many)
         tile.close();
+        drawn = true;
     }));
+    return drawn;
 }
 
 /**
