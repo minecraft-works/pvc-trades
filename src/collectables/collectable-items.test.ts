@@ -78,9 +78,9 @@ describe('findCollectables', () => {
         const here = { x: 1, y: 64, z: 2, world: 'overworld' } as const;
         const there = { x: 9, y: 70, z: 9, world: 'the_nether' } as const;
         const seen = (name: string, last: number, places: readonly (typeof here | typeof there)[]): SeenCollectable => ({
-            name, last, type: 'BROWN_DYE', lore: [...(poop.lore ?? [])], enchant: { ...poop.enchant }, first: 1, places: [...places],
+            name, last, type: 'BROWN_DYE', lore: [...(poop.lore ?? [])], enchant: { ...poop.enchant }, effects: [], first: 1, places: [...places],
         });
-        const plain = { type: 'DIRT', name: 'Just dirt', lore: [], enchant: {}, first: 1, last: 1, places: [] };
+        const plain = { type: 'DIRT', name: 'Just dirt', lore: [], enchant: {}, effects: [], first: 1, last: 1, places: [] };
         const found = findCollectables([makeTrade({ gives: { ...poop, name: '\u00A76Nerchius Poop' } })], {
             seen: [seen('Nerchius Poop', 1, [here]), seen('nerchius poop', 2, [there, here]), seen('Golden Poop', 3, []), plain],
         });
@@ -124,7 +124,7 @@ describe('findCollectables', () => {
         // The search lists every item the trades call by that name: a plain one without lore too
         const plain = makeTrade({ gives: EMERALD, takes: { type: 'VOTE_DIAMOND', name: '', amount: 1 }, x: 7 });
         expect(findCollectables([takes, plain], { restore })[0]?.tradeSearch).toEqual({ side: 'pay', name: 'Vote diamond', count: 2 });
-        expect(findCollectables([], { seen: [{ type: 'DIRT', name: 'Golden Poop', lore: ['Shiny'], enchant: {}, first: 1, last: 1, places: [] }] })[0]?.tradeSearch).toBeUndefined();
+        expect(findCollectables([], { seen: [{ type: 'DIRT', name: 'Golden Poop', lore: ['Shiny'], enchant: {}, effects: [], first: 1, last: 1, places: [] }] })[0]?.tradeSearch).toBeUndefined();
     });
 
     test('a known type nobody trades or saw is listed as it is; one traded or seen is not listed twice', () => {
@@ -132,4 +132,18 @@ describe('findCollectables', () => {
         expect(egg).toMatchObject({ name: 'Dragon egg', reasons: ['rare'], sold: [], wanted: [], seenInGame: false, places: [] });
         const traded = findCollectables([makeTrade({ gives: { type: 'DRAGON_EGG', name: '', amount: 1 } })], { known: ['DRAGON_EGG'] });
         expect(traded.map(found => found.sold.length)).toEqual([1]);
-    });});
+    });
+
+    test('vote potions with custom effects are grouped in Vote Potions and searchable by effect', () => {
+        const effects = [
+            { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 },
+            { id: 'minecraft:jump_boost', amplifier: 252, duration: 80 },
+        ];
+        const [potion] = findCollectables([], {
+            seen: [{ effects, type: 'LINGERING_POTION', name: 'Dose of Rotten Cats', lore: [], enchant: {}, first: 1, last: 2, places: [] }],
+        });
+        expect(potion).toMatchObject({ effects, name: 'Dose of Rotten Cats', group: 'potions', reasons: ['effects'] });
+        expect(potion?.searchText).toContain('instant damage iii');
+        expect(potion?.searchText).toContain('jump boost 253');
+    });
+});
