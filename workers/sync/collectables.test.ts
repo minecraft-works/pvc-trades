@@ -61,10 +61,19 @@ describe('POST /collectables', () => {
         const items = await published();
         expect(items.map(item => [item.type, item.places])).toEqual([
             ['DRAGON_EGG', [{ x: 0, y: 66, z: 0, world: 'the_end' }]],
+            ['LINGERING_POTION', []],
             ['BROWN_DYE', [{ x: 812, y: 70, z: -1204, world: 'overworld' }]],
             ['PAPER', []],
         ]);
-        expect(items[1]).toMatchObject({ type: 'BROWN_DYE', lore: POOP['lore'], enchant: POOP['enchant'] });
+        expect(items[2]).toMatchObject({ type: 'BROWN_DYE', lore: POOP['lore'], enchant: POOP['enchant'] });
+        expect(items[1]).toMatchObject({
+            type: 'LINGERING_POTION',
+            name: 'Dose of Rotten Cats',
+            effects: [
+                { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 },
+                { id: 'minecraft:haste', amplifier: 0, duration: 60 },
+            ],
+        });
     });
 
     test('another account\'s wait, can\'t change a published item, and publish once it is trusted', async () => {
@@ -111,9 +120,15 @@ describe('POST /collectables', () => {
 });
 
 describe('collectableKey', () => {
-    test('the same item in any enchantment order is one item; another name is another', async () => {
-        const item = { type: 'PAPER', name: 'A', lore: [], enchant: { 'minecraft:b': 1, 'minecraft:a': 2 } };
+    test('the same item in any enchantment or effect order is one item; another name or effect is another', async () => {
+        const item = { type: 'PAPER', name: 'A', lore: [], enchant: { 'minecraft:b': 1, 'minecraft:a': 2 }, effects: [] };
         expect(await collectableKey(item)).toBe(await collectableKey({ ...item, enchant: { 'minecraft:a': 2, 'minecraft:b': 1 } }));
         expect(await collectableKey(item)).not.toBe(await collectableKey({ ...item, name: 'B' }));
+
+        const a = { id: 'minecraft:haste', amplifier: 0, duration: 60 };
+        const b = { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 };
+        const potion = { type: 'POTION', name: 'Brew', lore: [], enchant: {}, effects: [b, a] };
+        expect(await collectableKey(potion)).toBe(await collectableKey({ ...potion, effects: [a, b] }));
+        expect(await collectableKey(potion)).not.toBe(await collectableKey({ ...potion, effects: [a] }));
     });
 });

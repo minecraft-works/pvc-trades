@@ -23,6 +23,7 @@ import type { Collectable } from './collectable-items.js';
 import { type CollectableGroup, describePlace, type PageState } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
+import { formatPotionEffect } from './potion-effects.js';
 
 /** The view's body, which holds the rows */
 export const PAGE_BODY = '.collectables-page-body';
@@ -129,6 +130,18 @@ function enchantmentsTemplate(collectable: Collectable): TemplateResult | typeof
 }
 
 /**
+ * The item's custom potion effects (vote potions), formatted like the game's tooltip
+ * @param collectable - The collectable
+ * @returns Template, or nothing for none
+ */
+function effectsTemplate(collectable: Collectable): TemplateResult | typeof nothing {
+    if (collectable.effects.length === 0) { return nothing; }
+    const lines = collectable.effects.slice(0, LORE_LINES).map(effect => html`<span class="collectable-line collectable-enchantments">${formatPotionEffect(effect)}</span>`);
+    const more = collectable.effects.length > LORE_LINES ? lineTemplate([{ text: '\u2026' }]) : nothing;
+    return html`${lines}${more}`;
+}
+
+/**
  * The item's lore: in the site's muted text, with the colours its own `§` codes give it
  * @param collectable - The collectable
  * @returns Template, or nothing for none
@@ -203,6 +216,7 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
         <div class="collectable-text">
             <h3 class="collectable-name">${collectable.name}</h3>
             ${loreTemplate(collectable)}
+            ${effectsTemplate(collectable)}
             ${enchantmentsTemplate(collectable)}
         </div>
         <div class="collectable-actions">

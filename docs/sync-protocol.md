@@ -339,17 +339,21 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
 - **Collectables** (ADR-057 section 6): the server's own items the player
   sees, which the website's Collectables page lists. An item is the server's
   when it has lore (a line with more than `§` codes and spaces), an
-  enchantment on an item that can't be enchanted, or a level above the
-  game's highest, or when its type is rare by nature (the dragon egg):
+  enchantment on an item that can't be enchanted, a level above the
+  game's highest, custom potion effects (`potion_contents.custom_effects`) on
+  a potion (`POTION_TYPES`, e.g. vote potions), or when its type is rare by
+  nature (the dragon egg):
   `SERVER_ITEM_RULES` in [`constants.json`](contracts/constants.json) has
-  the lists (gear, what else takes enchantments, the rare types, what is
-  left out: shulker boxes, bundles, maps, written books). Send
+  the lists (gear, what else takes enchantments, potions, the rare types, what
+  is left out: shulker boxes, bundles, maps, written books). Send
   `POST /collectables` with `items`
-  `[{ type, name, lore, enchant, seen? }]`, 1–10 items
+  `[{ type, name, lore, enchant, effects?, seen? }]`, 1–10 items
   ([example](sync-protocol/examples/http-collectables.json)): `type` and
   `enchant` as the feed writes them, `name` the custom name as plain text
   (`""` for none), `lore` its lines with the game's `§` codes (up to 16 of
-  256 characters). Read the items in the player's inventory, in the
+  256 characters), and `effects` its custom potion effects (`[{ id, amplifier,
+  duration }]`, up to 16; `id` with namespace, `amplifier` 0–255, `duration` in
+  ticks or −1 for infinite). Read the items in the player's inventory, in the
   containers they open and in the trade windows of shops, without `seen`:
   nothing tells where anyone keeps their things. An item in an **item frame
   or item display** (also in private land or claims) comes with `seen`

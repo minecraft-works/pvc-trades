@@ -249,3 +249,14 @@ Feature: Collectables
     When I go forward in the browser
     And I go back in the browser
     Then the page is back where I left it
+
+  @collectables
+  Scenario: Vote potions with custom effects show in the Vote Potions group and are searchable by effect
+    Given the game's textures can be read
+    And players' game mods saw a vote potion "Dose of Rotten Cats" with custom effects
+    And the app is open
+    When I open the Collectables view
+    Then the collectables of kind "Vote Potions" are "Dose of Rotten Cats"
+    And "Dose of Rotten Cats" lists its effects "Instant Damage III (00:11)" and "Jump Boost 253 (00:04)"
+    When I search the Buying field for "jump boost"
+    Then the collectables are "Dose of Rotten Cats"
