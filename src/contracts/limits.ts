@@ -64,6 +64,8 @@ export const SYNC_LIMITS = {
     /** Most lore lines of a collectable, and the longest line (with its `§` codes) */
     MAX_LORE_LINES: 16,
     MAX_LORE_LINE_CHARS: 256,
+    /** Most custom potion effects of a collectable (e.g. a vote potion) */
+    MAX_EFFECTS: 16,
     /** Most places a collectable keeps; the newest stay */
     MAX_PLACES_PER_COLLECTABLE: 10,
     /** Most collectables `GET /collectables` lists: the newest seen */

@@ -41,13 +41,25 @@ export const SERVER_ITEM_RULES = {
     ENCHANTABLE_ENDINGS: ['_HORSE_ARMOR', '_ON_A_STICK', '_HEAD', '_SKULL'],
     /** Rare by nature, plain as they are: one per world (the dragon egg); the mod also reports where one is placed */
     RARE_TYPES: ['DRAGON_EGG'],
+    /** Potions that can carry custom effects (`potion_contents.custom_effects`, e.g. vote potions) */
+    POTION_TYPES: ['POTION', 'SPLASH_POTION', 'LINGERING_POTION'],
     /** Never a collectable: what holds other items, and what has a page of its own (map art) */
     LEFT_OUT_TYPES: ['FILLED_MAP', 'WRITTEN_BOOK'],
     LEFT_OUT_ENDINGS: ['SHULKER_BOX', 'BUNDLE'],
 } as const;
 
 /** Why an item is the server's */
-export type ServerItemReason = 'lore' | 'glint' | 'over-max' | 'rare';
+export type ServerItemReason = 'lore' | 'glint' | 'over-max' | 'rare' | 'effects';
+
+/** A custom potion effect (`potion_contents.custom_effects`) */
+export interface PotionEffect {
+    /** Effect id with its namespace, e.g. `minecraft:haste` */
+    readonly id: string;
+    /** Amplifier: 0 is level I, 1 is II, 252 is 253 */
+    readonly amplifier: number;
+    /** Duration in ticks (20 ticks = 1 s; -1 = infinite) */
+    readonly duration: number;
+}
 
 /** What the rules read of an item */
 export interface ServerItemFacts {
@@ -55,6 +67,8 @@ export interface ServerItemFacts {
     readonly lore?: readonly string[] | undefined;
     /** Levels by enchantment, keyed with or without `minecraft:` */
     readonly enchant?: Readonly<Record<string, number>> | undefined;
+    /** Custom potion effects (vanilla brewed potions have none) */
+    readonly effects?: readonly PotionEffect[] | undefined;
 }
 
 /** Minecraft's colour and style codes */
@@ -78,6 +92,15 @@ function isOf(type: string, types: readonly string[], endings: readonly string[]
  */
 export function isGearType(type: string): boolean {
     return isOf(type.toUpperCase(), SERVER_ITEM_RULES.GEAR_TYPES, SERVER_ITEM_RULES.GEAR_ENDINGS);
+}
+
+/**
+ * Whether an item type is a potion that can carry custom potion effects
+ * @param type - As the shop feed writes it
+ * @returns True for potion, splash potion and lingering potion
+ */
+export function isPotionType(type: string): boolean {
+    return (SERVER_ITEM_RULES.POTION_TYPES as readonly string[]).includes(type.toUpperCase());
 }
 
 /**
@@ -109,6 +132,7 @@ export function serverItemReasons(item: ServerItemFacts): readonly ServerItemRea
         ['glint', Object.keys(item.enchant ?? {}).length > 0 && !enchantable],
         ['over-max', overMaxLevels(item).length > 0],
         ['rare', (SERVER_ITEM_RULES.RARE_TYPES as readonly string[]).includes(type)],
+        ['effects', isPotionType(type) && (item.effects?.length ?? 0) > 0],
     ];
     return found.filter(([, has]) => has).map(([reason]) => reason);
 }
@@ -118,6 +142,13 @@ const ItemTypeSchema = v.pipe(v.string(), v.regex(/^[A-Z\d_]{1,64}$/u));
 
 /** An enchantment's id with its namespace, as the shop feed writes it */
 const EnchantmentIdSchema = v.pipe(v.string(), v.regex(/^[a-z\d_.-]+:[a-z\d_./-]{1,64}$/u));
+
+/** A custom potion effect as the mod reads it from `potion_contents.custom_effects` */
+const PotionEffectSchema = v.object({
+    id: EnchantmentIdSchema,
+    amplifier: v.pipe(Integer, v.minValue(0), v.maxValue(255)),
+    duration: v.pipe(Integer, v.minValue(-1), v.maxValue(72_000_000)),
+});
 
 /** An item as the mod saw it: what the shop feed would say of it */
 const CollectableItemSchema = v.object({
@@ -131,6 +162,8 @@ const CollectableItemSchema = v.object({
     ), []),
     /** Its enchantments (an enchanted book's stored ones), by id with namespace */
     enchant: v.optional(v.record(EnchantmentIdSchema, v.pipe(Integer, v.minValue(1), v.maxValue(255))), {}),
+    /** Custom potion effects (vote potions and other server potions); empty for none */
+    effects: v.optional(v.pipe(v.array(PotionEffectSchema), v.maxLength(SYNC_LIMITS.MAX_EFFECTS)), []),
 });
 
 /** A block in a world: where an item frame or item display is, or a rare block is placed */

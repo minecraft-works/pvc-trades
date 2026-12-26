@@ -61,7 +61,7 @@ async function placesByKey(database: D1Database): Promise<ReadonlyMap<string, re
  */
 async function respondCollectables(database: D1Database): Promise<Response> {
     const [{ results }, places] = await Promise.all([
-        database.prepare('SELECT key, type, name, lore, enchant, first_at, last_at FROM collectable WHERE pending = 0 ORDER BY last_at DESC LIMIT ?1')
+        database.prepare('SELECT key, type, name, lore, enchant, effects, first_at, last_at FROM collectable WHERE pending = 0 ORDER BY last_at DESC LIMIT ?1')
             .bind(SYNC_LIMITS.MAX_COLLECTABLES).all(),
         placesByKey(database),
     ]);
@@ -71,6 +71,7 @@ async function respondCollectables(database: D1Database): Promise<Response> {
             name: text(row, 'name'),
             lore: jsonOf(row, 'lore'),
             enchant: jsonOf(row, 'enchant'),
+            effects: jsonOf(row, 'effects'),
             first: numberOf(row, 'first_at'),
             last: numberOf(row, 'last_at'),
             places: places.get(text(row, 'key')) ?? [],

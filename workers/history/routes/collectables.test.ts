@@ -33,9 +33,9 @@ describe('GET /collectables', () => {
         expect(await response.json()).toEqual({
             v: 1,
             items: [
-                { type: 'PAPER', name: 'New', lore: [], enchant: {}, first: 1, last: 20, places: [] },
+                { type: 'PAPER', name: 'New', lore: [], enchant: {}, effects: [], first: 1, last: 20, places: [] },
                 {
-                    type: 'PAPER', name: 'Old', lore: ['§7old'], enchant: {}, first: 1, last: 10,
+                    type: 'PAPER', name: 'Old', lore: ['§7old'], enchant: {}, effects: [], first: 1, last: 10,
                     places: [{ x: 3, y: 64, z: 4, world: 'overworld' }, { x: 1, y: 64, z: 2, world: 'the_nether' }],
                 },
             ],
@@ -47,7 +47,7 @@ describe('GET /collectables', () => {
         insert('k2', { name: 'Fine', last: 20 });
         expect(await get('/collectables').then(response => response.json())).toEqual({
             v: 1,
-            items: [{ type: 'PAPER', name: 'Fine', lore: [], enchant: {}, first: 1, last: 20, places: [] }],
+            items: [{ type: 'PAPER', name: 'Fine', lore: [], enchant: {}, effects: [], first: 1, last: 20, places: [] }],
         });
     });
 });
