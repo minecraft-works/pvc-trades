@@ -662,6 +662,7 @@
 }
 
 .map-art-viewer-close,
+.map-art-viewer-download,
 .map-art-viewer-step {
     position: absolute;
     z-index: 1;
@@ -671,13 +672,28 @@
 }
 
 .map-art-viewer-close:hover,
+.map-art-viewer-download:hover,
 .map-art-viewer-step:hover {
     background: rgb(255 255 255 / 18%);
+}
+
+.map-art-viewer-download:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.map-art-viewer-download:disabled:hover {
+    background: rgb(255 255 255 / 8%);
 }
 
 .map-art-viewer-close {
     top: 12px;
     left: 12px;
+}
+
+.map-art-viewer-download {
+    top: 12px;
+    right: 12px;
 }
 
 .map-art-viewer-step {

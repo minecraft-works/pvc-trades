@@ -21,19 +21,24 @@ import { paintMapPicture, paintPiece } from './map-art-view.js';
  * @param canvas - A photo's canvas
  * @param pictures - The shown pictures, for a piece's layout
  * @param historyUrl - The history Worker
+ * @returns True once drawn, false if the picture couldn't be loaded
  */
-export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): void {
+export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): Promise<boolean> {
     canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
     // Shown: its placeholder stops shimmering and the picture fades in
     if (piece) {
-        void paintPiece(canvas, piece, historyUrl).then(() => { canvas.dataset['shown'] = 'true'; });
-        return;
+        return paintPiece(canvas, piece, historyUrl).then((drawn) => {
+            if (!drawn) { canvas.classList.add('map-art-failed'); }
+            canvas.dataset['shown'] = 'true';
+            return drawn;
+        });
     }
-    void loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
+    return loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
         if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
         canvas.dataset['shown'] = 'true';
+        return indices !== undefined;
     });
 }
 
@@ -46,7 +51,7 @@ export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPictu
 export function drawPictureOnMap(slot: HTMLElement, picture: GalleryPicture, historyUrl: string): void {
     renderTemplate(pictureTemplate(picture, 'placed-marker-thumb'), slot);
     const canvas = slot.querySelector('canvas');
-    if (canvas) { paint(canvas, [picture], historyUrl); }
+    if (canvas) { void paint(canvas, [picture], historyUrl); }
 }
 
 /**
