@@ -35,14 +35,18 @@ export interface CollectablesSubmission {
 export type CollectablesOutcome = 'published' | 'pending' | 'invalid';
 
 /**
- * The identity of an item: its type, name, lore and enchantments, the
- * enchantments in id order
+ * The identity of an item: its type, name, lore, enchantments (in id order),
+ * and custom potion effects when it has any (leaving existing keys unchanged)
  * @param item - The item
  * @returns SHA-256, lowercase hex
  */
 export function collectableKey(item: ReportedCollectable): Promise<string> {
     const enchant = Object.entries(item.enchant).toSorted(([a], [b]) => a.localeCompare(b));
-    return sha256Hex(JSON.stringify([item.type, item.name, item.lore, enchant]));
+    if (item.effects.length === 0) {
+        return sha256Hex(JSON.stringify([item.type, item.name, item.lore, enchant]));
+    }
+    const effects = item.effects.toSorted((a, b) => a.id.localeCompare(b.id) || a.amplifier - b.amplifier || a.duration - b.duration);
+    return sha256Hex(JSON.stringify([item.type, item.name, item.lore, enchant, effects]));
 }
 
 /** An item to store with its key */
@@ -61,11 +65,11 @@ interface Reporter { readonly by: string; readonly isTrusted: boolean; readonly 
 function itemStatement(database: D1Database, keyed: Keyed, reporter: Reporter): D1PreparedStatement {
     const { key, item } = keyed;
     const { by, isTrusted, now } = reporter;
-    return database.prepare(`INSERT INTO collectable (key, type, name, lore, enchant, account, first_at, last_at, pending)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)
+    return database.prepare(`INSERT INTO collectable (key, type, name, lore, enchant, effects, account, first_at, last_at, pending)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?9)
         ON CONFLICT (key) DO UPDATE SET account = excluded.account, last_at = excluded.last_at, pending = excluded.pending
         WHERE excluded.pending = 0 OR collectable.pending = 1`)
-        .bind(key, item.type, item.name, JSON.stringify(item.lore), JSON.stringify(item.enchant), by, now, isTrusted ? 0 : 1);
+        .bind(key, item.type, item.name, JSON.stringify(item.lore), JSON.stringify(item.enchant), JSON.stringify(item.effects), by, now, isTrusted ? 0 : 1);
 }
 
 /**

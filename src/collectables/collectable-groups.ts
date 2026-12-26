@@ -8,7 +8,7 @@
  * @module collectables/collectable-groups
  */
 
-import { isGearType } from '../contracts/collectables.js';
+import { isGearType, isPotionType, type PotionEffect } from '../contracts/collectables.js';
 import { isStackInLens, LENSES, type LensId } from '../search/lenses.js';
 import type { Item } from '../types.js';
 
@@ -20,6 +20,8 @@ export interface GroupFacts {
     readonly name: string;
     /** The lines of its lore without colour codes, of every variant */
     readonly lore: readonly string[];
+    /** Custom potion effects, when it has any */
+    readonly effects?: readonly PotionEffect[] | undefined;
 }
 
 /** A group of the page, in the order it is listed and decided */
@@ -60,6 +62,7 @@ function inLens(item: Item, id: LensId): boolean {
 /** The groups: the first that has a collectable wins, so this order decides; the page lists them by name */
 export const COLLECTABLE_GROUPS: readonly GroupRule[] = [
     { id: 'gcu', label: 'GCU Union', has: (_facts, text) => GCU.test(text) },
+    { id: 'potions', label: 'Vote Potions', has: ({ item, effects }) => isPotionType(item.type) && (effects?.length ?? 0) > 0 },
     { id: 'playtime', label: 'Playtime & AFK', has: (_facts, text) => PLAYTIME.test(text) },
     { id: 'vouchers', label: 'Vouchers & Rewards', has: (_facts, text) => VOUCHER.test(text) },
     { id: 'community', label: 'Community Coins', has: ({ item }, text) => inLens(item, 'community') || COMMUNITY_COIN.test(text) },

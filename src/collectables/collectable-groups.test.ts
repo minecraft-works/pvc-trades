@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
+import type { PotionEffect } from '../contracts/collectables.js';
 import type { Item } from '../types.js';
 import { collectableGroupOf } from './collectable-groups.js';
 
@@ -8,11 +9,12 @@ import { collectableGroupOf } from './collectable-groups.js';
  * @param type - Item type
  * @param name - Its name
  * @param lore - Its lore
+ * @param effects - Custom potion effects
  * @returns The group's id
  */
-function groupOf(type: string, name: string, lore: readonly string[] = []): string {
+function groupOf(type: string, name: string, lore: readonly string[] = [], effects?: readonly PotionEffect[]): string {
     const item: Item = { type, name, amount: 1, lore: [...lore] };
-    return collectableGroupOf({ item, name, lore });
+    return collectableGroupOf({ item, name, lore, effects });
 }
 
 describe('collectableGroupOf', () => {
@@ -58,5 +60,14 @@ describe('collectableGroupOf', () => {
         expect(groupOf('CARROT', 'Holziretto')).toBe('curiosities');
         expect(groupOf('BEDROCK', 'Coming soon...')).toBe('curiosities');
         expect(groupOf('BROWN_DYE', 'Nerchius Poop', ['Pray to our only lord Nerchius Brizius'])).toBe('other');
+    });
+
+    test('potions with custom effects go in Vote Potions, even when a random name has a voucher or coin word', () => {
+        const effects: readonly PotionEffect[] = [{ id: 'minecraft:instant_damage', amplifier: 2, duration: 220 }];
+        expect(groupOf('LINGERING_POTION', 'Dose of Rotten Cats', [], effects)).toBe('potions');
+        expect(groupOf('SPLASH_POTION', 'Juice of Silver Coin', [], effects)).toBe('potions');
+        expect(groupOf('POTION', 'Blend of Bright Teeth', [], effects)).toBe('potions');
+        // A potion without custom effects is not a vote potion
+        expect(groupOf('POTION', 'Berry Juice', [], [])).toBe('curiosities');
     });
 });

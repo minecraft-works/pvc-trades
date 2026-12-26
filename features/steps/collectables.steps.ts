@@ -303,6 +303,36 @@ Then('the collectables of kind {string} are {string} and {string}', async ({ pag
     await expect(group.locator('.collectable-name')).toHaveText([first, second]);
 });
 
+Given('players\' game mods saw a vote potion {string} with custom effects', async ({ page }, name: string) => {
+    await setupColoredTileMocks(page);
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    await page.route(HISTORY_COLLECTABLES_ROUTE_PATTERN, route => route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { v: 1, items: [{
+            type: 'LINGERING_POTION',
+            name,
+            lore: [],
+            enchant: {},
+            effects: [
+                { id: 'minecraft:instant_damage', amplifier: 2, duration: 220 },
+                { id: 'minecraft:jump_boost', amplifier: 252, duration: 80 },
+            ],
+            first: 1,
+            last: 2,
+            places: [],
+        }] },
+    }));
+});
+
+Then('the collectables of kind {string} are {string}', async ({ page }, kind: string, only: string) => {
+    const group = page.locator(`${PAGE} .collectables-group`, { has: page.locator('.collectables-group-title', { hasText: kind }) });
+    await expect(group.locator('.collectable-name')).toHaveText([only]);
+});
+
+Then('{string} lists its effects {string} and {string}', async ({ page }, name: string, first: string, second: string) => {
+    await expect(card(page, name).locator('.collectable-line')).toHaveText([first, second]);
+});
+
 Then('{string} says it was seen in the game, without a trades button', async ({ page }, name: string) => {
     await expect(card(page, name).locator('.collectable-seen')).toHaveText('Seen in the game');
     await expect(card(page, name).locator('.collectable-trades-button')).toHaveCount(0);
