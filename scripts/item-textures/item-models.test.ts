@@ -20,7 +20,13 @@ const FILES: Readonly<Record<string, unknown>> = {
     'models/item/clock_00.json': { parent: 'minecraft:item/generated', textures: { layer0: 'minecraft:item/clock_00' } },
     'items/oak_stairs.json': { model: { type: 'minecraft:model', model: 'minecraft:block/oak_stairs' } },
     'models/block/oak_stairs.json': { parent: 'minecraft:block/stairs', textures: { side: 'minecraft:block/oak_planks' } },
-    'items/chest.json': { model: { type: 'minecraft:special', base: 'minecraft:item/chest', model: { type: 'minecraft:chest' } } },
+    'items/dragon_egg.json': { model: { type: 'minecraft:model', model: 'minecraft:block/dragon_egg' } },
+    'models/block/dragon_egg.json': { parent: 'block/block', textures: { all: 'block/dragon_egg', particle: 'block/dragon_egg' } },
+    'items/copper_chest.json': { model: { type: 'minecraft:special', base: 'minecraft:item/copper_chest', model: { type: 'minecraft:chest' } } },
+    'models/item/copper_chest.json': { textures: { particle: 'minecraft:block/copper_block' } },
+    'items/trident.json': { model: { type: 'minecraft:select', property: 'minecraft:display_context', cases: [{ when: ['gui', 'ground'], model: { type: 'minecraft:model', model: 'minecraft:item/trident' } }], fallback: { type: 'minecraft:special', base: 'minecraft:item/trident_in_hand', model: { type: 'minecraft:trident' } } } },
+    'models/item/trident.json': { parent: 'minecraft:item/generated', textures: { layer0: 'minecraft:item/trident' } },
+    'items/empty_special.json': { model: { type: 'minecraft:special', base: 'minecraft:item/empty_special', model: { type: 'minecraft:chest' } } },
 };
 
 const read: ReadJson = path => FILES[path];
@@ -40,9 +46,12 @@ describe('resolveItem', () => {
         expect(resolveItem('clock', read)).toEqual({ layers: ['item/clock_00'] });
     });
 
-    test('shapes the page can\'t draw, special models and unknown items give nothing', () => {
-        expect(resolveItem('oak_stairs', read)).toBeUndefined();
-        expect(resolveItem('chest', read)).toBeUndefined();
+    test('non-cube blocks, special models with particle textures, and GUI display_context sprites resolve', () => {
+        expect(resolveItem('oak_stairs', read)).toEqual({ cube: ['block/oak_planks', 'block/oak_planks', 'block/oak_planks'] });
+        expect(resolveItem('dragon_egg', read)).toEqual({ cube: ['block/dragon_egg', 'block/dragon_egg', 'block/dragon_egg'] });
+        expect(resolveItem('copper_chest', read)).toEqual({ cube: ['block/copper_block', 'block/copper_block', 'block/copper_block'] });
+        expect(resolveItem('trident', read)).toEqual({ layers: ['item/trident'] });
+        expect(resolveItem('empty_special', read)).toBeUndefined();
         expect(resolveItem('nothing', read)).toBeUndefined();
     });
 });

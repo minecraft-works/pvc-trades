@@ -48,18 +48,38 @@ function firstModel(list: unknown): unknown {
 }
 
 /**
- * The plain model an item model points at: the fallback of a choice, the first of a composite
+ * The model node of a `display_context` select case that matches `'gui'`
+ * (e.g. trident and spyglass use a 2D sprite in inventory GUIs and a 3D special model in hand)
+ * @param node - A select node
+ * @returns The GUI case's `model`, or undefined
+ */
+function guiCaseModel(node: JsonObject): unknown {
+    const property = typeof node['property'] === 'string' ? node['property'].replace(/^minecraft:/, '') : '';
+    if (property !== 'display_context' || !Array.isArray(node['cases'])) { return undefined; }
+    for (const entry of node['cases']) {
+        if (!isObject(entry)) { continue; }
+        const when: unknown = entry['when'];
+        if (when === 'gui' || (Array.isArray(when) && when.includes('gui'))) { return entry['model']; }
+    }
+    return undefined;
+}
+
+/**
+ * The plain model an item model points at: the GUI case of a display_context
+ * select, the fallback of another choice, the first of a composite, or the
+ * base model of a special model (chest, shulker box, shield)
  * @param start - An item model node (`{ type: 'minecraft:model', model: ... }`, a select, a condition, ...)
- * @returns The model's location, or undefined for a special model (chest, head, shield)
+ * @returns The model's location, or undefined
  */
 export function plainModel(start: unknown): string | undefined {
     let node = start;
     for (let depth = 0; depth <= MAX_PARENTS && isObject(node); depth++) {
         const type = typeof node['type'] === 'string' ? node['type'].replace(/^minecraft:/, '') : '';
         if (type === 'model') { return typeof node['model'] === 'string' ? node['model'] : undefined; }
+        if (type === 'special') { return typeof node['base'] === 'string' ? node['base'] : undefined; }
         const models: unknown = node['models'];
         const firstPart: unknown = Array.isArray(models) ? models[0] : undefined;
-        node = type === 'composite' ? firstPart : node['fallback'] ?? node['on_false'] ?? firstModel(node['cases']) ?? firstModel(node['entries']);
+        node = type === 'composite' ? firstPart : guiCaseModel(node) ?? node['fallback'] ?? node['on_false'] ?? firstModel(node['cases']) ?? firstModel(node['entries']);
     }
     return undefined;
 }
@@ -124,10 +144,13 @@ function firstTexture(textures: Readonly<Record<string, string>>, keys: readonly
 }
 
 /**
- * How a model is drawn in the inventory
- * @param location - The model's location (`minecraft:item/diamond`, `minecraft:block/coal_ore`)
+ * How a model is drawn in the inventory: flat layers for generated sprites, or
+ * a 3-face cube for full blocks, custom-shaped blocks (dragon egg, stairs,
+ * slabs) and special models whose base carries a particle texture (chests,
+ * shulker boxes)
+ * @param location - The model's location (`minecraft:item/diamond`, `minecraft:block/dragon_egg`)
  * @param read - Reads a jar file
- * @returns Flat layers, a cube's faces, or undefined for a shape the page can't draw (stairs, a torch on its own model)
+ * @returns Flat layers, a cube's faces, or undefined when the model has no usable textures
  */
 function resolveModel(location: string, read: ReadJson): ResolvedModel | undefined {
     const { chain, textures } = modelChain(location, read);
@@ -136,10 +159,9 @@ function resolveModel(location: string, read: ReadJson): ResolvedModel | undefin
         for (let layer = 0; texture(textures, `layer${layer}`) !== undefined; layer++) { layers.push(texture(textures, `layer${layer}`) ?? ''); }
         return layers.length > 0 ? { layers } : undefined;
     }
-    if (!chain.includes('block/cube')) { return undefined; }
-    const top = firstTexture(textures, ['up', 'top', 'end', 'all']);
-    const left = firstTexture(textures, ['south', 'front', 'side', 'all']);
-    const right = firstTexture(textures, ['east', 'side', 'all']);
+    const top = firstTexture(textures, ['up', 'top', 'end', 'all', 'texture', 'wool', 'plank', 'side', 'particle']);
+    const left = firstTexture(textures, ['south', 'front', 'side', 'all', 'texture', 'wool', 'plank', 'particle']);
+    const right = firstTexture(textures, ['east', 'side', 'all', 'texture', 'wool', 'plank', 'particle']);
     return top && left && right ? { cube: [top, left, right] } : undefined;
 }
 

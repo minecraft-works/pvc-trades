@@ -9,6 +9,7 @@
  * @module app/results-map-view
  */
 
+import { formatName } from '../formatting.js';
 import { galleriesOn, shopLayersOff, shopsOfLayers } from '../map/map-layers.js';
 import { aggregateResultShops, type ResultShop, type ShopPosition, toPlacedShop } from '../map/result-shops.js';
 import type { ResultsMapView } from '../map/results-map.js';
@@ -31,10 +32,11 @@ const collectablesPage = loadOnceKeeping(async () => import('../collectables/col
  * Draw a clicked trade's result item into the selected marker slot on the map
  * @param slot - Picture slot of the selected marker
  * @param trade - Clicked trade
+ * @param label - Formatted item name (for the fallback letter)
  */
-function drawTradeItem(slot: HTMLElement, trade: Trade): void {
+function drawTradeItem(slot: HTMLElement, trade: Trade, label: string): void {
     void collectablesPage.load().then(({ drawTradeItemOnMap }) => {
-        drawTradeItemOnMap(slot, trade.resultItem, trade.resultItem.name);
+        drawTradeItemOnMap(slot, trade.resultItem, label);
     }).catch(() => { /* fallback text already shown or empty */ });
 }
 
@@ -118,6 +120,21 @@ export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies
 }
 
 /**
+ * Attach the clicked trade's item drawer and label to the focused shop when opened from a trade row
+ * @param app - The app's handlers
+ * @param focused - Focused shop, if found in the results
+ * @param tradeKey - Clicked trade row's key, if any
+ * @returns Enriched focused shop, or the original focused shop
+ */
+function withSelectedTrade(app: App, focused: ResultShop | undefined, tradeKey: string | undefined): ResultShop | undefined {
+    if (!focused || tradeKey === undefined) { return focused; }
+    const trade = app.dataLoader.getTradeByKey(tradeKey);
+    if (!trade) { return focused; }
+    const label = formatName(trade.resultItem);
+    return { ...focused, tradeKey, selectedLabel: label, selectedDraw: (slot) => { drawTradeItem(slot, trade, label); } };
+}
+
+/**
  * The results map's view of the results shown now, with the layers chosen
  * @param app - The app's handlers
  * @param focus - The shop the map opens on, if any (a clicked row's)
@@ -126,10 +143,7 @@ export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies
 function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
     const getDeviation = app.dataLoader.getDeviation();
     const { shops, focused } = aggregateResultShops(app.renderer.getResults(), getDeviation, focus);
-    const clickedTrade = focus?.tradeKey === undefined ? undefined : app.dataLoader.getTradeByKey(focus.tradeKey);
-    const selectedFocus: ResultShop | undefined = focused && clickedTrade
-        ? { ...focused, tradeKey: focus?.tradeKey, selectedLabel: clickedTrade.resultItem.name, selectedDraw: (slot) => { drawTradeItem(slot, clickedTrade); } }
-        : focused;
+    const selectedFocus = withSelectedTrade(app, focused, focus?.tradeKey);
     const shopsWithFocus = selectedFocus && selectedFocus !== focused
         ? shops.map(shop => (shop === focused ? selectedFocus : shop))
         : shops;
