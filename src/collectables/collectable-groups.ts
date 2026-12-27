@@ -44,7 +44,7 @@ const VOUCHER: Readonly<RegExp> = /voucher|ticket|gift card|certificate|cosmetic
 const MONEY: Readonly<RegExp> = /\bcoin\b|currency|\bbank\b/u;
 
 /** Coins of the communities (a coin's lore may name it before the lens does) */
-const COMMUNITY_COIN: Readonly<RegExp> = /barebones coin/u;
+const COMMUNITY_COIN = 'barebones coin';
 
 /** Armour, and what a player wears with it */
 const WEARABLE: Readonly<RegExp> = /(?:_helmet|_chestplate|_leggings|_boots|_horse_armor)$|^(?:elytra|shield)$/u;
@@ -65,7 +65,7 @@ export const COLLECTABLE_GROUPS: readonly GroupRule[] = [
     { id: 'potions', label: 'Vote Potions', has: ({ item, effects }) => isPotionType(item.type) && (effects?.length ?? 0) > 0 },
     { id: 'playtime', label: 'Playtime & AFK', has: (_facts, text) => PLAYTIME.test(text) },
     { id: 'vouchers', label: 'Vouchers & Rewards', has: (_facts, text) => VOUCHER.test(text) },
-    { id: 'community', label: 'Community Coins', has: ({ item }, text) => inLens(item, 'community') || COMMUNITY_COIN.test(text) },
+    { id: 'community', label: 'Community Coins', has: ({ item }, text) => inLens(item, 'community') || text.includes(COMMUNITY_COIN) },
     { id: 'currency', label: 'Server Currency', has: ({ item }, text) => inLens(item, 'currency') || MONEY.test(text) },
     { id: 'claims', label: 'Claim Blocks', has: ({ item }) => inLens(item, 'claims') },
     { id: 'wearables', label: 'Armor & Wings', has: ({ item }) => WEARABLE.test(item.type.toLowerCase()) },
