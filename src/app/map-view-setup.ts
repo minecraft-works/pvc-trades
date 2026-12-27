@@ -55,10 +55,10 @@ export function startMapView(app: App): void {
     /** What the map drew for last */
     let drawn: MapSearch | undefined;
     const shown = (): boolean => app.views.current() === 'map';
-    const draw = (shop?: ShopPosition): void => {
+    const draw = (shop?: ShopPosition, stay = false): void => {
         const now = currentSearch(app);
-        // Fitted to the results only when the player's search found other shops: else as it was left, its shop selected
-        const keep = mapDraw(drawn, now) !== 'fit';
+        // Typing while the map is open keeps zoom and pan (only filters the layers); opening the view for another search fits it
+        const keep = stay || mapDraw(drawn, now) !== 'fit';
         drawn = now;
         app.shopMapDialog.showResultsView({ shop, keep });
     };
@@ -69,7 +69,7 @@ export function startMapView(app: App): void {
     app.views.setCounter('map', countShops);
     app.views.enable('map', {
         leavesOnEscape: true,
-        show: draw,
+        show: (shop) => { draw(shop); },
         restore: (entry) => { app.shopMapDialog.restoreResultsView(entry); },
         hide: () => {
             clearTimeout(refresh);
@@ -77,7 +77,7 @@ export function startMapView(app: App): void {
         },
         searched: () => {
             clearTimeout(refresh);
-            refresh = setTimeout(() => { if (shown() && mapDraw(drawn, currentSearch(app)) !== 'none') { draw(); } }, VIEW_TIMING.MAP_REFRESH_MS);
+            refresh = setTimeout(() => { if (shown() && mapDraw(drawn, currentSearch(app)) !== 'none') { draw(undefined, true); } }, VIEW_TIMING.MAP_REFRESH_MS);
         },
     });
 }

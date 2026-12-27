@@ -180,7 +180,7 @@ Feature: Views over one search
     Then the trades show in the table
 
   @views @map
-  Scenario: The Map view stays where it looks, its shop selected, when the shop data refreshes; a search that finds other shops fits it to them
+  Scenario: The Map view stays where it looks when the shop data refreshes or when searching while it is open
     Given the app is loaded with dynamic mock data
     When I choose the "Map" tab
     And I pick a shop on the Map view
@@ -193,7 +193,7 @@ Feature: Views over one search
     And a shop is selected on the Map view
     When I search for "iron" in the want field
     Then the results map is titled "Iron: 2 shops"
-    And the Map view no longer looks where I left it
+    And the Map view looks where I left it
 
   @views @map
   Scenario: The Map view comes back as it was left: where it looked, its shop selected out of sight

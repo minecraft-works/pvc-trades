@@ -13,9 +13,10 @@ import { html } from 'lit-html';
 
 import { renderToElement } from '../rendering/render.js';
 import type { ShopLocation } from '../search/shop-filter.js';
-import { groupNearby } from './dot-groups.js';
+import { type DotGroup, groupNearby } from './dot-groups.js';
 import { leaflet } from './leaflet.js';
 import { toLeafletCoordsRelative } from './map-math.js';
+import { EXPAND_MIN_ZOOM, expandGridOffsets } from './placed-expand.js';
 import type { PlacedMark } from './result-shops.js';
 import { openDotGroup, type ShopSelection } from './shop-map-groups.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -26,6 +27,8 @@ import { getWorldId } from './worlds.js';
 export const PLACED_SIZE = 44;
 /** Placed tiles whose centres are closer than this (pixels) would overlap */
 const PLACED_COLLIDE_PX = 34;
+/** Centre-to-centre spacing between expanded tiles when zoomed in */
+const PLACED_EXPAND_STEP_PX = PLACED_SIZE + 4;
 /** Stacking: placed things over the shop dots, under the selected shop */
 const Z_PLACED = -5000;
 /** How far past the map's edges a placed thing is attached ahead, as a share of the map */
@@ -145,9 +148,60 @@ function createTileMarker<S extends ShopLocation>(
     return marker;
 }
 
+/** A tile currently shown on the map: where it is placed (exact or expanded) and any tiles still hidden behind it */
+interface VisibleTile<S extends ShopLocation> {
+    readonly displayLatLng: L.LatLng;
+    readonly behind: readonly TileRecord<S>[];
+}
+
+/**
+ * Place one expanded stack's tiles into `visible` around its anchor pixel
+ * @param map - Results map
+ * @param visible - Output map of visible tiles
+ * @param group - Overlapping tiles and their anchor pixel
+ * @param zoom - Current map zoom
+ */
+function expandGroup<S extends ShopLocation>(
+    map: L.Map,
+    visible: Map<TileRecord<S>, VisibleTile<S>>,
+    group: DotGroup<TileRecord<S>>,
+    zoom: number,
+): void {
+    const slots = expandGridOffsets(group.items.length, PLACED_EXPAND_STEP_PX);
+    for (const [index, slot] of slots.entries()) {
+        const tile = group.items[index];
+        if (!tile) { continue; }
+        const displayLatLng = map.unproject(leaflet().point(group.at.x + slot.dx, group.at.y + slot.dy), zoom);
+        visible.set(tile, { displayLatLng, behind: slot.behind > 0 ? group.items.slice(slots.length) : [] });
+    }
+}
+
+/**
+ * Resolve which tiles show at a given zoom: stacked when zoomed out, or expanded
+ * into a compact grid around their anchor once zoomed in to {@link EXPAND_MIN_ZOOM}
+ * @param map - Results map
+ * @param ordered - Tiles in ranking order
+ * @param zoom - Current map zoom
+ * @returns Map of visible tiles to their display position and hidden remainder
+ */
+function layoutTiles<S extends ShopLocation>(map: L.Map, ordered: readonly TileRecord<S>[], zoom: number): Map<TileRecord<S>, VisibleTile<S>> {
+    const visible = new Map<TileRecord<S>, VisibleTile<S>>();
+    for (const group of groupNearby(ordered, tile => map.project(tile.latLng, zoom), PLACED_COLLIDE_PX)) {
+        const [first, ...rest] = group.items;
+        if (!first) { continue; }
+        if (rest.length === 0 || zoom < EXPAND_MIN_ZOOM) {
+            visible.set(first, { displayLatLng: first.latLng, behind: rest });
+        } else {
+            expandGroup(map, visible, group, zoom);
+        }
+    }
+    return visible;
+}
+
 /**
  * Create virtualized placed tiles for collectables and map art in one world.
- * Only visible group leaders inside the padded viewport are attached to Leaflet.
+ * Only visible group leaders (or expanded stack members when zoomed in) inside
+ * the padded viewport are attached to Leaflet.
  * @param map - Results map
  * @param options - Shops, world, draw callbacks and click handler
  * @returns Placed tiles handle, or undefined when there are none in this world
@@ -159,45 +213,43 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
     const { onSelectShop } = options;
     const layer = leaflet().layerGroup().addTo(map);
     const attached = new Set<TileRecord<S>>();
-    let leaders = new Map<TileRecord<S>, readonly TileRecord<S>[]>();
+    let visible = new Map<TileRecord<S>, VisibleTile<S>>();
     let shownAt: number | undefined;
     let selected: S | undefined;
 
     const syncVisible = (): void => {
         const near = map.getBounds().pad(DRAW_AHEAD);
         for (const tile of attached) {
-            if (!leaders.has(tile) || !near.contains(tile.latLng)) {
+            const shown = visible.get(tile);
+            if (!shown || !near.contains(shown.displayLatLng)) {
                 if (tile.marker) { layer.removeLayer(tile.marker); }
                 attached.delete(tile);
             }
         }
-        for (const [leader, rest] of leaders) {
-            if (!near.contains(leader.latLng)) { continue; }
-            const marker = createTileMarker(map, leader, options.drawn, () => {
-                const hidden = leaders.get(leader) ?? [];
-                onSelectShop(leader.shop, { pan: hidden.length === 0 });
-                if (hidden.length > 0) { openDotGroup(map, [leader, ...hidden], { size: PLACED_SIZE, onSelectShop }); }
+        for (const [tile, { displayLatLng, behind }] of visible) {
+            if (!near.contains(displayLatLng)) { continue; }
+            const marker = createTileMarker(map, tile, options.drawn, () => {
+                const hidden = visible.get(tile)?.behind ?? [];
+                onSelectShop(tile.shop, { pan: hidden.length === 0 });
+                if (hidden.length > 0) { openDotGroup(map, [tile, ...hidden], { size: PLACED_SIZE, onSelectShop }); }
             });
-            if (!attached.has(leader)) {
+            marker.setLatLng(displayLatLng);
+            if (!attached.has(tile)) {
                 layer.addLayer(marker);
-                attached.add(leader);
+                attached.add(tile);
             }
-            syncTileAttributes(marker.getElement(), rest.length, leader.shop === selected);
-            if (leader.slot && leader.slot.dataset['drawn'] !== 'true') {
-                leader.slot.dataset['drawn'] = 'true';
-                leader.draw(leader.slot);
+            syncTileAttributes(marker.getElement(), behind.length, tile.shop === selected);
+            if (tile.slot && tile.slot.dataset['drawn'] !== 'true') {
+                tile.slot.dataset['drawn'] = 'true';
+                tile.draw(tile.slot);
             }
         }
     };
 
     const sortOut = (zoom: number): void => {
         shownAt = zoom;
-        leaders = new Map();
         const ordered = selected === undefined ? tiles : tiles.toSorted((a, b) => Number(b.shop === selected) - Number(a.shop === selected));
-        for (const { items } of groupNearby(ordered, tile => map.project(tile.latLng, zoom), PLACED_COLLIDE_PX)) {
-            const [first, ...rest] = items;
-            if (first) { leaders.set(first, rest); }
-        }
+        visible = layoutTiles(map, ordered, zoom);
         syncVisible();
     };
 
