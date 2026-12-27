@@ -94,7 +94,9 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             // The Map view's shop card (its trades button and each trade's +) and its world switch,
             // for the whole search: its shops are in both worlds
             await page.locator('#clear-search-want').tap();
-            await page.locator('.trade-row').first().locator('.distance').tap();
+            await page.locator('#view-tab-map').tap();
+            await expect(page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first()).toBeVisible();
+            await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first().tap();
             await expect(page.locator('.map-result-add').first()).toBeVisible();
             await expect(page.locator('#map-world-toggle')).toBeVisible();
             const mapMisses = await reachMisses(page);

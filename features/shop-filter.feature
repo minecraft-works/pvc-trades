@@ -46,7 +46,7 @@ Feature: Shop and owner filter
   @shops @map
   Scenario: Other shops are dots on the map and clicking one selects it
     Given the app is loaded with mock shop data
-    When I open the map for the "Diamond sword" trade
+    When I open the results map
     And I click the shop "Overworld Shop" on the map
     Then the map should show the shop "Overworld Shop" by "TestOwner"
     And the map coordinates should read "Overworld: 100, 64, 200"
@@ -54,7 +54,7 @@ Feature: Shop and owner filter
   @shops @map
   Scenario: A shop with a single trade can be listed from the map too
     Given the app is loaded with mock shop data
-    When I open the map for the "Diamond sword" trade
+    When I open the results map
     And I click the shop "Diamond Dealer" on the map
     And I click the map's "1 trade" button
     Then the shop filter should show "Diamond Dealer"
