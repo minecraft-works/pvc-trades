@@ -65,7 +65,7 @@ export async function loadTextureIndex(): Promise<TextureIndex | undefined> {
  * @param potion - Optional potion effects and custom colour for tinting
  * @returns Its icon, loaded, or undefined when the index can't draw it or a texture can't be had
  */
-export async function drawnIcon(index: TextureIndex, item: Readonly<Item>, potion?: PotionAppearance): Promise<DrawnIcon | undefined> {
+export async function drawnIcon(index: TextureIndex, item: Readonly<Item>, potion: PotionAppearance = {}): Promise<DrawnIcon | undefined> {
     const icon = itemIcon(index, item.type);
     if (!icon) { return undefined; }
     const enchanted = Object.keys(item.enchant ?? {}).length > 0;
@@ -78,7 +78,7 @@ export async function drawnIcon(index: TextureIndex, item: Readonly<Item>, potio
     }
     const layers = await Promise.all(icon.layers.map(load));
     const loaded = layers.filter(layer => layer !== undefined);
-    const tint = isPotionType(item.type) ? potionTint(potion?.effects, potion?.color) : undefined;
+    const tint = isPotionType(item.type) ? potionTint(potion.effects ?? [], potion.color) : undefined;
     return loaded.length === layers.length ? { kind: 'flat', layers: loaded, glint, tint } : undefined;
 }
 
