@@ -174,6 +174,8 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         dotModifier: shop => shop.kind,
         placedDraw: shop => shop.draw,
         placedKey: shop => shop.key,
+        selectedDraw: shop => shop.selectedDraw,
+        selectedLabel: shop => shop.selectedLabel,
         // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
         dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
         onSelectShop: options.onSelectShop,

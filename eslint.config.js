@@ -449,6 +449,7 @@ export default tseslint.config(
             'src/collectables/collectables-page-loader.ts',
             'src/collectables/collectable-sources-loader.ts',
             'src/collectables/item-icon-view.ts',
+            'src/collectables/item-map-icon-view.ts',
             'src/collectables/texture-loader.ts',
             // Data loaded once by key, its failures forgotten (ADR-067): a cache is state
             'src/load-cache.ts'

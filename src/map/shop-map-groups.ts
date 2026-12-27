@@ -36,7 +36,7 @@ const MIN_ZOOM_STEP = 0.25;
 /** Seconds the flight in takes */
 const FLY_SECONDS = 0.6;
 /** A hidden dot's class: faded out, not clickable */
-export const HIDDEN_DOT = 'shop-dot-marker--hidden';
+const HIDDEN_DOT = 'shop-dot-marker--hidden';
 /** How many dots hide behind a shown one (a data attribute on its marker), which then shows stacked */
 const BEHIND = 'data-behind';
 
@@ -76,6 +76,28 @@ function shopLabel(shop: ShopLocation): string {
 }
 
 /**
+ * Fly in on a marker and those behind it, or list them when zooming can't set them apart
+ * @param map - Results map
+ * @param group - The shown item first, then those behind it
+ * @param options - Size and click handler
+ */
+export function openDotGroup<S extends ShopLocation>(
+    map: L.Map,
+    group: readonly { readonly shop: S; readonly latLng: L.LatLngExpression }[],
+    options: Pick<ShopDotGroupsOptions<S>, 'size' | 'onSelectShop'>,
+): void {
+    const bounds = leaflet().latLngBounds(group.map(({ latLng }) => latLng));
+    const side = map.getSize().x * ZOOM_IN_PADDING * 2;
+    const now = map.getZoom();
+    const zoom = Math.min(map.getBoundsZoom(bounds, false, leaflet().point(side, side)), now + GROUP_ZOOM_STEP, GROUP_MAX_ZOOM, map.getMaxZoom());
+    if (zoom - now < MIN_ZOOM_STEP) {
+        listShops(map, group.map(({ shop }) => shop), bounds.getCenter(), options);
+        return;
+    }
+    flyMapTo(map, bounds.getCenter(), zoom);
+}
+
+/**
  * Fly to a map's view, animated unless animations are off
  * @param map - The map
  * @param center - Where to
@@ -92,7 +114,7 @@ export function flyMapTo(map: L.Map, center: L.LatLngExpression, zoom: number): 
  * @param at - Where they are
  * @param options - Dot size and what picking does
  */
-function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: L.LatLng, options: ShopDotGroupsOptions<S>): void {
+function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: L.LatLng, options: Pick<ShopDotGroupsOptions<S>, 'size' | 'onSelectShop'>): void {
     const pick = (shop: S): void => {
         map.closePopup();
         options.onSelectShop(shop, { pan: true });
@@ -176,29 +198,15 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
         }
     };
 
-    /**
-     * Fly in on a dot and the shops behind it, or list them when zooming can't set them apart
-     * @param group - The dot first, then those behind it
-     */
-    const openGroup = (group: readonly ShopDot<S>[]): void => {
-        const bounds = leaflet().latLngBounds(group.map(({ marker }) => marker.getLatLng()));
-        const side = map.getSize().x * ZOOM_IN_PADDING * 2;
-        const now = map.getZoom();
-        const zoom = Math.min(map.getBoundsZoom(bounds, false, leaflet().point(side, side)), now + GROUP_ZOOM_STEP, GROUP_MAX_ZOOM, map.getMaxZoom());
-        if (zoom - now < MIN_ZOOM_STEP) {
-            listShops(map, group.map(({ shop }) => shop), bounds.getCenter(), options);
-            return;
-        }
-        flyMapTo(map, bounds.getCenter(), zoom);
-    };
-
     for (const dot of dots) {
         dot.marker.on('click', () => {
             // Read before the selection sorts the dots out again
             const hidden = behind.get(dot) ?? [];
             // The dot is its shop's own, "+N" or not: the press selects it, so the card never describes another shop
             options.onSelectShop(dot.shop, { pan: hidden.length === 0 });
-            if (hidden.length > 0) { openGroup([dot, ...hidden]); }
+            if (hidden.length > 0) {
+                openDotGroup(map, [dot, ...hidden].map(item => ({ shop: item.shop, latLng: item.marker.getLatLng() })), options);
+            }
         });
     }
 

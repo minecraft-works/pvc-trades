@@ -36,4 +36,21 @@ describe('groupNearby', () => {
     test('no dots, no groups', () => {
         expect(groupNearby([], item => item, 16)).toEqual([]);
     });
+
+    test('handles negative coordinates and breaks distance ties in input order', () => {
+        const dots = [dot('first', -20, -20), dot('second', 0, -20), dot('mid', -10, -20)];
+        expect(names(dots, 16)).toEqual([['first', 'mid'], ['second']]);
+    });
+
+    test('groups thousands of spread-out dots consistently with pairwise distances', () => {
+        const dots = Array.from({ length: 1500 }, (_, index) => dot(`d${String(index)}`, (index % 50) * 10, Math.floor(index / 50) * 10));
+        const groups = groupNearby(dots, item => item, 16);
+        expect(groups.reduce((sum, group) => sum + group.items.length, 0)).toBe(dots.length);
+        // Every member lies within the distance of its group's first dot
+        for (const group of groups) {
+            for (const member of group.items) {
+                expect(Math.hypot(member.x - group.at.x, member.y - group.at.y)).toBeLessThanOrEqual(16);
+            }
+        }
+    });
 });

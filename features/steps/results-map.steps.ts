@@ -274,6 +274,13 @@ Then('the results map is centred on the selected shop', async ({ page }) => {
     expect(Math.abs(pinCentre.y - mapCentre.y)).toBeLessThan(2);
 });
 
+Then('the results map shows the trade item {string} instead of the blue pin', async ({ page }, item: string) => {
+    const pin = page.locator('#map-container .leaflet-pin-marker');
+    await expect(pin).toHaveClass(/leaflet-pin-marker--item/u);
+    await expect(pin.locator('.pin-dot')).toHaveCount(0);
+    await expect(pin.locator(`.placed-marker-picture[aria-label=${JSON.stringify(item)}]`)).toBeVisible();
+});
+
 Then('the results map has no shop selected', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '0');
     await expect(page.locator('#map-shop-info')).toBeHidden();

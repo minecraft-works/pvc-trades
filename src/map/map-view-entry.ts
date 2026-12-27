@@ -65,5 +65,5 @@ export function isAtPlace(shop: ShopPlace, place: ShopPlace): boolean {
  * @returns Its x, y, z and world
  */
 export function placeOf(shop: ShopPlace): ShopPlace {
-    return { x: shop.x, y: shop.y, z: shop.z, world: shop.world };
+    return { x: shop.x, y: shop.y, z: shop.z, world: shop.world, ...(shop.tradeKey !== undefined && { tradeKey: shop.tradeKey }) };
 }

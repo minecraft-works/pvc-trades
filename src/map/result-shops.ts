@@ -32,6 +32,12 @@ export interface ResultShop extends ShopLocation {
     readonly key?: PlacedMark['key'];
     /** What it is, one and more than one, for the map's title (a gallery layer's item) */
     readonly noun?: readonly [string, string];
+    /** Clicked trade row's key, so history keeps the trade item shown on selection */
+    readonly tradeKey?: string | undefined;
+    /** Draws the clicked trade's item on the selected marker instead of the blue pin */
+    readonly selectedDraw?: PlacedMark['draw'] | undefined;
+    /** Accessible name of the clicked trade's item */
+    readonly selectedLabel?: string | undefined;
 }
 
 /** The shops of the results */
@@ -42,8 +48,10 @@ export interface ResultShops {
     readonly focused: ResultShop | undefined;
 }
 
-/** A shop's place in the world */
-export type ShopPosition = Pick<ShopLocation, 'x' | 'y' | 'z' | 'world'>;
+/** A shop's place in the world (and optionally the clicked trade row's key) */
+export type ShopPosition = Pick<ShopLocation, 'x' | 'y' | 'z' | 'world'> & {
+    readonly tradeKey?: string | undefined;
+};
 
 /**
  * An item of a gallery view's layer on the Map view (ADR-058 §2a): an item

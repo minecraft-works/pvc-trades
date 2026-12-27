@@ -91,6 +91,7 @@ Feature: Results map
     Then the map should show the shop "East Elytras" by "East Elytras Owner"
     And the results map lists 1 matching trade
     And the results map is centred on the selected shop
+    And the results map shows the trade item "Elytra" instead of the blue pin
     And the results map is titled "Elytra: 5 shops"
     And the results map explains the dot colours
     # The selected shop always shows, under its pin: its neighbours too close to set apart hide behind it

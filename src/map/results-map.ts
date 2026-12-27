@@ -100,12 +100,28 @@ export function getResultsCenter(view: ResultsMapView, worldId: string): CenterT
 }
 
 /**
+ * Min and max of a list of coordinates, in one pass (no spread into Math.min/max)
+ * @param values - Coordinates
+ * @returns Smallest and largest, or undefined for none
+ */
+function rangeOf(values: readonly number[]): { readonly min: number; readonly max: number } | undefined {
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+    for (const value of values) {
+        if (value < min) { min = value; }
+        if (value > max) { max = value; }
+    }
+    return values.length === 0 ? undefined : { min, max };
+}
+
+/**
  * The middle of a range of coordinates
  * @param values - Coordinates
  * @returns Halfway between the smallest and largest; 0 for none
  */
 function middleOf(values: readonly number[]): number {
-    return values.length === 0 ? 0 : (Math.min(...values) + Math.max(...values)) / 2;
+    const range = rangeOf(values);
+    return range ? (range.min + range.max) / 2 : 0;
 }
 
 /**
@@ -139,6 +155,73 @@ interface Spot {
 /** Spawn, the middle of every world */
 const SPAWN: Spot = { x: 0, z: 0 };
 
+/** Relative offsets of a cell and its 8 surrounding cells */
+const GRID_NEIGHBORS: readonly (readonly [number, number])[] = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
+
+/**
+ * Count how many weighted spots lie within `radius` of `from` using a spatial grid
+ * @param grid - Spots bucketed by cell of size `radius`
+ * @param from - Centre spot
+ * @param radius - Search radius in blocks
+ * @returns Total weight within `radius`
+ */
+function countAround(grid: ReadonlyMap<string, readonly { readonly spot: Spot; readonly weight: number }[]>, from: Spot, radius: number): number {
+    const limit = radius * radius;
+    const cellX = Math.floor(from.x / radius);
+    const cellZ = Math.floor(from.z / radius);
+    let total = 0;
+    for (const [dx, dz] of GRID_NEIGHBORS) {
+        for (const entry of grid.get(`${String(cellX + dx)},${String(cellZ + dz)}`) ?? []) {
+            const deltaX = entry.spot.x - from.x;
+            const deltaZ = entry.spot.z - from.z;
+            if (deltaX * deltaX + deltaZ * deltaZ <= limit) { total += entry.weight; }
+        }
+    }
+    return total;
+}
+
+/**
+ * Whether all spots fit within a `span` × `span` square
+ * @param spots - Spots in one world
+ * @param span - Side length in blocks
+ * @returns True when empty or within `span` in both X and Z
+ */
+function fitsInSpan(spots: readonly Spot[], span: number): boolean {
+    const xs = rangeOf(spots.map(spot => spot.x));
+    const zs = rangeOf(spots.map(spot => spot.z));
+    return !xs || !zs || (xs.max - xs.min <= span && zs.max - zs.min <= span);
+}
+
+/**
+ * Deduplicate spots by coordinate and bucket them into a spatial grid of cell size `radius`
+ * @param spots - Spots in one world
+ * @param radius - Cell size in blocks
+ * @returns Deduplicated weighted spots and their grid
+ */
+function buildSpotGrid(spots: readonly Spot[], radius: number): {
+    readonly unique: readonly { readonly spot: Spot; weight: number }[];
+    readonly grid: ReadonlyMap<string, readonly { readonly spot: Spot; readonly weight: number }[]>;
+} {
+    const unique: { readonly spot: Spot; weight: number }[] = [];
+    const byCoord = new Map<string, { readonly spot: Spot; weight: number }>();
+    for (const spot of spots) {
+        const key = `${String(spot.x)},${String(spot.z)}`;
+        const existing = byCoord.get(key);
+        if (existing) { existing.weight++; } else {
+            const entry = { spot, weight: 1 };
+            byCoord.set(key, entry);
+            unique.push(entry);
+        }
+    }
+    const grid = new Map<string, { readonly spot: Spot; readonly weight: number }[]>();
+    for (const entry of unique) {
+        const key = `${String(Math.floor(entry.spot.x / radius))},${String(Math.floor(entry.spot.z / radius))}`;
+        const bucket = grid.get(key);
+        if (bucket) { bucket.push(entry); } else { grid.set(key, [entry]); }
+    }
+    return { unique, grid };
+}
+
 /**
  * Where the map opens when the shops don't fit across it at its widest zoom
  * (far-off bases are 30,000 blocks out): on the preferred place (spawn, or
@@ -151,13 +234,22 @@ const SPAWN: Spot = { x: 0, z: 0 };
  * @returns Where to centre the map, or undefined when everything fits
  */
 export function openingCenter(spots: readonly Spot[], span: number, preferred: Spot = SPAWN): Spot | undefined {
-    const xs = spots.map(spot => spot.x);
-    const zs = spots.map(spot => spot.z);
-    if (spots.length === 0 || (Math.max(...xs) - Math.min(...xs) <= span && Math.max(...zs) - Math.min(...zs) <= span)) { return undefined; }
-    const around = (from: Spot): number => spots.filter(spot => Math.hypot(spot.x - from.x, spot.z - from.z) <= span / 2).length;
-    // The first of the busiest, in the results' order
-    const busiest = spots.map(spot => ({ spot, count: around(spot) })).toSorted((a, b) => b.count - a.count)[0];
-    return !busiest || around(preferred) * 2 >= busiest.count ? preferred : busiest.spot;
+    if (fitsInSpan(spots, span)) { return undefined; }
+    const radius = span / 2;
+    if (radius <= 0) { return preferred; }
+    const { unique, grid } = buildSpotGrid(spots, radius);
+    const preferredCount = countAround(grid, preferred, radius);
+    if (preferredCount * 2 >= spots.length) { return preferred; }
+    let busiest: Spot | undefined;
+    let busiestCount = 0;
+    for (const { spot } of unique) {
+        const count = countAround(grid, spot, radius);
+        if (count > busiestCount) {
+            busiestCount = count;
+            busiest = spot;
+        }
+    }
+    return !busiest || preferredCount * 2 >= busiestCount ? preferred : busiest;
 }
 
 /**

@@ -255,21 +255,24 @@
 
 /* Something players placed in the world (the Map view while a gallery is on Placed, ADR-058):
    the thing itself on a small framed tile, as an item frame shows it, over the shop dots; the
-   tiles behind it are counted and fade like the dots' (shop-map-markers.ts) */
-.placed-marker > span {
+   tiles behind it are counted and fade like the dots' (placed-tiles.ts) */
+.placed-marker > span,
+.leaflet-pin-marker--item > span {
     position: absolute;
     inset: 0;
     transition: opacity 0.25s ease;
 }
 
 .placed-marker-picture {
-    --item-icon: 24px;
+    /* Exact 2x of Minecraft's 16 px textures: crisp pixel art and easy to read on the map */
+    --item-icon: 32px;
 
     position: absolute;
     inset: 2px;
     display: grid;
     place-items: center;
     overflow: hidden;
+    contain: layout style;
     background: color-mix(in srgb, var(--color-bg) 85%, transparent);
     border: 2px solid #fff;
     border-radius: 6px;
@@ -277,9 +280,15 @@
     transition: transform 0.15s cubic-bezier(0, 0, 0.25, 1);
 }
 
+/* Disable continuous background-position repaint animation on map markers to keep pan/zoom smooth */
+.placed-marker .item-glint-texture,
+.leaflet-pin-marker--item .item-glint-texture {
+    animation: none;
+}
+
 .placed-marker:hover .placed-marker-picture {
     border-color: var(--color-map-marker);
-    transform: scale(1.2);
+    transform: scale(1.15);
 }
 
 /* The selected thing: ringed in the pin's colour, which would cover it */
@@ -313,17 +322,18 @@
     pointer-events: none;
 }
 
-[data-behind] > .shop-dot-more {
+[data-behind] .shop-dot-more {
     display: block;
 }
 
-/* A placed thing's tile stacks as a tile */
-.placed-marker > .shop-dot-more {
+/* A placed thing's tile stacks as a tile peeking out behind it at the top right */
+.placed-marker .shop-dot-more {
     inset: 2px;
     background: color-mix(in srgb, var(--color-bg) 85%, transparent);
-    border-color: #fff;
+    border: 2px solid #fff;
     border-radius: 6px;
-    transform: translate(4px, -4px);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 50%);
+    transform: translate(5px, -5px);
 }
 
 /* The shops behind a dot that zooming can't set apart, to pick one */

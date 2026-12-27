@@ -14,16 +14,12 @@
  * @module collectables/collectables-page
  */
 
-import { html } from 'lit-html';
-
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
-import { isPotionType, SERVER_ITEM_RULES } from '../contracts/collectables.js';
-import { LoadCache } from '../load-cache.js';
+import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { renderTemplate, replaceContent } from '../rendering/render.js';
-import { showToast } from '../rendering/toast.js';
 import { isScopeActive } from '../search/scope.js';
 import { configStore } from '../stores/config-store.js';
 import type { Item, Trade } from '../types.js';
@@ -32,16 +28,9 @@ import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
 import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, loadingTemplate, PAGE_BODY } from './collectables-page-view.js';
-import { type DrawnIcon, iconTemplate } from './item-icon-view.js';
-import { potionTint } from './potion-effects.js';
-import { glintTexture, itemIcon, parseTextureIndex, type TextureIndex, type TextureSource } from './texture-index.js';
-import { loadTexture } from './texture-loader.js';
-
-/** The texture index, loaded once (a failure is tried again the next time the view asks); without it the cards show letters */
-const textureIndex = new LoadCache<TextureIndex>();
-
-/** The texture index's key in its cache: there is one */
-const TEXTURE_INDEX = 'item-textures.json';
+import { iconTemplate } from './item-icon-view.js';
+import { drawItemOnMap, drawnIcon, loadTextureIndex } from './item-map-icon-view.js';
+import type { TextureIndex } from './texture-index.js';
 
 /** Draws the pictures of the cards in view; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
@@ -79,32 +68,6 @@ let revealing: string | undefined;
 const FOUND = 'collectable--found';
 
 /**
- * Fetch the texture index
- * @returns It, or undefined when it can't be had
- */
-async function fetchIndex(): Promise<TextureIndex | undefined> {
-    try {
-        const response = await fetch(`${import.meta.env.BASE_URL}item-textures.json`);
-        return response.ok ? parseTextureIndex(await response.json()) : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-/**
- * The texture index, fetched once next to the config; a failure is told, and
- * tried again the next time the view or a map asks for it
- * @returns It, or undefined
- */
-async function loadIndex(): Promise<TextureIndex | undefined> {
-    const loaded = textureIndex.loaded(TEXTURE_INDEX);
-    const index = await textureIndex.load(TEXTURE_INDEX, fetchIndex);
-    // Told by the load that failed, not by every card waiting for it
-    if (!index && loaded === undefined) { showToast({ message: 'Couldn\u2019t load the item pictures. The collectables show without them.', tone: 'alert' }); }
-    return index;
-}
-
-/**
  * The view's element
  * @returns It, or undefined
  */
@@ -123,30 +86,6 @@ function findInShops(app: App): InShops {
 }
 
 /**
- * Load an item's textures
- * @param index - The texture index
- * @param collectable - The collectable
- * @returns Its icon, loaded, or undefined when the index can't draw it or a texture can't be had
- */
-async function drawnIcon(index: TextureIndex, collectable: Collectable): Promise<DrawnIcon | undefined> {
-    const { item } = collectable;
-    const icon = itemIcon(index, item.type);
-    if (!icon) { return undefined; }
-    const enchanted = Object.keys(item.enchant ?? {}).length > 0;
-    const glintSource = enchanted ? glintTexture(index) : undefined;
-    const load = async (source: TextureSource | undefined): Promise<string | undefined> => (source ? loadTexture(index.jar, source) : undefined);
-    const glint = await load(glintSource);
-    if (icon.kind === 'cube') {
-        const [top, left, right] = await Promise.all(icon.faces.map(async face => load(face)));
-        return top && left && right ? { kind: 'cube', faces: [top, left, right], glint } : undefined;
-    }
-    const layers = await Promise.all(icon.layers.map(async layer => load(layer)));
-    const loaded = layers.filter(layer => layer !== undefined);
-    const tint = isPotionType(item.type) ? potionTint(collectable.effects, collectable.color) : undefined;
-    return loaded.length === layers.length ? { kind: 'flat', layers: loaded, glint, tint } : undefined;
-}
-
-/**
  * Draw a card's item once it is in view: its letter at once, its picture once its textures are in
  * @param slot - The card's picture slot
  * @param index - The texture index
@@ -157,7 +96,7 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
     if (!collectable) { return; }
     renderTemplate(iconTemplate(undefined, collectable.name), slot);
     if (!index) { return; }
-    void drawnIcon(index, collectable).then((icon) => {
+    void drawnIcon(index, collectable.item, { effects: collectable.effects, color: collectable.color }).then((icon) => {
         // The card may show another item by now
         if (icon && slot.dataset['key'] === key) {
             renderTemplate(iconTemplate(icon, collectable.name), slot);
@@ -172,10 +111,17 @@ function drawSlot(slot: HTMLElement, index: TextureIndex | undefined): void {
  * @param collectable - The item
  */
 function drawOnMap(slot: HTMLElement, collectable: Collectable): void {
-    renderTemplate(html`<span class="item-icon">${iconTemplate(undefined, collectable.name)}</span>`, slot);
-    void loadIndex().then(async index => (index ? drawnIcon(index, collectable) : undefined)).then((icon) => {
-        if (icon) { renderTemplate(html`<span class="item-icon">${iconTemplate(icon, collectable.name)}</span>`, slot); }
-    });
+    drawItemOnMap(slot, collectable.item, collectable.name, { potion: { effects: collectable.effects, color: collectable.color } });
+}
+
+/**
+ * Draw a clicked trade's result item on the map, undoing mapping rules first so mapped items get their game texture
+ * @param slot - The selected marker's picture slot
+ * @param item - The trade's result item
+ * @param name - Display name (for the fallback letter)
+ */
+export function drawTradeItemOnMap(slot: HTMLElement, item: Readonly<Item>, name: string): void {
+    drawItemOnMap(slot, item, name, { restore: true });
 }
 
 /**
@@ -358,7 +304,7 @@ export function followSearch(app: App): void {
     shownAgain = false;
     if (again || app.dataLoader.getAllTrades() !== foundIn) { findAll(app); }
     inShops = findInShops(app);
-    void loadIndex().then((index) => {
+    void loadTextureIndex().then((index) => {
         if (page.hidden) { return; }
         // The list is left as it is when it would show the same; drawn again, each item shown before stays
         const drawn = draw(page, app, index, true);
@@ -385,7 +331,7 @@ export function showCollectablesPage(app: App): void {
     if (page.dataset['loaded'] === 'true') {
         // As it was left (Back from an item's trades returns to it): the search's check follows when the page is idle
         shownAgain = true;
-        void Promise.all([loadIndex(), loadSeen(configStore.get().historyUrl)]).then(([index, seen]) => {
+        void Promise.all([loadTextureIndex(), loadSeen(configStore.get().historyUrl)]).then(([index, seen]) => {
             const body = page.querySelector<HTMLElement>(PAGE_BODY);
             if (page.hidden || !body) { return; }
             // What the game mods saw, had now after a failure: the list grows by it
@@ -400,7 +346,7 @@ export function showCollectablesPage(app: App): void {
     }
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
     if (body) { renderTemplate(loadingTemplate(), body); }
-    void Promise.all([loadIndex(), loadRestore(), loadSeen(configStore.get().historyUrl)]).then(([index, restore, seen]) => {
+    void Promise.all([loadTextureIndex(), loadRestore(), loadSeen(configStore.get().historyUrl)]).then(([index, restore, seen]) => {
         if (page.hidden) { return; }
         restoreItem = restore;
         seenItems = seen;

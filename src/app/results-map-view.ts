@@ -17,10 +17,26 @@ import { toastLoadFailure } from '../rendering/toast.js';
 import { describeRecentSearch } from '../search/recent-searches.js';
 import { searchScopeStore } from '../stores/index.js';
 import { mapLayersStore } from '../stores/map-layers-store.js';
-import { type ViewId,VIEWS } from '../views/views.js';
+import type { Trade } from '../types.js';
+import { type ViewId, VIEWS } from '../views/views.js';
 import type { App, MapLayerSource } from './app.js';
 import { getElement, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
+import { loadOnceKeeping } from './load-once.js';
 import { getDistanceOrigin } from './nearby-setup.js';
+
+/** Item icon renderer, loaded on demand via the existing collectables chunk when a trade row is clicked */
+const collectablesPage = loadOnceKeeping(async () => import('../collectables/collectables-page.js'));
+
+/**
+ * Draw a clicked trade's result item into the selected marker slot on the map
+ * @param slot - Picture slot of the selected marker
+ * @param trade - Clicked trade
+ */
+function drawTradeItem(slot: HTMLElement, trade: Trade): void {
+    void collectablesPage.load().then(({ drawTradeItemOnMap }) => {
+        drawTradeItemOnMap(slot, trade.resultItem, trade.resultItem.name);
+    }).catch(() => { /* fallback text already shown or empty */ });
+}
 
 /** The gallery layers' items for the search, as last loaded */
 let layerItems: readonly ResultShop[] = [];
@@ -110,13 +126,21 @@ export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies
 function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
     const getDeviation = app.dataLoader.getDeviation();
     const { shops, focused } = aggregateResultShops(app.renderer.getResults(), getDeviation, focus);
+    const clickedTrade = focus?.tradeKey === undefined ? undefined : app.dataLoader.getTradeByKey(focus.tradeKey);
+    const selectedFocus: ResultShop | undefined = focused && clickedTrade
+        ? { ...focused, tradeKey: focus?.tradeKey, selectedLabel: clickedTrade.resultItem.name, selectedDraw: (slot) => { drawTradeItem(slot, clickedTrade); } }
+        : focused;
+    const shopsWithFocus = selectedFocus && selectedFocus !== focused
+        ? shops.map(shop => (shop === focused ? selectedFocus : shop))
+        : shops;
     const scope = searchScopeStore.get();
     const search = describeRecentSearch({ buy: searchTerm(SEARCH_WANT_ID), pay: searchTerm(SEARCH_GIVE_ID), scope }).label;
     const { nearby } = scope;
     const layers = mapLayersStore.get();
     return {
-        search, getDeviation, focused,
-        shops: shopsOfLayers(shops, layers),
+        search, getDeviation,
+        focused: selectedFocus,
+        shops: shopsOfLayers(shopsWithFocus, layers),
         placed: layerItems,
         ...(shopLayersOff(layers) && { shopsOff: true as const }),
         ...(!layers.players && { playersOff: true as const }),

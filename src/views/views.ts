@@ -67,7 +67,8 @@ export interface ViewEntryState {
 export function isShopPlace(value: unknown): value is ShopPlace {
     if (typeof value !== 'object' || value === null) { return false; }
     const place: Partial<Record<keyof ShopPlace, unknown>> = value;
-    return typeof place.x === 'number' && typeof place.y === 'number' && typeof place.z === 'number' && typeof place.world === 'string';
+    return typeof place.x === 'number' && typeof place.y === 'number' && typeof place.z === 'number' && typeof place.world === 'string'
+        && (place.tradeKey === undefined || typeof place.tradeKey === 'string');
 }
 
 /**
@@ -180,4 +181,6 @@ export interface ShopPlace {
     readonly y: number;
     readonly z: number;
     readonly world: string;
+    /** Clicked trade row's key, so the Map view shows its item instead of the blue shop pin */
+    readonly tradeKey?: string | undefined;
 }

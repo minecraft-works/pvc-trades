@@ -51,7 +51,7 @@ export function setupTradeRows(app: App): void {
         }
 
         // Click anywhere else on row → the Map view, on the row's shop among the results
-        app.views.show('map', { x, y, z, world });
+        app.views.show('map', { x, y, z, world, tradeKey: row.dataset['tradeKey'] });
     });
 
     // Shift+click extends a selection: keep the browser from selecting text as well
