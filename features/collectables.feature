@@ -25,7 +25,7 @@ Feature: Collectables
     And "Nerchius Poop" is drawn as the game's brown dye, glinting, its name in the site's text
     And its lore is in the game's purple, with scrambled letters where the game scrambles them
     And "Revenge" is drawn with the game's texture, read from the jar in small ranges
-    And "Revenge" lists its enchantment "Protection V" and nothing but its name, lore and "1 trade →"
+    And "Revenge" lists its enchantment "Protection V" and nothing but its name, lore and 1 trade
     When I search the Buying field for "pray lord"
     Then the collectables are "Nerchius Poop"
     And the "Collectables" tab counts 1
@@ -181,7 +181,7 @@ Feature: Collectables
     And I scroll the Collectables view to its foot in a short window
     And I mark what the Collectables view shows
     And the shop data refreshes with one trade of "Playtime Certificate" gone
-    Then "Playtime Certificate" offers "1 trade →"
+    Then "Playtime Certificate" offers 1 trade
     And the Collectables view kept what it showed, drawn, at the same place
     When I show only the collectables in the shops of the search
     Then the Collectables view shows from its top

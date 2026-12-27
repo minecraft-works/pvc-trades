@@ -346,10 +346,10 @@ Then('the results map stays at its zoom', async ({ page }) => {
     }).toBeCloseTo(0, 5);
 });
 
-Then('the results map zooms in at most two levels', async ({ page }) => {
+Then('the results map zooms in to expand the shops', async ({ page }) => {
     await expect.poll(async () => {
         const { now, before } = await zooms(page);
-        return now !== undefined && before !== undefined && now > before && now - before <= 2;
+        return now !== undefined && before !== undefined && now > before && now >= 3;
     }).toBe(true);
 });
 

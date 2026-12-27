@@ -69,9 +69,11 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             await waitForAppReady(page);
             if (rootFontSize) { await page.addStyleTag({ content: `html { font-size: ${String(rootFontSize)}px }` }); }
             await showAllTrades(page);
-            // The overworld shop: three results, and shops in two other worlds for the toggle
-            await page.locator('.trade-row', { hasText: 'Firework' }).locator('.distance').click();
+            // Open the Map view, switch to Overworld, and select its shop (three results, and shops in two other worlds for the toggle)
+            await page.locator('#view-tab-map').click();
             await waitForShopMap(page);
+            await page.locator('#map-world-toggle', { hasText: 'Overworld' }).click();
+            await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first().click();
             await expect(page.locator('.map-shop-results li')).toHaveCount(3);
             await expect(page.locator('#map-world-toggle')).toBeVisible();
             await expect(page.locator('#map-coords')).toHaveText('Overworld: -7374, 69, -1772');

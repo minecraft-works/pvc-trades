@@ -39,7 +39,8 @@ Feature: Back goes back
 
   @back @map
   Scenario: A shop picked on the map, then its trades: each Back undoes one step
-    When I open the map for the "Diamond sword" trade
+    When I open the results map
+    And I click the shop "Enchanted Items Shop" on the map
     And I click the shop "Diamond Dealer" on the map
     And I click the map's "1 trade" button
     Then the shop filter should show "Diamond Dealer"
@@ -49,6 +50,7 @@ Feature: Back goes back
     When I go back in the browser
     Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
     When I go back in the browser
+    And I go back in the browser
     Then the trades show in the table
     And the shop filter should be hidden
 
@@ -95,7 +97,7 @@ Feature: Back goes back
     Then the trades show in the table
     And the page is back where I left it
     When I go forward in the browser
-    Then the Map view shows the results map in the page, under the search
+    Then the map dialog should be visible
     When I go back in the browser
     Then the page is back where I left it
     When I go forward in the browser

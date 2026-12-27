@@ -56,6 +56,8 @@ export interface ShopMapDialogDependencies {
     showShopTrades: (filter: ShopFilter) => void;
     /** The shops of the current results, for the results map; with a focus, also the shop there */
     getResultsView: (focus?: ShopPosition) => ResultsMapView;
+    /** Label and icon drawer for a clicked trade row's pin on a modal shop map */
+    getTradePin?: (tradeKey: string) => { readonly label: string; readonly draw: PlacedMark['draw'] } | undefined;
     /** A step on the Map view's map Back undoes (a shop picked, the shop put away): a history entry with what it shows */
     step: (entry: MapStep) => void;
     /** Where the Map view's map looks now and the shop selected, kept in its history entry (zooming and moving are no steps) */
@@ -262,10 +264,10 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
  * @returns Only that shop
  */
 function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined, draw?: PlacedMark['draw']): MapContent {
-    // A titled place's dot carries the title
     const place = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
-    const focus = draw ? { ...place, draw, kind: 'place' as const } : place;
-    // Only this shop: the current search has nothing to do with a route stop or a flip
+    const pin = title === undefined && !draw && position.tradeKey !== undefined ? deps.getTradePin?.(position.tradeKey) : undefined;
+    const withPin = pin ? { ...place, tradeKey: position.tradeKey, selectedLabel: pin.label, selectedDraw: pin.draw } : place;
+    const focus = draw ? { ...place, draw, kind: 'place' as const } : withPin;
     const view = viewOfShop(focus);
     return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
 }

@@ -37,7 +37,7 @@ When('I open the map of the trade row in the middle of the window', async ({ pag
         if (!row) { throw new Error('No trade row in the middle of the window'); }
         row.click();
     });
-    await expect(page.locator('#map-dialog[open]:not(:modal)')).toBeVisible();
+    await expect(page.locator('#map-dialog[open]:modal')).toBeVisible();
 });
 
 When('I show the trades of {string} from its {word}, where the page is', async ({ page }, name: string, kind: string) => {

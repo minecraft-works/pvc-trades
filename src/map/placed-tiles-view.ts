@@ -231,7 +231,7 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
             const marker = createTileMarker(map, tile, options.drawn, () => {
                 const hidden = visible.get(tile)?.behind ?? [];
                 onSelectShop(tile.shop, { pan: hidden.length === 0 });
-                if (hidden.length > 0) { openDotGroup(map, [tile, ...hidden], { size: PLACED_SIZE, onSelectShop }); }
+                if (hidden.length > 0) { openDotGroup(map, [tile, ...hidden], { onSelectShop, size: PLACED_SIZE, expandZoom: EXPAND_MIN_ZOOM }); }
             });
             marker.setLatLng(displayLatLng);
             if (!attached.has(tile)) {

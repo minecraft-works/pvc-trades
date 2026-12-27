@@ -148,12 +148,17 @@ When('I tap the first trade row', async ({ page }) => {
     await page.locator('.trade-row').first().locator('.distance').tap();
 });
 
-Then('the Map view shows the row\'s shop, selected, among the results', async ({ page }) => {
-    await expect(page).toHaveURL(/#map$/u);
-    await expect(tab(page, 'Map')).toHaveAttribute('aria-selected', 'true');
-    expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
+Then('the map dialog shows the row\'s shop in a modal', async ({ page }) => {
+    await expect(page).not.toHaveURL(/#map$/u);
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(true);
+    await expect(page.locator('#close-map')).toBeVisible();
     await expect(page.locator('#map-shop-info')).toBeVisible();
     await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
+});
+
+When('I close the map dialog', async ({ page }) => {
+    await page.locator('#close-map').click();
 });
 
 Then('the address names the view {string} and keeps the search', async ({ page }, hash: string) => {

@@ -18,7 +18,7 @@ Feature: Results map
     And the results map offers no other world
 
   @results-map @map
-  Scenario: Where shops' dots would overlap the best deal shows stacked; its click selects it and flies in, and shops on one spot are listed
+  Scenario: Where shops' dots would overlap the best deal shows stacked; its click zooms in enough to expand them all
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
@@ -28,37 +28,31 @@ Feature: Results map
     And the results map shows 2 shop dots
     And the shop dots move with the map while it zooms
     When I click the dot for 4 shops
-    Then the results map zooms in at most two levels
+    Then the results map zooms in to expand the shops
     And a shop is selected on the Map view
+    And the results map shows no grouped dot
+    And the results map shows 5 shop dots
+    And no shown shop dot covers another
     When I go back in the browser
     Then the results map stays at its zoom
     And the results map has no shop selected
-    And the results map shows a dot for 4 shops
-    When I zoom the results map in to 16 pixels a block on the dot for 4 shops
-    Then the results map shows a dot for 2 shops
-    And the results map shows 4 shop dots
-    And no shown shop dot covers another
-    When I click the dot for 2 shops
-    Then the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
-    When I pick "Upper Elytras" from the list
+    When I click the shop "Upper Elytras" on the map
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
 
   @results-map @map @touch
-  Scenario: A tap on a stacked dot replaces the shop shown; a tap on the map's ground puts it away, and Back brings it back
-    # The card used to keep the shop picked before: a tap on a dot for several shops only zoomed, and nothing put it away
+  Scenario: Tapping expanded shop dots switches the shop shown; a tap on the map's ground puts it away, and Back brings it back
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
-    And I zoom the results map in to 16 pixels a block on the dot for 4 shops
+    And I zoom the results map in to 8 pixels a block on the dot for 4 shops
     And I tap the shop "East Elytras" on the map
     Then the map should show the shop "East Elytras" by "East Elytras Owner"
-    When I tap the dot for 2 shops
-    Then the map shows the shop whose dot I tapped
-    And the results map lists the shops "Ground Elytras" and "Upper Elytras" to pick from
+    When I tap the shop "Upper Elytras" on the map
+    Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
     When I tap the map where no shop is
     Then the results map has no shop selected
     When I go back in the browser
-    Then the map shows the shop whose dot I tapped
+    Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
 
   @results-map @map @players
   Scenario: The results map puts its shops above the players, in a colour of their own
@@ -82,57 +76,41 @@ Feature: Results map
     Then the cart badge should show 1
 
   @results-map @map @players
-  Scenario: Clicking a row opens the results map on its shop, among the other results
+  Scenario: Clicking a row opens the shop map in a modal with its trade item
     Given the app is loaded with elytra shops at spawn and one far away
     And there is a player "Alice" in the overworld at (50, 50)
     And there is a player "FarAwayPlayer" in the overworld at (50000, 50000)
     When I search for "elytra" in the want field
     And I click the row of the shop at (3, 0) with the players online
     Then the map should show the shop "East Elytras" by "East Elytras Owner"
-    And the results map lists 1 matching trade
     And the results map is centred on the selected shop
     And the results map shows the trade item "Elytra" instead of the blue pin
-    And the results map is titled "Elytra: 5 shops"
-    And the results map explains the dot colours
-    # The selected shop always shows, under its pin: its neighbours too close to set apart hide behind it
-    And the results map shows a dot for 4 shops
-    And the results map shows 2 shop dots
-    And 1 of the shop dots is in view
-    And the results map shows its shops above the player "Alice"
-    And the results map colours the players "Alice" and "FarAwayPlayer" unlike its legend
-    When I click the shop "Far Elytras" on the map
-    Then the results map shows a dot for 4 shops
+    And the results map is titled "East Elytras by East Elytras Owner"
+    And the results map shows 1 shop dot
+    And the results map offers no other world
 
   @results-map @map
-  Scenario: A Nether row opens the results map in the Nether, the overworld a click away
+  Scenario: A Nether row opens its shop map in a modal in the Nether
     Given the app is loaded with mock shop data
     When I click on the distance cell of a nether shop
     Then the results map is centred on the selected shop
     And the map coordinates should start with "Nether: "
-    And the results map offers the "Overworld"
-    When I switch the results map to "Overworld"
-    Then the results map has no shop selected
-    And the results map offers the "Nether"
-    When I switch the results map to "Nether"
-    Then the results map is centred on the selected shop
-    And the map coordinates should start with "Nether: "
+    And the results map offers no other world
 
   @results-map @map
-  Scenario: Every shop of the search is on the map; a row's Nether shop is selected again on return
+  Scenario: Every shop of the search is on the Map view across worlds
     Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether
     When I search for "elytra" in the want field
-    And I click the row of the Nether shop
-    Then the results map is centred on the selected shop
-    And the results map is titled "Elytra: 301 shops"
-    And the map coordinates should read "Nether: 100, 64, 100"
-    And the results map offers the "Overworld"
-    When I switch the results map to "Overworld"
-    Then the results map has no shop selected
+    And I open the results map
+    Then the results map is titled "Elytra: 301 shops"
     And the results map says "Overworld: 300 shops"
     And the results map offers the "Nether"
     When I switch the results map to "Nether"
-    Then the results map is centred on the selected shop
-    And the map coordinates should read "Nether: 100, 64, 100"
+    Then the results map says "Nether: 1 shop"
+    And the results map offers the "Overworld"
+    When I switch the results map to "Overworld"
+    Then the results map says "Overworld: 300 shops"
+    And the results map offers the "Nether"
 
   @results-map @map @route
   Scenario: A route stop shows its shop alone, in its world, whatever the search

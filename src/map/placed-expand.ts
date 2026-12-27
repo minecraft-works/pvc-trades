@@ -1,15 +1,38 @@
 /**
- * Expanding stacked placed tiles (collectables and map art) into a compact,
- * centered grid when the map is zoomed in closely enough (16+ px/block). Pure.
+ * Expanding stacked map markers (placed tiles and shop dots) into a compact,
+ * centered grid when the map is zoomed in closely enough. Pure.
  *
  * @module map/placed-expand
  */
 
-/** Minimum zoom at which stacked placed tiles expand in place (16 px/block, matching GROUP_MAX_ZOOM) */
+/** Minimum zoom at which stacked placed tiles expand in place (16 px/block) */
 export const EXPAND_MIN_ZOOM = 4;
+
+/** Minimum zoom at which stacked shop dots expand in place (8 px/block, one zoom level earlier than placed tiles) */
+export const SHOP_EXPAND_MIN_ZOOM = 3;
 
 /** Maximum tiles expanded in place per stack; any beyond this stay stacked behind the last tile */
 export const MAX_EXPAND_TILES = 16;
+
+/** Zoom steps smaller than this set nothing apart unless crossing the expand threshold */
+const MIN_ZOOM_STEP = 0.25;
+
+/**
+ * Target zoom when clicking a stacked marker: zooms all the way in to fit the
+ * group and expand its items (up to `expandMinZoom`), or returns `undefined`
+ * when already zoomed in far enough (so a capped remainder opens a pick list)
+ * @param currentZoom - Current map zoom
+ * @param boundsZoom - Zoom that fits the group's bounding box (`Infinity` for same-spot stacks)
+ * @param expandMinZoom - Zoom at which this marker type expands in place
+ * @param mapMaxZoom - Maximum zoom the map supports
+ * @returns Target zoom to fly to, or `undefined` to list the stacked items instead
+ */
+export function expandZoomTarget(currentZoom: number, boundsZoom: number, expandMinZoom: number, mapMaxZoom: number): number | undefined {
+    const target = Math.min(boundsZoom, expandMinZoom, mapMaxZoom);
+    const crossesExpand = currentZoom < expandMinZoom && target >= expandMinZoom;
+    if (!crossesExpand && target - currentZoom < MIN_ZOOM_STEP) { return undefined; }
+    return target;
+}
 
 /** Pixel offset from a stack's anchor for one expanded tile */
 export interface ExpandedSlot {

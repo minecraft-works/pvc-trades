@@ -105,18 +105,33 @@ async function loadLayerItems(app: App): Promise<boolean> {
 }
 
 /**
- * What the shop map dialog needs for the Map view: its view of the results and
- * its layers (here, in the maps chunk, to keep them out of the initial bundle)
+ * What the shop map dialog needs for the Map view: its view of the results,
+ * its layers and the clicked trade's pin icon (here, in the maps chunk, to
+ * keep them out of the initial bundle)
  * @param app - The app's handlers
  * @returns The dependencies
  */
-export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies, 'getResultsView' | 'loadLayers' | 'galleryLayers' | 'inView'> {
+export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies, 'getResultsView' | 'getTradePin' | 'loadLayers' | 'galleryLayers' | 'inView'> {
     return {
         getResultsView: focus => getResultsMapView(app, focus),
+        getTradePin: tradeKey => tradePinFor(app, tradeKey),
         loadLayers: async () => loadLayerItems(app),
         galleryLayers: () => mapLayers(app).map(({ id }) => ({ id, label: tabName(id) })),
         inView: () => app.views.current() === 'map',
     };
+}
+
+/**
+ * Resolve a clicked trade's label and icon drawer for its map marker
+ * @param app - The app's handlers
+ * @param tradeKey - Clicked trade row's key
+ * @returns Label and drawer, or undefined if the trade is not found
+ */
+function tradePinFor(app: App, tradeKey: string): { readonly label: string; readonly draw: (slot: HTMLElement) => void } | undefined {
+    const trade = app.dataLoader.getTradeByKey(tradeKey);
+    if (!trade) { return undefined; }
+    const label = formatName(trade.resultItem);
+    return { label, draw: (slot) => { drawTradeItem(slot, trade, label); } };
 }
 
 /**
@@ -128,10 +143,9 @@ export function resultsMapDependencies(app: App): Pick<ShopMapDialogDependencies
  */
 function withSelectedTrade(app: App, focused: ResultShop | undefined, tradeKey: string | undefined): ResultShop | undefined {
     if (!focused || tradeKey === undefined) { return focused; }
-    const trade = app.dataLoader.getTradeByKey(tradeKey);
-    if (!trade) { return focused; }
-    const label = formatName(trade.resultItem);
-    return { ...focused, tradeKey, selectedLabel: label, selectedDraw: (slot) => { drawTradeItem(slot, trade, label); } };
+    const pin = tradePinFor(app, tradeKey);
+    if (!pin) { return focused; }
+    return { ...focused, tradeKey, selectedLabel: pin.label, selectedDraw: pin.draw };
 }
 
 /**

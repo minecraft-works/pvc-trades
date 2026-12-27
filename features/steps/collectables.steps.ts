@@ -231,10 +231,12 @@ Then('{string} is drawn with the game\'s texture', async ({ page }, name: string
     expect(asked.get(page)?.files.some(url => url.endsWith('/textures/item/netherite_helmet.png'))).toBe(true);
 });
 
-Then('{string} lists its enchantment {string} and nothing but its name, lore and {string}', async ({ page }, name: string, enchantment: string, trades: string) => {
+Then('{string} lists its enchantment {string} and nothing but its name, lore and {int} trade(s)', async ({ page }, name: string, enchantment: string, count: number) => {
     const found = card(page, name);
     await expect(found.locator('.collectable-line', { hasText: enchantment })).toBeVisible();
-    await expect(found.locator('button')).toHaveText([trades]);
+    await expect(found.locator('button')).toHaveText([String(count)]);
+    const label = count === 1 ? `1 trade of ${name}` : `${String(count)} trades of ${name}`;
+    await expect(found.locator('.collectable-trades-button')).toHaveAccessibleName(label);
     await expect(found.locator('.collectable-trade, .collectable-meta, .dialog-button')).toHaveCount(0);
 });
 
@@ -400,8 +402,11 @@ Then('the map shows {string} at {string}', async ({ page }, name: string, coordi
     await expect(page.locator('#map-title')).toHaveText(name);
     await expect(page.locator('#map-coords')).toContainText(coordinates);
 });
-Then('{string} offers {string}', async ({ page }, name: string, label: string) => {
-    await expect(card(page, name).locator('.collectable-trades-button')).toHaveText(label);
+Then('{string} offers {int} trade(s)', async ({ page }, name: string, count: number) => {
+    const button = card(page, name).locator('.collectable-trades-button');
+    await expect(button).toHaveText(String(count));
+    const label = count === 1 ? `1 trade of ${name}` : `${String(count)} trades of ${name}`;
+    await expect(button).toHaveAccessibleName(label);
 });
 
 /** The texture list held back, by page, until the test lets it through */

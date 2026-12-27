@@ -221,17 +221,25 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     const setMarkerScale = bindMarkerScale(map, container, ends);
     const dots = addShopDots(map, options);
     const placed = createPlacedTiles(map, options);
+    const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+    const pin = addPin(map, options.selected && toLatLng(options.selected));
+    let selectedShop: S | undefined = options.selected;
+    const syncPinPosition = (): void => {
+        if (selectedShop && !options.placedDraw?.(selectedShop)) {
+            pin.setLatLng(dots.groups.positionOf(selectedShop) ?? toLatLng(selectedShop));
+        }
+    };
     const update = (always = false): void => {
         dots.groups.update(always);
         placed?.update(always);
+        syncPinPosition();
     };
     const onMoveEnd = (): void => { update(); };
     map.on('moveend', onMoveEnd);
-    const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-    const pin = addPin(map, options.selected && toLatLng(options.selected));
     const defaultPin = bluePinIcon();
     let pinShowingItem = false;
     const setSelected = (shop: S | undefined): void => {
+        selectedShop = shop;
         dots.groups.setSelected(shop);
         placed?.setSelected(shop);
         if (!shop || options.placedDraw?.(shop)) {
@@ -247,6 +255,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             pin.setIcon(defaultPin);
             pinShowingItem = false;
         }
+        syncPinPosition();
         pin.setOpacity(1);
     };
     setSelected(options.selected);
@@ -258,7 +267,6 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     return {
         pin,
         select(shop) {
-            pin.setLatLng(toLatLng(shop));
             setSelected(shop);
         },
         deselect() {

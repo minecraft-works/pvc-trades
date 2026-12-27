@@ -181,7 +181,7 @@
 /* The pin and the one way to the item's trades: quiet, at the tile's foot */
 .collectable-actions {
     display: flex;
-    gap: 2px;
+    gap: 6px;
     align-items: center;
     justify-content: center;
     margin-top: auto;
@@ -196,7 +196,8 @@
     white-space: nowrap;
 }
 
-.collectable-place-button {
+.collectable-place-button,
+.collectable-trades-button {
     display: inline-flex;
     gap: 2px;
     align-items: center;
@@ -206,48 +207,31 @@
     border: none;
     border-radius: 4px;
     color: var(--color-text-dimmed);
-    cursor: pointer;
-}
-
-.collectable-place-button:hover,
-.collectable-place-button:focus-visible {
-    color: var(--color-text);
-    background: color-mix(in srgb, var(--color-text) 10%, transparent);
-}
-
-/* How many places it was seen at, after the pin */
-.collectable-place-count {
-    font-size: 0.8rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.collectable-trades-button {
-    padding: 3px 10px;
-    background: color-mix(in srgb, var(--color-text) 6%, transparent);
-    border: none;
-    border-radius: 999px;
-    color: var(--color-text-dimmed);
     font: inherit;
-    font-size: 0.8rem;
     white-space: nowrap;
     cursor: pointer;
 }
 
+.collectable-place-button:hover,
+.collectable-place-button:focus-visible,
 .collectable-trades-button:hover,
 .collectable-trades-button:focus-visible {
     color: var(--color-text);
     background: color-mix(in srgb, var(--color-text) 10%, transparent);
 }
 
+/* How many places or trades, after the icon */
+.collectable-place-count,
+.collectable-trades-count {
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
 @media (pointer: coarse) {
-    .collectable-place-button {
+    .collectable-place-button,
+    .collectable-trades-button {
         min-width: 44px;
         min-height: 44px;
-    }
-
-    .collectable-trades-button {
-        min-height: 44px;
-        padding-inline: 12px;
     }
 }
 

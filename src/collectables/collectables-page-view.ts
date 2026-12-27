@@ -17,6 +17,7 @@ import { repeat } from 'lit-html/directives/repeat.js';
 
 import { getEnchantmentLabel } from '../enchantments.js';
 import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable } from './collectable-items.js';
@@ -201,7 +202,7 @@ function tradesTemplate(collectable: Collectable, actions: CardActions): Templat
     const trades = describeTrades(tradeSearch.count);
     const shops = tradeSearch.side === 'buy' ? 'selling' : 'buying';
     return html`<button type="button" class="collectable-trades-button" title="Show the shops ${shops} ${collectable.name}" aria-label="${trades} of ${collectable.name}"
-        @click=${() => { actions.showTrades(collectable); }}>${trades} \u2192</button>`;
+        @click=${() => { actions.showTrades(collectable); }}>${extraIcon('tag')}<span class="collectable-trades-count">${tradeSearch.count}</span></button>`;
 }
 
 /**

@@ -50,8 +50,8 @@ export function setupTradeRows(app: App): void {
             return;
         }
 
-        // Click anywhere else on row → the Map view, on the row's shop among the results
-        app.views.show('map', { x, y, z, world, tradeKey: row.dataset['tradeKey'] });
+        // Click anywhere else on row → modal shop map (same modal as from Collectables), with the clicked trade's item icon
+        app.shopMapDialog.openPlaces([{ x, y, z, world, tradeKey: row.dataset['tradeKey'] }]);
     });
 
     // Shift+click extends a selection: keep the browser from selecting text as well

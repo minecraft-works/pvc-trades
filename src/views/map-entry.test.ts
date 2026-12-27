@@ -12,6 +12,8 @@ describe('modal map entries', () => {
         expect(readViewEntry(state)).toEqual({ viewBack: 'map-art', steps: 1 });
         expect(readMapEntry(state)).toEqual({ places: [place, other], dialog: 'map-art-dialog' });
         expect(readMapEntry(mapEntryState(null, { places: [{ ...place, title: undefined }], dialog: undefined }))).toEqual({ places: [{ ...place, title: undefined }], dialog: undefined });
+        const withTrade = { x: 1, y: 64, z: -2, world: 'world', title: undefined, tradeKey: 'trade-1' };
+        expect(readMapEntry(mapEntryState(null, { places: [withTrade], dialog: undefined }))).toEqual({ places: [withTrade], dialog: undefined });
     });
 
     it('read an entry of one place, made before they held several', () => {

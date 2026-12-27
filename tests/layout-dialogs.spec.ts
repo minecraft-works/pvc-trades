@@ -143,9 +143,9 @@ test.describe('CSS Layout - Map Dialog', () => {
         await expect(dialog).not.toBeVisible();
     });
 
-    test('a row opens the Map view: a rectangle under the search, as wide as the trade table, down to the window\'s foot', async ({ page }) => {
+    test('the Map tab opens the Map view: a rectangle under the search, as wide as the trade table, down to the window\'s foot', async ({ page }) => {
         const tableWidth = await page.locator('#table-container').evaluate(element => element.getBoundingClientRect().width);
-        await page.locator('.trade-row').first().locator('.distance').click();
+        await page.locator('#view-tab-map').click();
         const container = page.locator('#map-container');
         await expect(container).toBeVisible();
 
@@ -163,7 +163,7 @@ test.describe('CSS Layout - Map Dialog', () => {
     });
 
     test('the Map view has no close button: its tabs, Escape and Back leave it', async ({ page }) => {
-        await page.locator('.trade-row').first().locator('.distance').click();
+        await page.locator('#view-tab-map').click();
         await expect(page.locator('#map-dialog')).toBeVisible();
         await expect(page.locator('#close-map')).toBeHidden();
     });

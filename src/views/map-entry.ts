@@ -45,7 +45,7 @@ export function readMapEntry(state: unknown): MapEntryState | undefined {
  */
 function readPlace(place: ShopPlace): MapPlace {
     const title = 'title' in place && typeof place.title === 'string' ? place.title : undefined;
-    return { x: place.x, y: place.y, z: place.z, world: place.world, title };
+    return { x: place.x, y: place.y, z: place.z, world: place.world, title, ...(place.tradeKey !== undefined && { tradeKey: place.tradeKey }) };
 }
 
 /**
