@@ -67,12 +67,10 @@ async function requestIndex(baseUrl: string): Promise<LoadedIndex | undefined> {
 }
 
 async function requestPicture(baseUrl: string, hash: string, signal?: AbortSignal): Promise<Uint8Array | undefined> {
-    if (signal?.aborted) { return undefined; }
     const response = await fetch(new URL(`map-art/${hash}`, baseUrl), signal ? { signal } : undefined);
     if (!response.ok || signal?.aborted) { return undefined; }
     const indices = await inflateMapPicture(new Uint8Array(await response.arrayBuffer()));
-    if (!indices || signal?.aborted) { return undefined; }
-    return isMapPicture(indices) && await mapPictureHash(indices) === hash ? indices : undefined;
+    return indices && !signal?.aborted && isMapPicture(indices) && await mapPictureHash(indices) === hash ? indices : undefined;
 }
 
 /**

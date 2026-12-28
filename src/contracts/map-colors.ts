@@ -79,12 +79,7 @@ export function mapColor(index: number): readonly [number, number, number, numbe
 const PALETTE_RGBA = (() => {
     const table = new Uint8Array(256 * 4);
     for (let index = 0; index < 256; index++) {
-        const [red, green, blue, alpha] = mapColor(index);
-        const offset = index * 4;
-        table[offset] = red;
-        table[offset + 1] = green;
-        table[offset + 2] = blue;
-        table[offset + 3] = alpha;
+        table.set(mapColor(index), index * 4);
     }
     return table;
 })();
@@ -99,11 +94,10 @@ export function mapPictureRgba(indices: Uint8Array): Uint8ClampedArray<ArrayBuff
     let target = 0;
     for (const index of indices) {
         const source = index * 4;
-        rgba[target] = PALETTE_RGBA[source] ?? 0;
-        rgba[target + 1] = PALETTE_RGBA[source + 1] ?? 0;
-        rgba[target + 2] = PALETTE_RGBA[source + 2] ?? 0;
-        rgba[target + 3] = PALETTE_RGBA[source + 3] ?? 0;
-        target += 4;
+        rgba[target++] = PALETTE_RGBA[source] ?? 0;
+        rgba[target++] = PALETTE_RGBA[source + 1] ?? 0;
+        rgba[target++] = PALETTE_RGBA[source + 2] ?? 0;
+        rgba[target++] = PALETTE_RGBA[source + 3] ?? 0;
     }
     return rgba;
 }
