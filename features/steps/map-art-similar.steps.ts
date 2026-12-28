@@ -36,6 +36,11 @@ Then('the photos stay newest first, on one line', async ({ page }) => {
     await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveCount(1);
 });
 
+Then('the photos are on one line without group dividers', async ({ page }) => {
+    await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveCount(1);
+    await expect(page.locator(`${PAGE} .map-art-group-divider`)).toHaveCount(0);
+});
+
 Then('a line with its count and colours sets the fire pictures apart', async ({ page }) => {
     const fire = groupOf(page, 'Fire 1');
     await expect(fire.locator('.map-art-group-pill')).toBeVisible();

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { MAP_PICTURE_BYTES } from '../contracts/map-colors.js';
 import type { GalleryPicture } from './map-art-index.js';
 import { computeMapSignature } from './map-art-signature.js';
-import { groupPictures, handGroupOf, newestFirst } from './map-art-sort.js';
+import { groupPictures, handGroupOf, largestFirst, newestFirst } from './map-art-sort.js';
 
 const DAY = 86_400;
 
@@ -30,13 +30,22 @@ describe('the Map Art view\'s order', () => {
         expect(order(newestFirst([picture('Map 10'), picture('Map 9'), picture('', { hash: 'x' })]))).toEqual(['Map 9', 'Map 10', 'x']);
     });
 
-    test('by colour once the signatures are in, in groups; newest first in one group until then', () => {
+    test('largest first: grid area, then filled map count, then newest added', () => {
+        const fullWall = picture('full', { first: 2 * DAY, piece: { width: 2, height: 2, cells: [{ hash: 'a', rotation: 0 }, { hash: 'b', rotation: 0 }, { hash: 'c', rotation: 0 }, { hash: 'd', rotation: 0 }] } });
+        const huge = picture('huge', { first: 1 * DAY, piece: { width: 3, height: 2, cells: Array.from({ length: 6 }, (_u, index) => ({ hash: `h${String(index)}`, rotation: 0 })) } });
+
+        expect(order(largestFirst([old, wall, recent, fullWall, huge]))).toEqual(['huge', 'full', 'wall', 'recent', 'old']);
+    });
+
+    test('by colour once the signatures are in, in groups; last added and size are flat', () => {
         const red = computeMapSignature(new Uint8Array(MAP_PICTURE_BYTES).fill(18));
         const water = computeMapSignature(new Uint8Array(MAP_PICTURE_BYTES).fill(50));
         const signatures = new Map([['old', red], ['recent', water], ['a', red]]);
 
         expect(groupPictures(pictures).map(group => order(group.photos))).toEqual([['recent', 'wall', 'old']]);
         expect(groupPictures(pictures, { signatures }).flatMap(group => order(group.photos))).toEqual(['recent', 'wall', 'old']);
+        expect(groupPictures(pictures, { sort: 'newest', signatures }).map(group => order(group.photos))).toEqual([['recent', 'wall', 'old']]);
+        expect(groupPictures(pictures, { sort: 'size', signatures }).map(group => order(group.photos))).toEqual([['wall', 'recent', 'old']]);
         expect(groupPictures([])).toEqual([]);
     });
 

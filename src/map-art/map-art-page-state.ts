@@ -13,7 +13,7 @@ import { createShownCheck, type GallerySearch, type SegmentOption, type ViewShow
 import type { PhotoGroup } from './map-art-grouping.js';
 import { type GalleryPicture, pictureEntry } from './map-art-index.js';
 import type { MapSignature } from './map-art-signature.js';
-import { groupPictures, type HandGroups } from './map-art-sort.js';
+import { type ArtSort, groupPictures, type HandGroups } from './map-art-sort.js';
 import { type HandStacks, stackPhotos } from './map-art-stacks.js';
 import type { Twins } from './map-art-twins.js';
 
@@ -27,10 +27,19 @@ export const SIZES: readonly SegmentOption<CardSize>[] = [
     { value: 'large', label: 'L', name: 'Large photos' },
 ];
 
+/** The sort order's options */
+export const SORTS: readonly SegmentOption<ArtSort>[] = [
+    { value: 'color', label: 'Colour', name: 'Group similar colours together' },
+    { value: 'newest', label: 'Last added', short: 'Added', name: 'Most recently added first' },
+    { value: 'size', label: 'Size', name: 'Largest pictures first (in maps)' },
+];
+
 /** What the page shows and how; the page replaces it as it changes */
 export interface PageState {
     /** The photo size: the player's last choice */
     readonly cardSize: CardSize;
+    /** The sort order: the player's last choice */
+    readonly sort: ArtSort;
 
     /** The filter shown, kept when the photos are drawn again after an arrangement */
     readonly filter: ViewShow;
@@ -50,7 +59,7 @@ export interface ShownPhotos {
     readonly listed: readonly GalleryPicture[];
     /** How many each choice of the filter shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
-    /** With the colours in: groups a trusted player can change */
+    /** Sorted by colour with the colours in: groups a trusted player can change */
     readonly grouped: boolean;
     /** What the page says when there are none */
     readonly empty: string;
@@ -66,22 +75,33 @@ export function parseCardSize(stored: string | null | undefined): CardSize {
 }
 
 /**
+ * Read a stored sort order
+ * @param stored - What was kept, if anything
+ * @returns The sort order, colour when unknown
+ */
+export function parseSort(stored: string | null | undefined): ArtSort {
+    return SORTS.find(({ value }) => value === stored)?.value ?? 'color';
+}
+
+/**
  * The state the page starts with each time it shows
- * @param saved - The photo size the player chose last time
+ * @param saved - The photo size and sort order the player chose last time
  * @param saved.cardSize - The photo size
+ * @param saved.sort - The sort order (colour by default)
  * @param loaded - The colours and groups already loaded on an earlier visit
  * @returns The state: every picture, the filter at All
  */
 export function startPageState(
-    saved: { readonly cardSize: CardSize },
+    saved: { readonly cardSize: CardSize; readonly sort?: ArtSort },
     loaded?: Pick<PageState, 'signatures' | 'handGroups' | 'twins' | 'handStacks'>,
 ): PageState {
-    return { filter: 'all', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups, twins: loaded?.twins, handStacks: loaded?.handStacks };
+    return { filter: 'all', sort: 'color', ...saved, signatures: loaded?.signatures, handGroups: loaded?.handGroups, twins: loaded?.twins, handStacks: loaded?.handStacks };
 }
 
 /**
  * The photos the page shows: those the search and the filter let through,
- * near copies stacked, like colours side by side, in groups once the colours are in
+ * near copies stacked, ordered by colour (in groups once the colours are in),
+ * last added, or size
  * @param pictures - Every picture, with the sales the search's trades make
  * @param state - The page's state
  * @param search - The search: with "All", a picture no shop sells shows when its Buying side names it
@@ -95,13 +115,13 @@ export function showPhotos(pictures: readonly GalleryPicture[], state: Readonly<
     const shown = entries.filter(({ entry }) => isShown(entry)).map(({ picture }) => picture);
     // Near copies stack first: a stack is sorted and grouped as its front photo
     const stacked = state.twins ? stackPhotos(shown, state.twins, state.handStacks) : shown;
-    const groups = groupPictures(stacked, { signatures: state.signatures, handGroups: state.handGroups });
+    const groups = groupPictures(stacked, { sort: state.sort, signatures: state.signatures, handGroups: state.handGroups });
     const searched = search.buy.trim() !== '' || search.pay.trim() !== '' || isScopeActive(search.scope);
     return {
         groups,
         listed: groups.flatMap(group => group.photos),
         counts: { shops: count('shops'), placed: count('placed'), all: count('all') },
-        grouped: state.signatures !== undefined,
+        grouped: state.sort === 'color' && state.signatures !== undefined,
         empty: describeEmpty(pictures.length, show, searched),
     };
 }

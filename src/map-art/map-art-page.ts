@@ -40,18 +40,20 @@ import { paintDifferences } from './map-art-differences-view.js';
 import { attachGroupDrag, groupActions, groupBarTemplate, type GroupEditContext } from './map-art-group-edit.js';
 import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
-import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
+import { type CardSize, type PageState, parseCardSize, parseSort, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, failedTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
 import { createPaintQueue } from './map-art-paint-queue.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
+import type { ArtSort } from './map-art-sort.js';
 import { stackBarTemplate, stackEditTemplate } from './map-art-stack-view.js';
 import { stackOf } from './map-art-stacks.js';
 import { closeViewer, openViewer, viewerPicture, type ViewerRequest } from './map-art-viewer.js';
 import { readViewerEntry, type ViewerEntry } from './map-art-viewer-entry.js';
 
-/** Where the card size is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
+/** Where the card size and sort order are kept; only this lazy page reads them, so they stay out of the initial bundle's STORAGE_KEYS */
 const SIZE_KEY = 'shop-trades-map-art-size';
+const SORT_KEY = 'shop-trades-map-art-sort';
 
 /** The photos' canvases not painted yet */
 const UNPAINTED = 'canvas.map-art-thumb:not([data-painted="true"])';
@@ -84,24 +86,26 @@ function searchTrades(app: App): readonly Trade[] {
 }
 
 /**
- * The card size the player chose last time
- * @returns It, large at first
+ * Read a setting kept for this view
+ * @param key - The storage key
+ * @returns The stored value, or null
  */
-function savedSize(): CardSize {
+function savedSetting(key: string): string | null | undefined {
     try {
-        return parseCardSize(localStorage.getItem(SIZE_KEY));
+        return localStorage.getItem(key);
     } catch {
-        return 'large';
+        return undefined;
     }
 }
 
 /**
- * Keep the card size for next time
- * @param size - The chosen size
+ * Keep a setting for next time
+ * @param key - The storage key
+ * @param value - The chosen value
  */
-function saveSize(size: CardSize): void {
+function saveSetting(key: string, value: string): void {
     try {
-        localStorage.setItem(SIZE_KEY, size);
+        localStorage.setItem(key, value);
     } catch {
         // Private mode: it lasts this visit
     }
@@ -121,7 +125,7 @@ async function loadColours(tell: boolean): Promise<void> {
     if (state.signatures) { return; }
     const [signatures, twins] = await Promise.all([loadMapArtSignatures(historyUrl), loadMapArtTwins(historyUrl)]);
     state = { ...state, signatures, twins };
-    if (!signatures && tell) { showToast({ message: 'Couldn\u2019t load the colours to group by. Check your connection and try again.', tone: 'alert' }); }
+    if (!signatures && tell && state.sort === 'color') { showToast({ message: 'Couldn\u2019t load the colours to group by. Check your connection and try again.', tone: 'alert' }); }
 }
 
 /**
@@ -167,7 +171,7 @@ let controlsOf: (() => PageControls) | undefined;
  */
 function drawFrame(page: HTMLElement): HTMLElement | undefined {
     const unsoldOff = unsoldBlocker(readGallerySearch());
-    renderTemplate(frameTemplate({ cardSize: state.cardSize, arranging: isArranging(), controls: controlsOf?.(), unsoldOff }), page);
+    renderTemplate(frameTemplate({ cardSize: state.cardSize, sort: state.sort, arranging: isArranging(), controls: controlsOf?.(), unsoldOff }), page);
     return page.querySelector<HTMLElement>(PAGE_BODY) ?? undefined;
 }
 
@@ -281,8 +285,19 @@ interface PageContext {
  */
 function resizeCards(page: HTMLElement, size: CardSize): void {
     state = { ...state, cardSize: size };
-    saveSize(size);
+    saveSetting(SIZE_KEY, size);
     drawFrame(page);
+}
+
+/**
+ * Show the cards in another order, keeping the choice for next time
+ * @param context - The view, the app and every picture
+ * @param sort - The new sort order
+ */
+function resortCards(context: PageContext, sort: ArtSort): void {
+    state = { ...state, sort };
+    saveSetting(SORT_KEY, sort);
+    drawCards(context, state.filter);
 }
 
 /**
@@ -299,7 +314,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     const search = readGallerySearch();
     const photos = showPhotos(pictures, state, search);
     // What the photos show: the size, arrange mode and picks change in place, without drawing them again
-    const key = JSON.stringify([filter, photos.counts, photos.empty, photos.grouped, photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length, stackKey(picture)])])]);
+    const key = JSON.stringify([filter, state.sort, photos.counts, photos.empty, photos.grouped, photos.groups.map(group => [group.id, group.photos.map(picture => [picture.hash, picture.sales.length, stackKey(picture)])])]);
     if (onlyIfChanged && key === drawnKey) { return false; }
     drawnKey = key;
     const refresh = afterChange(page, app);
@@ -309,13 +324,14 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
         : undefined;
     keepPicked(photos.listed);
     // The same question drawn again (new shop data, an arrangement) keeps the player's place; a new one starts at the top
-    const question = galleryQuestion(filter, search);
+    const question = JSON.stringify([state.sort, galleryQuestion(filter, search)]);
     const asked = drawnQuestion !== undefined && question !== drawnQuestion;
     drawnQuestion = question;
     controlsOf = () => ({
         filter,
         counts: photos.counts,
         chooseFilter: (next) => { drawCards(context, next); },
+        chooseSort: (sort) => { resortCards(context, sort); },
         chooseSize: (size) => { resizeCards(page, size); },
         arrangeToggle: canArrange() ? arrangeToggleTemplate(redraw) : nothing,
         arrangeBar: arrangeBarTemplate(redraw, historyUrl, refresh, html`${stackBarTemplate({ picked: pickedPictures, historyUrl, refresh })}${editing ? groupBarTemplate(editing) : nothing}`),
@@ -374,7 +390,7 @@ export function showMapArtPage(app: App): void {
     }
     // Shown first from the Map view, the filter is already the layer's
     const filter = revealing === undefined ? undefined : state.filter;
-    state = startPageState({ cardSize: savedSize() }, state);
+    state = startPageState({ cardSize: parseCardSize(savedSetting(SIZE_KEY)), sort: parseSort(savedSetting(SORT_KEY)) }, state);
     if (filter) { state = { ...state, filter }; }
     controlsOf = undefined;
     const body = drawFrame(page);

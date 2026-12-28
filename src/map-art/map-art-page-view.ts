@@ -12,13 +12,17 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
-import { type CardSize, SIZES } from './map-art-page-state.js';
+import { type CardSize, SIZES, SORTS } from './map-art-page-state.js';
+import type { ArtSort } from './map-art-sort.js';
 
 /** The page's scrolling body, which holds the photos */
 export const PAGE_BODY = '.map-art-page-body';
 
 /** The photo size control's label */
 const SIZE_LABEL = 'Photo size';
+
+/** The sort control's label */
+const SORT_LABEL = 'Sort by';
 
 /** The filter control's label */
 const FILTER_LABEL = 'Show';
@@ -29,6 +33,7 @@ export interface PageControls {
     /** How many each choice of the filter shows */
     readonly counts: Readonly<Record<ViewShow, number>>;
     readonly chooseFilter: (filter: ViewShow) => void;
+    readonly chooseSort: (sort: ArtSort) => void;
     readonly chooseSize: (size: CardSize) => void;
     /** Arrange (a trusted player's paired browser), or nothing */
     readonly arrangeToggle: TemplateResult | typeof nothing;
@@ -39,8 +44,9 @@ export interface PageControls {
 /** What the frame shows */
 export interface PageFrame {
     readonly cardSize: CardSize;
+    readonly sort: ArtSort;
     readonly arranging: boolean;
-    /** The filter, size and arrange controls, once the pictures are in */
+    /** The filter, sort, size and arrange controls, once the pictures are in */
     readonly controls?: PageControls | undefined;
     /** Why "All" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff?: string | undefined;
@@ -94,7 +100,7 @@ function controlsTemplate(controls: PageControls, frame: PageFrame): TemplateRes
     const filter = off ? 'shops' : controls.filter;
     const options = SHOW_OPTIONS.map(option => ({ count: controls.counts[option.value], ...option }));
     return html`${segmentedTemplate({ label: FILTER_LABEL, current: filter, choose: controls.chooseFilter, options, off })}
-
+        ${segmentedTemplate({ label: SORT_LABEL, options: SORTS, current: frame.sort, choose: controls.chooseSort })}
         ${segmentedTemplate({ label: SIZE_LABEL, options: SIZES, current: frame.cardSize, choose: controls.chooseSize })}
         ${controls.arrangeToggle}`;
 }

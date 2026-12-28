@@ -131,6 +131,27 @@ Feature: Map art grouped by colour
     Then I should see the message "Couldn’t load the colours to group by. Check your connection and try again."
     And the photos stay newest first, on one line
 
+  @map-art
+  Scenario: Sorting by Last added or Size shows one flat list without group dividers, and Colour groups them again
+    Given players sent three pictures of water and three of fire, mixed
+    And the app is open
+    When I open the Map Art page
+    Then the water pictures stand on a line of their own, and so do the fire pictures
+    When I sort the map art by "Last added"
+    Then the photos stay newest first, on one line
+    When I sort the map art by "Size"
+    Then the photos are on one line without group dividers
+    When I sort the map art by "Colour"
+    Then the water pictures stand on a line of their own, and so do the fire pictures
+
+  @map-art @error
+  Scenario: Colours that fail to load do not block sorting by Size
+    Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own, without colours
+    And the app is open
+    When I open the Map Art page
+    And I sort the map art by "Size"
+    Then the page lists "Wall" then "Chess"
+
   @map-art @touch
   Scenario: On a touch screen a photo is picked and moved with taps
     Given players sent three pictures of water and three of fire, mixed

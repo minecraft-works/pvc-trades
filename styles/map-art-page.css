@@ -37,7 +37,7 @@
     padding: 0 0 var(--spacing-sm);
 }
 
-/* The filter left, the size right */
+/* The filter left, the sort and size right */
 .map-art-page-bar > .dialog-segmented:first-child {
     margin-right: auto;
 }

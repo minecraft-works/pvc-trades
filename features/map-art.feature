@@ -246,6 +246,38 @@ Feature: Map art pictures
     And I go back in the browser
     Then the page is back where I left it
 
+  @map-art
+  Scenario: Pictures can be sorted by Colour, Last added, or Size, and the choice is kept
+    Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
+    And the app is open
+    When I open the Map Art page
+    Then the page lists "Chess" then "Wall"
+    When I sort the map art by "Size"
+    Then the page lists "Wall" then "Chess"
+    When I open the Map Art page again
+    Then the page lists "Wall" then "Chess"
+    When I sort the map art by "Last added"
+    Then the page lists "Chess" then "Wall"
+    When I sort the map art by "Colour"
+    Then the page lists "Chess" then "Wall"
+
+  @map-art @keyboard
+  Scenario: Arrow keys switch the map art sort order
+    Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
+    And the app is open at the Map Art page
+    When I step through the map art sort with the keyboard twice
+    Then the page lists "Wall" then "Chess"
+
+  @map-art @touch
+  Scenario: On a phone, map art can be sorted by Size and Last added with taps
+    Given players saw "Sunset" twice side by side on a wall, the right one upside down, and "Chess" on its own
+    And the screen is a phone's, 390 pixels wide
+    And the app is open at the Map Art page
+    When I tap the "Size" map art sort
+    Then the page lists "Wall" then "Chess"
+    When I tap the "Added" map art sort
+    Then the page lists "Chess" then "Wall"
+
   @map-art @back
   Scenario: A picture's trades are its own, whatever they are called; the address keeps the picture, and its pill removes it
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames

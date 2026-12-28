@@ -35,6 +35,13 @@ Given('players saw {string} twice side by side on a wall, the right one upside d
     ], [{ name: 'Wall', width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: SUNSET, rotation: 2 }] }]);
 });
 
+Given('players saw {string} twice side by side on a wall, the right one upside down, and {string} on its own, without colours', async ({ page }, linked: string, alone: string) => {
+    await mockMapArt(page, [], [
+        { picture: plain(29 * 4 + 1), name: alone },
+        { picture: SUNSET, name: linked },
+    ], [{ name: 'Wall', width: 2, height: 1, cells: [{ picture: SUNSET, rotation: 0 }, { picture: SUNSET, rotation: 2 }] }], { signaturesFail: true });
+});
+
 Given('players sent {string}, {string}, {string} and {string}, newest first, in two colours', async ({ page }, first: string, second: string, third: string, fourth: string) => {
     const names = [first, second, third, fourth];
     // Water, fire, then water and fire with darker dots: like colours not next to each other
@@ -239,6 +246,20 @@ Then('{string} shows all {int} places, newest first', async ({ page }, name: str
 
 When('I choose small photos', async ({ page }) => {
     await page.locator(`${PAGE} [aria-label="Photo size"] .dialog-segment`, { hasText: 'S' }).click();
+});
+
+When('I sort the map art by {string}', async ({ page }, label: string) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] .dialog-segment`, { hasText: label }).click();
+});
+
+When('I step through the map art sort with the keyboard twice', async ({ page }) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] [aria-checked="true"]`).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+});
+
+When('I tap the {string} map art sort', async ({ page }, label: string) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] .dialog-segment`, { hasText: label }).tap();
 });
 
 Then('the photos are small and show no text', async ({ page }) => {

@@ -504,13 +504,20 @@ colour it shows. Weights learned per split did no better than the plain sum.
   per page), so the index stays as it was. Since the photos are always in
   this order (below) the view loads it alongside the index (435 kB,
   2026-12) and draws the photos once both are in.
-- **The only order** (2026-12): on a phone the bar held the filter, a Sort
-  menu and S M L on two lines, over the first group's line: three lines of
-  controls before a picture. The other orders (newest, name, last seen,
-  first seen, size) were seldom what a player browsing wanted, so the menu
-  went and the photos are always by colour, the newest first until the
-  colours are in (or when they fail, told once). The stored choice is
-  removed (`OBSOLETE_STORAGE_KEYS`).
+- **Sort orders** (2026-12): the bar offers a compact segmented control
+  (**Colour · Last added · Size**, `Added` on a phone; kept in
+  `shop-trades-map-art-sort`), defaulting to **Colour** (newest first until
+  the colours are in, or when they fail, told once). **Last added** orders
+  newest found first; **Size** orders largest walls first (grid area in maps,
+  then filled map count, then newest added). Both are flat (no group dividers
+  or group drag-and-drop), while near-copy stacks still apply.
+- **Colour group ordering** (2026-12): rather than leaving colour groups in
+  whatever order the nearest-neighbour path happened to visit them from the
+  newest photo, each group's main colours (top 4 with normalised weights) are
+  compared with a CIELAB RBF kernel ($\sigma = 35$) to build a double-centered
+  Gram matrix; projecting the groups onto its first eigenvector (Kernel PCA,
+  oriented lighter-to-darker for sign stability) orders the colour groups
+  consistently regardless of what was added last, with unsigned photos last.
 - **The order** (`map-art-similarity.ts`, `map-art-seriation.ts`): photos
   differ by the Hellinger distance of their blurred colours plus a quarter of
   that of their quarters'. A nearest-neighbour path from the newest photo,

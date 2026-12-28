@@ -4,7 +4,7 @@ import { EMPTY_SCOPE } from '../search/scope.js';
 import { createTrade } from '../test-fixtures.js';
 import type { GallerySearch } from '../views/gallery-filter.js';
 import type { GalleryPicture } from './map-art-index.js';
-import { parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
+import { parseCardSize, parseSort, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 
 const DAY = 86_400;
 
@@ -28,12 +28,20 @@ describe('the Map Art page\'s state', () => {
         expect(parseCardSize(null)).toBe('large');
     });
 
+    test('a stored sort order is read back, anything else is colour', () => {
+        expect(parseSort('color')).toBe('color');
+        expect(parseSort('newest')).toBe('newest');
+        expect(parseSort('size')).toBe('size');
+        expect(parseSort('name')).toBe('color');
+        expect(parseSort(null)).toBe('color');
+    });
+
     test('each visit starts on every picture, keeping the colours and groups loaded before', () => {
         const signatures = new Map();
         const handGroups = new Map([['a', 'g']]);
-        const earlier = { ...startPageState({ cardSize: 'small' }), filter: 'shops' as const, signatures, handGroups };
-        expect(startPageState({ cardSize: 'medium' }, earlier)).toEqual({
-            filter: 'all', cardSize: 'medium', signatures, handGroups,
+        const earlier = { ...startPageState({ cardSize: 'small', sort: 'size' }), filter: 'shops' as const, signatures, handGroups };
+        expect(startPageState({ cardSize: 'medium', sort: 'newest' }, earlier)).toEqual({
+            filter: 'all', cardSize: 'medium', sort: 'newest', signatures, handGroups,
         });
     });
 });
@@ -80,9 +88,11 @@ describe('the photos the page shows', () => {
         expect(hashes(showPhotos([free, sold], state, { ...none, pay: 'emerald' }).listed)).toEqual(['sold']);
     });
 
-    test('the groups can be changed only once the colours are in', () => {
+    test('the groups can be changed only when sorted by colour and the colours are in', () => {
         expect(showPhotos([free, sold], state, none).grouped).toBe(false);
         expect(showPhotos([free, sold], { ...state, signatures: new Map() }, none).grouped).toBe(true);
+        expect(showPhotos([free, sold], { ...state, sort: 'newest', signatures: new Map() }, none).grouped).toBe(false);
+        expect(showPhotos([free, sold], { ...state, sort: 'size', signatures: new Map() }, none).grouped).toBe(false);
     });
 });
 

@@ -5,6 +5,8 @@ import type { PhotoColors, SimilarPath } from './map-art-similarity.js';
 
 const WATER = 4 * 12 + 2;
 const FIRE = 4 * 4 + 2;
+const SNOW = 4 * 8 + 2;
+const OBSIDIAN = 4 * 29 + 3;
 
 /**
  * Colours of one index
@@ -47,21 +49,50 @@ const none = (): string | undefined => undefined;
 const names = (groups: ReturnType<typeof similarGroups<string>>): readonly (readonly string[])[] => groups.map(group => group.photos);
 
 describe('the groups of the Similar order', () => {
-    test('cut where the order jumps far, with their main colours; photos not signed yet last', () => {
+    test('cut where the order jumps far, ordered by their first eigenvector in colour space; unsigned last', () => {
         const groups = similarGroups(path, none);
 
-        expect(names(groups)).toEqual([['w1', 'w2', 'w3'], ['f1', 'f2', 'f3'], ['s1', 's2', 's3'], ['new']]);
-        expect(groups.map(group => group.colors)).toEqual([[WATER], [FIRE], [WATER], []]);
+        // Fire (lighter) first, then the two water groups together, then unsigned last
+        expect(names(groups)).toEqual([['f1', 'f2', 'f3'], ['w1', 'w2', 'w3'], ['s1', 's2', 's3'], ['new']]);
+        expect(groups.map(group => group.colors)).toEqual([[FIRE], [WATER], [WATER], []]);
         expect(groups.every(group => group.id === undefined)).toBe(true);
     });
 
-    test('a group made by hand takes its photos out, and stands where its first photo would be', () => {
+    test('projects colour groups onto their first eigenvector regardless of input order', () => {
+        const mixed = line([
+            ['d1', 0, OBSIDIAN], ['d2', 1, OBSIDIAN], ['d3', 2, OBSIDIAN],
+            ['l1', 10, SNOW], ['l2', 11, SNOW], ['l3', 12, SNOW],
+            ['m1', 20, FIRE], ['m2', 21, FIRE], ['m3', 22, FIRE],
+            ['w1', 30, WATER], ['w2', 31, WATER], ['w3', 32, WATER],
+        ]);
+
+        const groups = similarGroups(mixed, none);
+
+        // Oriented lighter to darker along the first principal component in CIELAB
+        expect(names(groups)).toEqual([
+            ['l1', 'l2', 'l3'],
+            ['m1', 'm2', 'm3'],
+            ['w1', 'w2', 'w3'],
+            ['d1', 'd2', 'd3'],
+        ]);
+    });
+
+    test('a group made by hand takes its photos out and is ordered by its colours', () => {
         const hand = new Map([['s1', 'pond'], ['w2', 'pond'], ['new', 'pond']]);
 
         const groups = similarGroups(path, photo => hand.get(photo));
 
         expect(names(groups)).toEqual([['w1', 'w3', 'f1', 'f2', 'f3', 's2', 's3'], ['w2', 's1', 'new']]);
         expect(groups[1]).toMatchObject({ id: 'pond', colors: [WATER] });
+    });
+
+    test('identical-colour groups keep their path order without NaN scores', () => {
+        const same = line([
+            ['a1', 0, WATER], ['a2', 1, WATER], ['a3', 2, WATER],
+            ['b1', 10, WATER], ['b2', 11, WATER], ['b3', 12, WATER],
+        ]);
+
+        expect(names(similarGroups(same, none))).toEqual([['a1', 'a2', 'a3'], ['b1', 'b2', 'b3']]);
     });
 
     test('no photos, no groups', () => {
