@@ -513,11 +513,14 @@ colour it shows. Weights learned per split did no better than the plain sum.
   or group drag-and-drop), while near-copy stacks still apply.
 - **Colour group ordering** (2026-12): rather than leaving colour groups in
   whatever order the nearest-neighbour path happened to visit them from the
-  newest photo, each group's main colours (top 4 with normalised weights) are
-  compared with a CIELAB RBF kernel ($\sigma = 35$) to build a double-centered
-  Gram matrix; projecting the groups onto its first eigenvector (Kernel PCA,
-  oriented lighter-to-darker for sign stability) orders the colour groups
-  consistently regardless of what was added last, with unsigned photos last.
+  newest photo, each group's top 16 blurred colours (with normalised shares)
+  are compared with a CIELAB RBF kernel ($\sigma = 35$). A plain 1D projection
+  onto the first eigenvector collapsed orthogonal colours (e.g. black-and-white
+  or yellow-on-black wedged between green/blue aerial map groups), so the first
+  eigenvector only picks a deterministic start anchor (its lightest extreme)
+  and `shortPath` (nearest-neighbour + 2-opt) orders the groups by their full
+  Hilbert-space kernel distances $\sqrt{K_{ii} + K_{jj} - 2K_{ij}}$, with
+  unsigned photos last.
 - **The order** (`map-art-similarity.ts`, `map-art-seriation.ts`): photos
   differ by the Hellinger distance of their blurred colours plus a quarter of
   that of their quarters'. A nearest-neighbour path from the newest photo,

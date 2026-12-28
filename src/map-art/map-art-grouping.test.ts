@@ -7,6 +7,8 @@ const WATER = 4 * 12 + 2;
 const FIRE = 4 * 4 + 2;
 const SNOW = 4 * 8 + 2;
 const OBSIDIAN = 4 * 29 + 3;
+const GRASS = 4 * 1 + 2;
+const YELLOW = 4 * 18 + 2;
 
 /**
  * Colours of one index
@@ -15,6 +17,18 @@ const OBSIDIAN = 4 * 29 + 3;
  */
 function plainColors(index: number): PhotoColors {
     const part = { indices: Uint8Array.of(index), roots: Float32Array.of(1) };
+    return { parts: [part, part, part, part, part] };
+}
+
+/**
+ * Colours of two equally weighted indices
+ * @param first - First colour index
+ * @param second - Second colour index
+ * @returns A photo's colours, split 50/50
+ */
+function splitColors(first: number, second: number): PhotoColors {
+    const root = Math.SQRT1_2;
+    const part = { indices: Uint8Array.of(first, second), roots: Float32Array.of(root, root) };
     return { parts: [part, part, part, part, part] };
 }
 
@@ -58,23 +72,29 @@ describe('the groups of the Similar order', () => {
         expect(groups.every(group => group.id === undefined)).toBe(true);
     });
 
-    test('projects colour groups onto their first eigenvector regardless of input order', () => {
-        const mixed = line([
+    test('orders colour groups deterministically by perceptual distance regardless of input order', () => {
+        const orderA = line([
             ['d1', 0, OBSIDIAN], ['d2', 1, OBSIDIAN], ['d3', 2, OBSIDIAN],
             ['l1', 10, SNOW], ['l2', 11, SNOW], ['l3', 12, SNOW],
             ['m1', 20, FIRE], ['m2', 21, FIRE], ['m3', 22, FIRE],
             ['w1', 30, WATER], ['w2', 31, WATER], ['w3', 32, WATER],
         ]);
+        const orderB = line([
+            ['w1', 0, WATER], ['w2', 1, WATER], ['w3', 2, WATER],
+            ['m1', 10, FIRE], ['m2', 11, FIRE], ['m3', 12, FIRE],
+            ['l1', 20, SNOW], ['l2', 21, SNOW], ['l3', 22, SNOW],
+            ['d1', 30, OBSIDIAN], ['d2', 31, OBSIDIAN], ['d3', 32, OBSIDIAN],
+        ]);
 
-        const groups = similarGroups(mixed, none);
-
-        // Oriented lighter to darker along the first principal component in CIELAB
-        expect(names(groups)).toEqual([
+        // Starts at the lightest anchor (SNOW), keeps neutrals together (SNOW → OBSIDIAN), then saturated colours
+        const expected = [
             ['l1', 'l2', 'l3'],
+            ['d1', 'd2', 'd3'],
             ['m1', 'm2', 'm3'],
             ['w1', 'w2', 'w3'],
-            ['d1', 'd2', 'd3'],
-        ]);
+        ];
+        expect(names(similarGroups(orderA, none))).toEqual(expected);
+        expect(names(similarGroups(orderB, none))).toEqual(expected);
     });
 
     test('a group made by hand takes its photos out and is ordered by its colours', () => {
@@ -84,6 +104,33 @@ describe('the groups of the Similar order', () => {
 
         expect(names(groups)).toEqual([['w1', 'w3', 'f1', 'f2', 'f3', 's2', 's3'], ['w2', 's1', 'new']]);
         expect(groups[1]).toMatchObject({ id: 'pond', colors: [WATER] });
+    });
+
+    test('keeps similar groups adjacent without wedging orthogonal hues or black-and-white between them', () => {
+        const photos = [
+            'a1', 'a2', 'a3',
+            'bw1', 'bw2', 'bw3',
+            'b1', 'b2', 'b3',
+            'y1', 'y2', 'y3',
+        ];
+        const positions = [0, 1, 2, 10, 11, 12, 20, 21, 22, 30, 31, 32];
+        const colors: readonly PhotoColors[] = [
+            ...Array.from({ length: 3 }, () => splitColors(GRASS, WATER)),
+            ...Array.from({ length: 3 }, () => splitColors(SNOW, OBSIDIAN)),
+            ...Array.from({ length: 3 }, () => splitColors(WATER, GRASS)),
+            ...Array.from({ length: 3 }, () => splitColors(YELLOW, OBSIDIAN)),
+        ];
+        const mixedPath: SimilarPath<string> = {
+            photos,
+            colors,
+            signed: photos.length,
+            distance: (a, b) => Math.abs((positions[a] ?? 0) - (positions[b] ?? 0)),
+        };
+
+        const groups = similarGroups(mixedPath, none);
+        const firsts = groups.map(group => group.photos[0]);
+        // The two green+blue aerial groups stay directly adjacent, never split by B&W or yellow+black
+        expect(Math.abs(firsts.indexOf('a1') - firsts.indexOf('b1'))).toBe(1);
     });
 
     test('identical-colour groups keep their path order without NaN scores', () => {

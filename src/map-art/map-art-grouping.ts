@@ -3,15 +3,17 @@
  * 15): the path (map-art-similarity.ts) is cut where it jumps far, and the
  * groups trusted players made by hand take their photos out of it; the photos
  * nobody grouped (the unsorted ones) are grouped automatically. Each group has
- * its main colours, for the line that sets it apart, and the groups themselves
- * are ordered by projecting their main colours onto the first eigenvector of
- * their centered perceptual colour-similarity matrix (CIELAB Kernel PCA), with
- * unsigned photos last. Pure; lazy, with the page.
+ * its main colours, for the line that sets it apart. The coloured groups are
+ * ordered by a short path (map-art-seriation.ts) through their perceptual
+ * CIELAB kernel distances (using each group's top 16 weighted blurred colours,
+ * anchored at the lightest extreme of their first eigenvector so the order is
+ * stable as new art arrives), with unsigned photos last. Pure; lazy, with the page.
  *
  * @module map-art/map-art-grouping
  */
 
 import { MAP_COLOR_COUNT, mapColor } from '../contracts/map-colors.js';
+import { shortPath } from './map-art-seriation.js';
 import type { SimilarPath } from './map-art-similarity.js';
 
 /** A step shorter than this share of all steps never starts a group (on the server's pictures: the stockings stay on one line) */
@@ -20,8 +22,11 @@ const SHORT_STEPS = 0.6;
 /** Fewest photos an automatic group has; shorter runs between groups go together as one mixed group */
 const MIN_GROUP = 3;
 
-/** Main colours shown per group */
+/** Main colours shown per group on its divider */
 const MAIN_COLORS = 4;
+
+/** Weighted blurred colours kept per group when comparing groups by colour */
+const GROUP_COLORS = 16;
 
 /** CIELAB distance scale (ΔE) of the RBF kernel used to project colour groups onto their first eigenvector */
 const COLOR_KERNEL_SCALE = 35;
@@ -144,7 +149,7 @@ function groupStarts(steps: readonly number[], length: number): readonly number[
 }
 
 /**
- * The most common colours of some photos, with their normalised shares
+ * The most common blurred colours of some photos, with their normalised shares
  * @param path - The order, with each photo's colours
  * @param places - The photos' places in it
  * @returns Colour indices and weights summing to 1, most common first
@@ -157,7 +162,7 @@ function mainColors<T>(path: SimilarPath<T>, places: readonly number[]): readonl
         for (const [at, index] of blurred.indices.entries()) { shares[index] = (shares[index] ?? 0) + (blurred.roots[at] ?? 0) ** 2; }
     }
     const kept = [...shares.keys()].filter(index => (shares[index] ?? 0) > 0)
-        .toSorted((a, b) => (shares[b] ?? 0) - (shares[a] ?? 0)).slice(0, MAIN_COLORS);
+        .toSorted((a, b) => (shares[b] ?? 0) - (shares[a] ?? 0)).slice(0, GROUP_COLORS);
     const total = kept.reduce((sum, index) => sum + (shares[index] ?? 0), 0);
     return total > 0 ? kept.map(index => ({ index, weight: (shares[index] ?? 0) / total })) : [];
 }
@@ -200,13 +205,13 @@ function similarityMatrix(palettes: readonly (readonly WeightedColor[])[]): Floa
 }
 
 /**
- * Double-centered Gram matrix of the groups' perceptual palette similarities
- * @param palettes - Each coloured group's weighted main colours
+ * Double-center a similarity matrix in place to form its Kernel PCA Gram matrix
+ * @param similarity - `count × count` similarity matrix, row by row
+ * @param count - Number of groups
  * @returns `count × count` centered Gram matrix, row by row
  */
-function centeredGram(palettes: readonly (readonly WeightedColor[])[]): Float64Array {
-    const count = palettes.length;
-    const gram = similarityMatrix(palettes);
+function centeredGram(similarity: Float64Array, count: number): Float64Array {
+    const gram = Float64Array.from(similarity);
     const rowMean = new Float64Array(count);
     let total = 0;
     for (let row = 0; row < count; row++) {
@@ -222,6 +227,26 @@ function centeredGram(palettes: readonly (readonly WeightedColor[])[]): Float64A
         }
     }
     return gram;
+}
+
+/**
+ * Hilbert-space distance matrix from a kernel similarity matrix: `sqrt(K_ii + K_jj - 2 K_ij)`
+ * @param similarity - `count × count` similarity matrix, row by row
+ * @param count - Number of groups
+ * @returns `count × count` distance matrix, row by row
+ */
+function kernelDistances(similarity: Float64Array, count: number): Float32Array {
+    const matrix = new Float32Array(count * count);
+    for (let row = 0; row < count; row++) {
+        const selfRow = similarity[row * count + row] ?? 0;
+        for (let col = row + 1; col < count; col++) {
+            const selfCol = similarity[col * count + col] ?? 0;
+            const value = Math.sqrt(Math.max(0, selfRow + selfCol - 2 * (similarity[row * count + col] ?? 0)));
+            matrix[row * count + col] = value;
+            matrix[col * count + row] = value;
+        }
+    }
+    return matrix;
 }
 
 /**
@@ -269,13 +294,14 @@ function orientEigenvector(vector: Float64Array, labs: readonly (readonly [numbe
 /**
  * Project each coloured group onto the first eigenvector of its centered
  * perceptual similarity matrix (Kernel PCA)
- * @param palettes - Weighted main colours of each coloured group
+ * @param palettes - Weighted colours of each coloured group
+ * @param similarity - `count × count` kernel similarity matrix
  * @returns One projection score per group (all 0 when all palettes are identical)
  */
-function firstEigenvectorScores(palettes: readonly (readonly WeightedColor[])[]): Float64Array {
+function firstEigenvectorScores(palettes: readonly (readonly WeightedColor[])[], similarity: Float64Array): Float64Array {
     const count = palettes.length;
     if (count < 2) { return new Float64Array(count); }
-    const gram = centeredGram(palettes);
+    const gram = centeredGram(similarity, count);
     const labs = palettes.map(palette => meanLab(palette));
     const meanOf = (channel: 0 | 1 | 2): number => labs.reduce((sum, lab) => sum + lab[channel], 0) / count;
     const [meanL, meanA, meanB] = [meanOf(0), meanOf(1), meanOf(2)];
@@ -319,9 +345,33 @@ function automaticGroups<T>(path: SimilarPath<T>, free: readonly number[]): read
 }
 
 /**
+ * Order coloured groups along a short perceptual path in CIELAB kernel space,
+ * anchored at the lightest extreme of their first eigenvector so the order is
+ * deterministic and similar groups stay adjacent without collapsing orthogonal hues
+ * @param entries - Coloured groups with their weighted palettes
+ * @returns The entries in visiting order
+ */
+function orderColouredGroups<T extends { readonly palette: readonly WeightedColor[] }>(entries: readonly T[]): readonly T[] {
+    if (entries.length < 2) { return entries; }
+    const palettes = entries.map(entry => entry.palette);
+    const similarity = similarityMatrix(palettes);
+    const scores = firstEigenvectorScores(palettes, similarity);
+    // Start at the lightest extreme of the first eigenvector; tie-break by path order
+    const anchored = entries.map((entry, at) => ({ entry, at, score: scores[at] ?? 0 }))
+        .toSorted((a, b) => (Math.abs(b.score - a.score) > TIE_EPSILON ? b.score - a.score : a.at - b.at))
+        .map(({ entry }) => entry);
+    const anchoredSimilarity = similarityMatrix(anchored.map(entry => entry.palette));
+    const path = [...shortPath(kernelDistances(anchoredSimilarity, anchored.length), anchored.length)];
+    return path.flatMap((index) => {
+        const entry = anchored[index];
+        return entry ? [entry] : [];
+    });
+}
+
+/**
  * The photos of the Colour order in groups: those grouped by hand together,
  * the others (unsorted) grouped automatically, and the coloured groups ordered
- * along their first eigenvector in perceptual colour space (unsigned last)
+ * along a short path in perceptual CIELAB kernel space (unsigned last)
  * @param path - The Similar order
  * @param handGroupOf - The hand-made group a photo is in, if any
  * @returns The groups, in order, none empty
@@ -344,19 +394,13 @@ export function similarGroups<T>(path: SimilarPath<T>, handGroupOf: (photo: T) =
         .map(entry => ({ ...entry, palette: mainColors(path, entry.places) }));
     const coloured = raw.filter(entry => entry.palette.length > 0);
     const unsigned = raw.filter(entry => entry.palette.length === 0);
-    const scores = firstEigenvectorScores(coloured.map(entry => entry.palette));
-    const ordered = [
-        ...coloured.map((entry, at) => ({ entry, at, score: scores[at] ?? 0 }))
-            .toSorted((a, b) => (Math.abs(b.score - a.score) > TIE_EPSILON ? b.score - a.score : a.at - b.at))
-            .map(({ entry }) => entry),
-        ...unsigned,
-    ];
+    const ordered = [...orderColouredGroups(coloured), ...unsigned];
     return ordered.map(({ places, palette, ...hand }) => ({
         ...hand,
         photos: places.flatMap((place) => {
             const photo = path.photos[place];
             return photo === undefined ? [] : [photo];
         }),
-        colors: palette.map(({ index }) => index),
+        colors: palette.slice(0, MAIN_COLORS).map(({ index }) => index),
     }));
 }
