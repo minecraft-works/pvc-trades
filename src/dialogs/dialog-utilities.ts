@@ -38,6 +38,16 @@ export function setupDialogBackdropClose(dialog: HTMLDialogElement, close = (): 
             close();
         }
     });
+
+    // Android Back (CloseWatcher) and Escape when focus is outside the dialog
+    // fire `cancel` directly on the <dialog> without bubbling `keydown` through
+    // it: route through `close()` so history-backed modals end their entry
+    // instead of leaving it on the stack for a later Back to re-open
+    dialog.addEventListener('cancel', event => {
+        if (!dialog.matches(':modal')) { return; }
+        event.preventDefault();
+        close();
+    });
     
     // Only the backdrop itself counts: content that sticks out of the dialog
     // box does not close it

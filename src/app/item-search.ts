@@ -5,7 +5,7 @@
  * @module app/item-search
  */
 
-import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
+import { DIALOG_IDS } from '../constants/selectors.js';
 import type { UrlSearchState } from '../quick-search/url-sync.js';
 import { toExactQuery } from '../search/query.js';
 import { EMPTY_SCOPE, type SearchSide } from '../search/scope.js';
@@ -29,10 +29,13 @@ export function createItemSearch(app: App, applySearchState: ApplySearchState): 
         showShopTrades: (filter: ShopFilter) => {
             // Leaving the map for the results, not returning to the cart
             app.mapOpenedFromCart = false;
-            document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close();
             // A flip's shop opens the map over the Flips dialog
             document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.FLIPS}`)?.close();
             applySearchState({ buy: '', pay: '', scope: { ...EMPTY_SCOPE, shop: filter } }, true);
+            // After the search: if the URL changed, the modal's entry is below it and
+            // closeModal() only hides the dialog; if already on this shop's trades, it
+            // pops the modal's entry so a later Back doesn't re-open it
+            app.shopMapDialog.closeModal();
         },
         // Lenses, biomes, the shop and the price change would hide the item's other trades, so only the filters stay
         searchItem: (side: SearchSide, name: string) => {

@@ -59,3 +59,20 @@ Then('the search shows no picture', async ({ page }) => {
     await expect(page.locator('#scope-pills [data-pill="picture"]')).toHaveCount(0);
     await expect(page).not.toHaveURL(/[?&]art=/u);
 });
+
+When('the browser cancels the open modal dialog', async ({ page }) => {
+    await page.evaluate(() => {
+        const dialog = document.querySelector<HTMLDialogElement>('dialog[open]:modal');
+        if (!dialog) { throw new Error('No open modal dialog'); }
+        // Chrome's CloseWatcher on Android Back (and Escape outside keydown): dispatches `cancel` and closes if not prevented
+        const event = new Event('cancel', { cancelable: true });
+        if (dialog.dispatchEvent(event)) { dialog.close(); }
+    });
+});
+
+When('I press Escape with focus on the page body', async ({ page }) => {
+    await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) { document.activeElement.blur(); }
+    });
+    await page.keyboard.press('Escape');
+});

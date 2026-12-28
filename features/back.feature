@@ -103,3 +103,57 @@ Feature: Back goes back
     When I go forward in the browser
     And I go back in the browser
     Then the page is back where I left it
+
+  @back @views @map
+  Scenario: A row's modal map dismissed by browser cancel does not re-open when returning from another view
+    When I open the map for the "Diamond sword" trade
+    Then the map dialog should remain open
+    When the browser cancels the open modal dialog
+    Then the map dialog should be closed
+    And the trades show in the table
+    When I choose the "Collectables" tab
+    Then the Collectables view shows
+    When I go back in the browser
+    Then the trades show in the table
+    And the map dialog should be closed
+
+  @back @views @map @keyboard
+  Scenario: Escape on a row's modal map with focus on the page body ends its entry too
+    When I open the map for the "Diamond sword" trade
+    Then the map dialog should remain open
+    When I press Escape with focus on the page body
+    Then the map dialog should be closed
+    When I choose the "Collectables" tab
+    Then the Collectables view shows
+    When I go back in the browser
+    Then the trades show in the table
+    And the map dialog should be closed
+
+  @back @views @map @cart
+  Scenario: A route stop's modal map dismissed by browser cancel does not re-open after leaving the cart
+    Given I add a nether shop at (100, 50) to my cart
+    When I show the route stop "Blaze" on the map
+    And the browser cancels the open modal dialog
+    Then the map dialog should be closed
+    And the cart dialog should be open
+    When I close the cart dialog
+    And I choose the "Collectables" tab
+    Then the Collectables view shows
+    When I go back in the browser
+    Then the trades show in the table
+    And the map dialog should be closed
+
+  @back @views @map
+  Scenario: Listing a shop's trades from its modal map when that shop is already filtered leaves no stale modal entry
+    When I open the map for the "Diamond sword" trade
+    And I click the map's "All 2 trades" button
+    Then the shop filter should show "Enchanted Items Shop"
+    When I open the map for the "Diamond sword" trade
+    And I click the map's "All 2 trades" button
+    Then the map dialog should be closed
+    When I choose the "Collectables" tab
+    Then the Collectables view shows
+    When I go back in the browser
+    Then the trades show in the table
+    And the shop filter should show "Enchanted Items Shop"
+    And the map dialog should be closed

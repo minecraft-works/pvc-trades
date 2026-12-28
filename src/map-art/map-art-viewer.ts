@@ -190,7 +190,7 @@ function infoTemplate(picture: GalleryPicture, current: ViewerState): TemplateRe
     const title = pictureTitle(picture);
     const search = actions.salesSearch(picture);
     const all = search ? html`<button type="button" class="map-art-all-trades" title="Show the trades of ${title}" aria-label="${describeSales(search)} of ${title}"
-        @click=${() => { closeViewer(); actions.showTrades(search); }}>${describeSales(search)} \u2192</button>` : nothing;
+        @click=${() => { actions.showTrades(search); request.dismiss(); }}>${describeSales(search)} \u2192</button>` : nothing;
     const sales = picture.sales.length > 0
         ? html`<section class="map-art-card-section"><h3 class="map-art-card-heading map-art-sales-heading"><span>For sale</span>${all}</h3><ul class="map-art-rows">${picture.sales.map(trade => saleTemplate(trade, current))}</ul></section>`
         : nothing;

@@ -118,6 +118,19 @@ Feature: The Map Art viewer
     When I go back in the browser
     Then the trades show in the table
 
+  @map-art @back
+  Scenario: The viewer dismissed by browser cancel does not re-open when returning from another view
+    Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I open the Map Art page
+    And I open the photo "Chess"
+    And the browser cancels the open modal dialog
+    Then the viewer is closed, over the Map Art page
+    When I choose the "Collectables" tab
+    Then the Collectables view shows
+    When I go back in the browser
+    Then the viewer is closed, over the Map Art page
+
   @map-art @cart
   Scenario: The viewer's cart button puts the trade in the cart
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
