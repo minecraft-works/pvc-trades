@@ -5,7 +5,6 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { type MultiPlayerMock, setupMultiPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { Given, Then,When } from './fixtures';
 import { waitForAnimationFrames } from './helpers/page';
@@ -54,13 +53,11 @@ const WORLD_ROW_SELECTORS = {
  */
 async function openShopMapForWorld(page: Page, multiPlayerMock: MultiPlayerMock, world: keyof typeof WORLD_ROW_SELECTORS): Promise<void> {
     await setupMultiPlayerApiMock(page, multiPlayerMock);
-    const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
 
     const row = page.locator(WORLD_ROW_SELECTORS[world]).first();
     await row.locator('.distance').click();
     await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
-
-    await playersAnswered;
+    await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
     await waitForAnimationFrames(page);
 }
 
@@ -121,7 +118,7 @@ Then('the edge marker of {string} is a faint grey', async ({ page }, playerName:
     const colour = await marker.evaluate(element => getComputedStyle(element).backgroundColor);
     const channels = (colour.match(/\d+/g) ?? []).slice(0, 3).map(Number);
     expect(Math.max(...channels) - Math.min(...channels), `${colour} is grey`).toBeLessThan(30);
-    await expect(marker.locator('.player-name')).toBeHidden();
+    await expect(marker.locator('.player-name')).toBeVisible();
 });
 
 When('I click the edge marker of {string}', async ({ page }, playerName: string) => {
@@ -159,10 +156,9 @@ When('I show the first overworld shop of my route on the map', async ({ page, mu
     await page.locator(WORLD_ROW_SELECTORS.overworld).first().locator('.add-to-cart-btn').click();
     await page.locator('#open-cart').click();
     await page.locator('#tab-navigate').click();
-    const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
     await page.locator('.timeline-content').first().click();
     await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
-    await playersAnswered;
+    await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
     await waitForAnimationFrames(page);
 });
 When('I click the player {string} on the map', async ({ page }, name: string) => {

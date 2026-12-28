@@ -55,6 +55,8 @@ export interface PlacedTiles<S extends ShopLocation> {
     readonly update: (always?: boolean) => void;
     readonly setSelected: (shop: S | undefined) => void;
     readonly drawn: () => ReadonlyMap<string, HTMLElement>;
+    /** Look up the placed item represented by a marker DOM element */
+    readonly shopOf: (element: Element) => S | undefined;
 }
 
 /** One placed thing: lightweight until it becomes a visible leader near the viewport */
@@ -199,6 +201,25 @@ function layoutTiles<S extends ShopLocation>(map: L.Map, ordered: readonly TileR
 }
 
 /**
+ * Register a tile's marker DOM element and sync its stacked/selected attributes
+ * @param element - Marker DOM element
+ * @param tile - Tile record
+ * @param behindCount - Number of tiles hidden behind this one
+ * @param isSelected - Whether this tile is selected
+ * @param elementToShop - Lookup map from marker DOM element to placed item
+ */
+function attachTileElement<S extends ShopLocation>(
+    element: HTMLElement | undefined,
+    tile: TileRecord<S>,
+    behindCount: number,
+    isSelected: boolean,
+    elementToShop: WeakMap<Element, S>,
+): void {
+    if (element) { elementToShop.set(element, tile.shop); }
+    syncTileAttributes(element, behindCount, isSelected);
+}
+
+/**
  * Create virtualized placed tiles for collectables and map art in one world.
  * Only visible group leaders (or expanded stack members when zoomed in) inside
  * the padded viewport are attached to Leaflet.
@@ -213,6 +234,7 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
     const { onSelectShop } = options;
     const layer = leaflet().layerGroup().addTo(map);
     const attached = new Set<TileRecord<S>>();
+    const elementToShop = new WeakMap<Element, S>();
     let visible = new Map<TileRecord<S>, VisibleTile<S>>();
     let shownAt: number | undefined;
     let selected: S | undefined;
@@ -238,7 +260,7 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
                 layer.addLayer(marker);
                 attached.add(tile);
             }
-            syncTileAttributes(marker.getElement(), behind.length, tile.shop === selected);
+            attachTileElement(marker.getElement(), tile, behind.length, tile.shop === selected, elementToShop);
             if (tile.slot && tile.slot.dataset['drawn'] !== 'true') {
                 tile.slot.dataset['drawn'] = 'true';
                 tile.draw(tile.slot);
@@ -265,5 +287,6 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
             if (shownAt !== undefined) { sortOut(shownAt); }
         },
         drawn: () => new Map(tiles.flatMap(({ key, slot }) => (key !== undefined && slot?.dataset['drawn'] === 'true' ? [[key, slot] as const] : []))),
+        shopOf: element => elementToShop.get(element),
     };
 }

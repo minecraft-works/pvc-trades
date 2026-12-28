@@ -167,7 +167,7 @@ Then('the address names the view {string} and keeps the search', async ({ page }
 
 Then('the Map view shows {int} shop', async ({ page }, count: number) => {
     // It draws again a moment after the typing stops
-    await expect(page.locator('#map-title')).toHaveText(new RegExp(`: ${String(count)} shops?$`, 'u'));
+    await expect(page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)')).toHaveCount(count);
 });
 
 When('I go back in the browser', async ({ page }) => {

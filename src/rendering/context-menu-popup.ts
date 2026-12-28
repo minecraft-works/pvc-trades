@@ -29,6 +29,8 @@ export interface MenuRequest {
     readonly position: MenuPosition;
     /** Gets the focus back when the menu closes with Escape or after an action */
     readonly restoreFocusTo: HTMLElement;
+    /** Container to append the menu to (defaults to `document.body`; pass an open `<dialog>` so it sits in the top layer) */
+    readonly host?: HTMLElement | undefined;
     /** The menu's content: elements with `role="menuitem"` are the items. `signal` aborts when the menu closes. */
     readonly content: (close: CloseMenu, signal: AbortSignal) => TemplateResult;
 }
@@ -94,6 +96,8 @@ export function createMenuPopup(): MenuPopup {
     function open(request: MenuRequest): void {
         closeCurrent?.();
         const element = getMenu();
+        const host = request.host ?? document.body;
+        if (element.parentElement !== host) { host.append(element); }
         const abort = new AbortController();
         const { signal } = abort;
 
@@ -113,7 +117,7 @@ export function createMenuPopup(): MenuPopup {
         place(element, request.position);
 
         const items = (): HTMLElement[] => [...element.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
-        items()[0]?.focus();
+        items()[0]?.focus({ preventScroll: true });
 
         document.addEventListener('pointerdown', (event) => {
             if (event.target instanceof Node && element.contains(event.target)) { return; }
@@ -123,6 +127,7 @@ export function createMenuPopup(): MenuPopup {
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
                 event.preventDefault();
+                event.stopPropagation();
                 close(true);
                 return;
             }

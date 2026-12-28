@@ -30,7 +30,7 @@ import type { LayersMenuDependencies } from './map-layers-view.js';
 import { type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
-import { addNearbyCircle, describePlacesTitle, describeResults, describeResultsTitle, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
+import { addNearbyCircle, describePlacesTitle, describeResults, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
 import { deselect, looksAt, type MapDialogState, readLook, readView, restoreEntry, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
@@ -178,6 +178,7 @@ function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, w
  */
 function showResultShop(elements: MapElements, deps: ShopMapDialogDependencies, view: ResultsMapView, shop: ResultShop): void {
     elements.coords.textContent = `${getWorldDisplayName(shop.world)}: ${shop.x}, ${shop.y}, ${shop.z}`;
+    elements.coords.classList.remove('hidden');
     if (elements.shopInfo) {
         const summary = deps.getShopSummary(shop.x, shop.y, shop.z, shop.world);
         renderResultShopInfo(elements.shopInfo, shop, summary, { onShowTrades: deps.showShopTrades, getDeviation: view.getDeviation });
@@ -187,25 +188,33 @@ function showResultShop(elements: MapElements, deps: ShopMapDialogDependencies, 
 /**
  * What one world of the map shows: on the focused shop (selected) in its
  * world, else fitted to the world's shops. Shows the selected shop's
- * details, or a summary of the world's results.
+ * details, or hides the bottom coordinates until hovered on the Map view.
  * @param elements - Map dialog elements
  * @param deps - The dialog's dependencies
  * @param content - What the map shows
  * @param worldId - World to show
- * @param at - Where the Map view's map looked before, to look there again; the centre tile of a map that stays (its content changes in place)
+ * @param at - Where the Map view's map looked before, to look there again; the centre tile of a map that stays (its content changes in place) and whether it is in-page
  * @returns The session's content
  */
-function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, content: MapContent, worldId: string, at: LookAgain & { readonly center?: CenterTile | undefined }): SessionContent {
+function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, content: MapContent, worldId: string, at: LookAgain & { readonly center?: CenterTile | undefined; readonly inPage: boolean }): SessionContent {
     const { view, focus } = content;
-    const { look } = at;
-    if (elements.title) { elements.title.textContent = content.title; }
+    const { look, inPage } = at;
+    if (elements.title) {
+        elements.title.textContent = content.title;
+        elements.title.classList.toggle('hidden', content.title === '');
+    }
     elements.dialog.querySelector('.map-legend')?.classList.toggle('hidden', view.unjudged === true || view.shopsOff === true);
     const selected = focus && getWorldId(focus.world) === worldId ? focus : undefined;
     const center = at.center ?? (selected ? getTileCoords(selected.x, selected.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId));
     if (selected) {
         showResultShop(elements, deps, view, selected);
+    } else if (inPage) {
+        elements.coords.textContent = '';
+        elements.coords.classList.add('hidden');
+        elements.shopInfo?.classList.add('hidden');
     } else {
         elements.coords.textContent = describeResults(view, worldId);
+        elements.coords.classList.remove('hidden');
         elements.shopInfo?.classList.add('hidden');
     }
     return {
@@ -252,7 +261,7 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
     // A shop not among the results (or the Shops layer off) still gets its dot and its world
     const spots = spotsOf(view);
     const shops = spots.includes(focus) ? spots : [...spots, focus];
-    return { view, focus, shops, title: describeResultsTitle(view) };
+    return { view, focus, shops, title: '' };
 }
 
 /**
@@ -261,13 +270,14 @@ function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition):
  * @param position - Its location
  * @param title - The place's name, for a place that is no shop
  * @param draw - Draws what was placed there, as itself, on its tile; a dot without
+ * @param noun - Optional singular/plural noun for a placed item (e.g. picture, collectable)
  * @returns Only that shop
  */
-function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined, draw?: PlacedMark['draw']): MapContent {
+function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, title: string | undefined, draw?: PlacedMark['draw'], noun?: readonly [string, string]): MapContent {
     const place = title === undefined ? shopAt(deps, position) : toShopWithoutResults({ ...position, shopName: title, shopOwner: undefined });
     const pin = title === undefined && !draw && position.tradeKey !== undefined ? deps.getTradePin?.(position.tradeKey) : undefined;
     const withPin = pin ? { ...place, tradeKey: position.tradeKey, selectedLabel: pin.label, selectedDraw: pin.draw } : place;
-    const focus = draw ? { ...place, draw, kind: 'place' as const } : withPin;
+    const focus = draw ? { ...place, draw, kind: 'place' as const, ...(noun && { noun }) } : withPin;
     const view = viewOfShop(focus);
     return { view, focus, shops: view.shops, title: describeShopTitle(focus), playersOverShops: true };
 }
@@ -280,7 +290,7 @@ function shopAlone(deps: ShopMapDialogDependencies, position: ShopPosition, titl
  */
 function placesAlone(places: readonly MapPlace[], draw?: PlacedMark['draw']): { content: MapContent; worldId: string } {
     // Drawn as places, not shops: they stand out on any ground, as the pin does; as the thing itself when it can be drawn
-    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), kind: 'place' as const, ...(draw && { draw }) }));
+    const shops = places.map(place => ({ ...toShopWithoutResults({ ...place, shopName: place.title, shopOwner: undefined }), kind: 'place' as const, ...(draw && { draw }), ...(place.noun && { noun: place.noun }) }));
     const title = describePlacesTitle(places.map(place => place.title));
     const content = { shops, title, view: viewOfPlaces(shops), focus: undefined, playersOverShops: true };
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), undefined) };
@@ -315,7 +325,7 @@ function placeLayersMenu(host: HTMLElement | null, menu: false | (LayersMenuDepe
 function allResults(deps: ShopMapDialogDependencies): { content: MapContent; worldId: string } {
     const view = deps.getResultsView();
     const shops = spotsOf(view);
-    const content = { shops, view, focus: undefined, title: describeResultsTitle(view) };
+    const content = { shops, view, focus: undefined, title: '' };
     return { content, worldId: pickStartWorld(countShopsPerWorld(shops), view.nearby?.origin.world) };
 }
 
@@ -326,6 +336,7 @@ function allResults(deps: ShopMapDialogDependencies): { content: MapContent; wor
  */
 export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): ShopMapDialogHandler {
     const state: MapDialogState = { session: undefined, sessionController: undefined, showNextWorld: undefined, shown: undefined, selected: undefined, player: undefined, last: { look: undefined, shop: undefined } };
+    let pendingLayers: Promise<void> = Promise.resolve();
 
     /**
      * Show one world of the map; the world toggle offers the next world
@@ -340,7 +351,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         state.showNextWorld = next === undefined ? undefined : () => { showResultsWorld(elements, content, next, inPage); };
         // The Map view's map of this world stays: only what it shows changes, on its own centre tile
         const live = inPage ? liveSession(state, worldId) : undefined;
-        const sessionContent = showWorld(elements, deps, content, worldId, { ...at, center: live && state.shown?.content.center });
+        const sessionContent = showWorld(elements, deps, content, worldId, { ...at, center: live && state.shown?.content.center, inPage });
         // The Map view's map keeps where it looked, before another takes its place
         readLook(state);
         state.shown = { content: sessionContent, view: content.view, elements, inPage };
@@ -348,7 +359,12 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         placeLayersMenu(elements.layers, inPage && {
             galleries: deps.galleryLayers,
             redraw: () => { showInPage(() => ({ shop: state.selected, at: { look: readLook(state) } })); },
-            fit: () => { fitShown(state); },
+            fit: () => {
+                void pendingLayers.then(() => {
+                    const { shown, session } = state;
+                    if (shown?.inPage && session) { fitResults(session.map, shown.view, shown.content.worldId, shown.content.center); }
+                });
+            },
             shows: () => state.shown?.inPage === true,
         });
         if (live) {
@@ -367,7 +383,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      * @param place - The shop to select, if any, and where to look: read once the layers are in
      */
     function showInPage(place: () => InPagePlace): void {
-        void deps.loadLayers().then((latest) => {
+        pendingLayers = deps.loadLayers().then((latest) => {
             if (!latest || !deps.inView() || findMapElements()?.dialog.matches(':modal') === true) { return; }
             const { shop, at } = place();
             show(shop ? () => ({ content: resultsAround(deps, shop), worldId: getWorldId(shop.world) }) : () => allResults(deps), true, at);
@@ -392,7 +408,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         openPlaces: (places, draw) => {
             const [only] = places;
             if (only && places.length === 1) {
-                show(() => ({ content: shopAlone(deps, only, only.title, draw), worldId: getWorldId(only.world) }));
+                show(() => ({ content: shopAlone(deps, only, only.title, draw, only.noun), worldId: getWorldId(only.world) }));
             } else if (only) {
                 show(() => placesAlone(places, draw));
             }
@@ -477,15 +493,6 @@ function selectPlayer(context: { readonly state: MapDialogState; readonly deps: 
     state.session?.markers.deselect();
     if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, deps.getOwnerSummary(name), deps.showShopTrades); }
     state.session?.players.select(name);
-}
-
-/**
- * Fit the Map view's map to everything it shows: its Layers menu's Show all
- * @param state - The dialog's state
- */
-function fitShown(state: MapDialogState): void {
-    const { shown, session } = state;
-    if (shown?.inPage && session) { fitResults(session.map, shown.view, shown.content.worldId, shown.content.center); }
 }
 
 /**
@@ -606,6 +613,7 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
             deselect(state, shown);
         },
         onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
+        restoreCoords: () => { restoreRestingCoords(state, elements); },
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
     if (inPage) { keepNow = keepLookInEntry(state, deps.note); }
@@ -627,6 +635,36 @@ function openPlaced(shop: ResultShop, inPage: boolean, deps: Pick<ShopMapDialogD
     }
     shop.open?.();
     return shop.open !== undefined;
+}
+
+/**
+ * Restore the resting bottom coordinates label after the pointer leaves the map:
+ * selected shop/player coordinates, modal places summary, or hidden on the Map view.
+ * @param state - The dialog's state
+ * @param elements - Map dialog elements
+ */
+function restoreRestingCoords(state: MapDialogState, elements: MapElements): void {
+    const { selected, player, shown } = state;
+    if (selected) {
+        elements.coords.textContent = `${getWorldDisplayName(selected.world)}: ${selected.x}, ${selected.y}, ${selected.z}`;
+        elements.coords.classList.remove('hidden');
+        return;
+    }
+    if (player !== undefined) {
+        const current = state.session?.players.getPlayer(player);
+        if (current) {
+            elements.coords.textContent = `${getWorldDisplayName(current.world)}: ${Math.round(current.x)}, ${Math.round(current.y)}, ${Math.round(current.z)}`;
+            elements.coords.classList.remove('hidden');
+            return;
+        }
+    }
+    if (shown && !shown.inPage) {
+        elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
+        elements.coords.classList.remove('hidden');
+        return;
+    }
+    elements.coords.textContent = '';
+    elements.coords.classList.add('hidden');
 }
 
 /**

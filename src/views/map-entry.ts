@@ -11,6 +11,8 @@ import { isShopPlace, type ShopPlace } from './views.js';
 /** A place a map opened as a modal shows: a shop alone, or a titled place (where map art hangs) */
 export interface MapPlace extends ShopPlace {
     readonly title?: string | undefined;
+    /** Optional singular/plural noun for a placed item (e.g. picture, collectable) */
+    readonly noun?: readonly [string, string] | undefined;
 }
 
 /**

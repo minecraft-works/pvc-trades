@@ -16,6 +16,7 @@ import { moveAsApp } from './map-camera.js';
 import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
+import { bindMapControls } from './shop-map-controls-view.js';
 import type { ShopSelection } from './shop-map-groups.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
@@ -34,6 +35,8 @@ export interface MapElements {
     readonly title: HTMLElement | null;
     /** The Map view's Layers menu */
     readonly layers: HTMLElement | null;
+    /** Fullscreen toggle button */
+    readonly fullscreenButton: HTMLButtonElement | null;
 }
 
 /** What a map session shows */
@@ -79,6 +82,8 @@ export interface MapSessionOptions {
     readonly onGroundClick: () => void;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
+    /** Restore the resting coordinates label after mouseout */
+    readonly restoreCoords: () => void;
     /** The session ended and its map is gone */
     readonly onEnd: (map: L.Map) => void;
 }
@@ -90,8 +95,16 @@ function noPlayerAction(): void {
     // No players on this map
 }
 
+/**
+ * No player to look up on a map without players
+ * @returns Nothing
+ */
+function noPlayer(): undefined {
+    return;
+}
+
 /** The players of a map without them: nothing to select or stop */
-const NO_PLAYERS: ShopMapPlayers = { select: noPlayerAction, dispose: noPlayerAction };
+const NO_PLAYERS: ShopMapPlayers = { select: noPlayerAction, getPlayer: noPlayer, dispose: noPlayerAction };
 
 /**
  * Find the map dialog's elements
@@ -108,6 +121,7 @@ export function findMapElements(): MapElements | undefined {
         worldToggle: document.querySelector<HTMLButtonElement>('#map-world-toggle'),
         title: document.querySelector<HTMLElement>('#map-title'),
         layers: document.querySelector<HTMLElement>('#map-layers'),
+        fullscreenButton: document.querySelector<HTMLButtonElement>('#map-fullscreen'),
     };
 }
 
@@ -192,6 +206,19 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     tiles.loadVisible();
     // Markers keep their clicks to themselves, and Leaflet sends none after a drag: this is the ground
     map.on('click', options.onGroundClick);
+    bindMapControls({
+        map,
+        worldId,
+        center,
+        signal,
+        dialog: elements.dialog,
+        container: elements.container,
+        coords: elements.coords,
+        fullscreenButton: elements.fullscreenButton,
+        getPlayers: () => players,
+        getMarkerShop: element => markers.shopOf(element),
+        restoreCoords: options.restoreCoords,
+    });
     // Exposed for E2E tests
     globalThis.__leafletMap = map;
 
@@ -260,6 +287,7 @@ function followPlayers(
     });
     return {
         select: players.select,
+        getPlayer: players.getPlayer,
         dispose: () => {
             players.dispose();
             signal.removeEventListener('abort', end);

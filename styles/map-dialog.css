@@ -395,15 +395,33 @@
     border-color: var(--color-bg);
 }
 
+#map-dialog .leaflet-player-marker {
+    --heading: 0deg;
+}
+
+#map-dialog .leaflet-player-marker .player-beam {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    border-radius: 50%;
+    background: conic-gradient(from -30deg, color-mix(in srgb, var(--color-text) 85%, transparent) 0deg 60deg, transparent 60deg);
+    mask: radial-gradient(circle, #000 15%, transparent 68%);
+    transform: rotate(var(--heading));
+    pointer-events: none;
+}
+
+#map-dialog .leaflet-player-marker--no-heading .player-beam {
+    display: none;
+}
+
 #map-dialog .leaflet-player-marker .player-dot {
     inset: 2px;
     border-width: 1px;
     box-shadow: none;
     opacity: 0.6;
-}
-
-#map-dialog :is(.leaflet-player-marker, .player-edge-marker):not(:hover, .is-selected) .player-name {
-    display: none;
 }
 
 #map-dialog .player-edge-marker:not(:hover, .is-selected) {
@@ -635,8 +653,56 @@
     border-color: var(--color-text-muted);
 }
 
+/* Fullscreen toggle: bottom right on desktop, clear of Layers, Close, and footer */
+.map-fullscreen-toggle {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 1003;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--color-text);
+    background: var(--color-bg-secondary);
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+}
+
+.map-fullscreen-toggle:hover,
+.map-fullscreen-toggle:focus-visible {
+    background: var(--color-bg-tertiary);
+}
+
+/* Fullscreen mode: fills the entire viewport (including sideways) for both modal and Map view */
+#map-dialog.map-dialog--fullscreen,
+#map-dialog[open]:not(:modal).map-dialog--fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+}
+
+#map-dialog.map-dialog--fullscreen #map-container {
+    border-radius: 0;
+    box-shadow: none;
+}
+
 @media (pointer: coarse) {
     .map-layers-toggle {
+        height: 44px;
+    }
+
+    .map-fullscreen-toggle {
+        width: 44px;
         height: 44px;
     }
 

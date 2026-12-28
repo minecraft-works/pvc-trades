@@ -105,8 +105,8 @@ const CLICKS: HelpGroup = {
     items: [
         { sample: { mouse: 'Click', touch: 'Tap' }, caption: 'Shop on the map', more: 'Show the shop on the map' },
         {
-            sample: { mouse: 'Right-click', touch: 'Long press' }, caption: 'Row menu',
-            more: 'Long press on a phone. Copy the location, a chat message or an advert; open the wiki; find shops buying or selling an item.',
+            sample: { mouse: 'Right-click', touch: 'Long press' }, caption: 'Row & map menu',
+            more: 'Long press on a phone. On a row: copy location, chat or advert, open the wiki, or search an item. On the map: copy the location or details of the ground, shop, art, collectable or player.',
         },
         { sample: 'Ctrl-click', caption: 'Select rows', mouseOnly: true, more: 'Select several rows; the menu then acts on all' },
         { sample: 'Shift-click', caption: 'Select a range', mouseOnly: true, more: 'Select a range of rows' },

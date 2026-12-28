@@ -239,7 +239,7 @@ function cardActions(app: App): CardActions {
         },
         showPlaces: (collectable) => {
             const title = collectable.name;
-            app.shopMapDialog.openPlaces(collectable.places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawOnMap(slot, collectable); });
+            app.shopMapDialog.openPlaces(collectable.places.map(({ x, y, z, world }) => ({ x, y, z, world, title, noun: ['collectable', 'collectables'] as const })), (slot) => { drawOnMap(slot, collectable); });
         },
     };
 }

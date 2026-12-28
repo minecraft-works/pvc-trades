@@ -99,7 +99,13 @@ export function deselect(state: MapDialogState, shown: ShownMap): void {
     state.player = undefined;
     state.session?.players.select(undefined);
     state.session?.markers.deselect();
-    shown.elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
+    if (shown.inPage) {
+        shown.elements.coords.textContent = '';
+        shown.elements.coords.classList.add('hidden');
+    } else {
+        shown.elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
+        shown.elements.coords.classList.remove('hidden');
+    }
     shown.elements.shopInfo?.classList.add('hidden');
 }
 

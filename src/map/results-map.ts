@@ -401,7 +401,7 @@ function noDeviation(): DeviationResult | undefined {
  * @returns A view with only that shop
  */
 export function viewOfShop(shop: ResultShop): ResultsMapView {
-    return { shops: [shop], search: '', nearby: undefined, getDeviation: noDeviation, unjudged: true };
+    return { shops: [shop], search: '', nearby: undefined, getDeviation: noDeviation, unjudged: true, playersOff: true };
 }
 
 /**
@@ -410,7 +410,7 @@ export function viewOfShop(shop: ResultShop): ResultsMapView {
  * @returns A view with only those places, counted as places
  */
 export function viewOfPlaces(places: readonly ResultShop[]): ResultsMapView {
-    return { shops: places, search: '', nearby: undefined, getDeviation: noDeviation, places: true, unjudged: true };
+    return { shops: places, search: '', nearby: undefined, getDeviation: noDeviation, places: true, unjudged: true, playersOff: true };
 }
 
 /**

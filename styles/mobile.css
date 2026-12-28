@@ -261,7 +261,7 @@
 
     /* Map dialog: the map fills the screen, its shop pill and title on it at the top
        (clear of the close button), its label, legend and world toggle at its foot */
-    #map-dialog {
+    #map-dialog:not(.map-dialog--fullscreen) {
         width: calc(100vw - 16px);
         height: calc(100dvh - 16px);
         max-width: none;
@@ -269,7 +269,7 @@
     }
 
     /* The Map view on a phone: the full width, down to the window's foot */
-    #map-dialog[open]:not(:modal) {
+    #map-dialog[open]:not(:modal, .map-dialog--fullscreen) {
         width: 100%;
 
         /* Down to the window's foot, less the page's padding */
@@ -288,6 +288,14 @@
     #close-map {
         width: 40px;
         height: 40px;
+    }
+
+    .map-fullscreen-toggle {
+        top: 56px;
+        right: 8px;
+        bottom: auto;
+        width: 44px;
+        height: 44px;
     }
 
     /* The Map view's Layers button is its icon alone on a phone, clear of the title */

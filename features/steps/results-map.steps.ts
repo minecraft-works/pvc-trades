@@ -46,8 +46,8 @@ When('I open the results map with the players online', async ({ page, multiPlaye
 Then('the results map shows its shops above the player {string}', async ({ page }, name: string) => {
     const player = page.locator(`#map-container .leaflet-player-marker[data-player="${name}"]`);
     await expect(player).toBeVisible();
-    // Only named on hover: the shops are the point
-    await expect(player.locator('.player-name')).toBeHidden();
+    // Player labels are always visible on the Map view
+    await expect(player.locator('.player-name')).toBeVisible();
     const playerZ = Number(await player.evaluate(element => getComputedStyle(element).zIndex));
     const dots = await page.locator(SHOWN_DOT).evaluateAll(elements => elements.map(element => {
         const dot = element.querySelector('.shop-dot');
@@ -242,14 +242,12 @@ Then('the results map offers the {string}', async ({ page }, world: string) => {
 
 When(String.raw`I click the row of the shop at \({int}, {int}\) with the players online`, async ({ page, multiPlayerMock }, x: number, z: number) => {
     await setupMultiPlayerApiMock(page, multiPlayerMock);
-    const playersAnswered = page.waitForResponse(PLAYERS_ROUTE_PATTERN);
     // An open (or opening) field list would catch the click: leave the field first
     await leaveSearchFields(page);
     await page.locator(`.trade-row[data-x="${String(x)}"][data-z="${String(z)}"]`).first().click();
     await expect(page.locator('#map-dialog')).toBeVisible();
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
-    await playersAnswered;
-    // Off the map, so hovering doesn't name a player
+    // Off the map, so hovering doesn't affect markers
     await page.mouse.move(1, 1);
 });
 
@@ -284,7 +282,6 @@ Then('the results map shows the trade item {string} instead of the blue pin', as
 Then('the results map has no shop selected', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '0');
     await expect(page.locator('#map-shop-info')).toBeHidden();
-    await expect(page.locator('#map-title')).toBeVisible();
 });
 
 Then('the map coordinates should start with {string}', async ({ page }, text: string) => {

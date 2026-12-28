@@ -50,6 +50,8 @@ export interface ShopMapPlayersOptions {
 export interface ShopMapPlayers {
     /** Highlight a player and fly there, or clear the selection */
     select: (name: string | undefined) => void;
+    /** Look up a player's current position by name (for the map context menu) */
+    getPlayer: (name: string) => { readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string } | undefined;
     /** Stop following the feed and the frame loop, and remove the markers */
     dispose: () => void;
 }
@@ -82,11 +84,12 @@ function pushSamples(players: readonly Player[]): void {
 function listenForPlayerClicks(dialog: HTMLDialogElement, onPlayerClick: (name: string) => void, signal: AbortSignal): void {
     let pressed: { name: string; x: number; y: number } | undefined;
     dialog.addEventListener('pointerdown', event => {
+        if (event.button !== 0) { pressed = undefined; return; }
         const name = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-player]')?.dataset['player'] : undefined;
         pressed = name === undefined ? undefined : { name, x: event.clientX, y: event.clientY };
     }, { capture: true, signal });
     dialog.addEventListener('pointerup', event => {
-        if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= PLAYER_CLICK_SLOP_PX) {
+        if (event.button === 0 && pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= PLAYER_CLICK_SLOP_PX) {
             onPlayerClick(pressed.name);
         }
         pressed = undefined;
@@ -111,8 +114,12 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
         return toLeafletCoordsRelative(position.x, position.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
     }
 
+    function getHeading(player: Player): number | undefined {
+        return playerPositionService.getCurrentPosition(player.name)?.yaw ?? player.rotation?.yaw;
+    }
+
     // Players keep their markers; the frame loop moves them (see player-layer.ts)
-    const layer = createPlayerLayer({ map, getCoords, rim: dialog, zIndexOffset: options.zIndexOffset });
+    const layer = createPlayerLayer({ map, getCoords, getHeading, rim: dialog, zIndexOffset: options.zIndexOffset });
 
     /** While a player is selected, the coordinates label follows them */
     function showSelectedCoords(): void {
@@ -122,6 +129,7 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
         const [x, y, z] = [position.x, position.y, position.z].map(value => Math.round(value));
         const text = `${getWorldDisplayName(getPlayerWorld(player))}: ${x}, ${y}, ${z}`;
         if (coordsElement.textContent !== text) { coordsElement.textContent = text; }
+        coordsElement.classList.remove('hidden');
     }
 
     function tick(): void {
@@ -173,6 +181,11 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
             if (name === undefined) { return; }
             showSelectedCoords();
             flyTo(name);
+        },
+        getPlayer(name) {
+            const player = players.find(candidate => candidate.name === name);
+            const position = player ? (playerPositionService.getCurrentPosition(player.name) ?? player.position) : undefined;
+            return player && position ? { name: player.name, x: position.x, y: position.y, z: position.z, world: getPlayerWorld(player) } : undefined;
         },
         dispose() {
             unsubscribe();

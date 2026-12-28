@@ -24,9 +24,7 @@ Feature: Map layers
     When I turn the "Player shops" layer off
     Then the results map shows 0 shop dots
     When I turn the "Admin shops" layer off
-    Then the results map says "Overworld: nothing"
-    And the results map is titled "Diamond: nothing"
-    And the results map hides the dot colours
+    Then the results map hides the dot colours
 
   @map @layers @admin @keyboard
   Scenario: Player shops and admin shops are layers of their own, the admin shops black
@@ -39,7 +37,6 @@ Feature: Map layers
     Then the map draws 2 player shops and 0 admin shops
     When I turn the "Player shops" layer off
     Then the map draws 0 player shops and 0 admin shops
-    And the results map is titled "All results: nothing"
     When I press Space on the "Admin shops" layer's switch
     Then the map draws 0 player shops and 2 admin shops
 
@@ -81,7 +78,6 @@ Feature: Map layers
     And the app is open
     When I choose the "Map" tab
     And I show the "Collectables" layer on the map as "Placed"
-    Then the map's title counts "1 collectable"
     When I show all on the map
     Then the map draws "Nerchius Poop" at 1 places
     And the map draws "Nerchius Poop" as the game draws it
@@ -116,11 +112,9 @@ Feature: Map layers
     And the app is open
     When I choose the "Map" tab
     And I show the "Art" layer on the map as "In shops"
-    Then the map's title counts "1 picture"
     When I show all on the map
     Then the map draws the picture "Sunset"
     When I show the "Art" layer on the map as "Placed"
-    Then the map's title counts "2 pictures"
     When I show all on the map
     Then the map draws the picture "Chess"
     When I click the placed "Chess" on the map
@@ -153,7 +147,6 @@ Feature: Map layers
     And the app is open
     When I choose the "Map" tab
     And I show the "Art" layer on the map as "Placed"
-    Then the map's title counts "2 pictures"
     When I show all on the map
     And I click the placed "Chess" on the map
     Then the viewer shows "Chess"
@@ -188,7 +181,6 @@ Feature: Map layers
     And I press Space on the "Collectables" layer's switch
     And I press "ArrowLeft" on the choice of the "Collectables" layer
     Then the "Collectables" layer shows "Placed" on the map
-    And the map's title counts "1 collectable"
     When I press "Escape"
     Then the Layers menu is closed, its button focused
     And the Map view still shows

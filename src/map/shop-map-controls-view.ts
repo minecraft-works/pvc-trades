@@ -1,0 +1,271 @@
+/**
+ * Interactive map controls for the shop map dialog:
+ * - Fullscreen toggle (filling the entire viewport, with Escape to exit)
+ * - Live cursor coordinates on mouse hover (and tap-to-show on touch)
+ * - Contextual right-click / touch long-press copy menu (ground, shop, art,
+ *   collectable, place, player) using the shared context-menu popup.
+ *
+ * @module map/shop-map-controls-view
+ */
+
+import type * as L from 'leaflet';
+import { html, type TemplateResult } from 'lit-html';
+
+import { CONTEXT_MENU } from '../constants/thresholds.js';
+import { copyText } from '../dialogs/copy-dialog.js';
+import { createMenuPopup, type MenuPosition } from '../rendering/context-menu-popup.js';
+import { icon } from '../rendering/icons.js';
+import { extraIcon } from '../rendering/icons-extra.js';
+import { replaceContent } from '../rendering/render.js';
+import { buildMapCopyActions, formatCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
+import { fromLeafletCoordsRelative } from './map-math.js';
+import type { ResultShop } from './result-shops.js';
+import type { ShopMapPlayers } from './shop-map-players.js';
+import { TILE_CONFIG } from './tile-loader.js';
+import type { CenterTile } from './tile-pyramid.js';
+
+/** Fullscreen CSS class applied to `#map-dialog` */
+const FULLSCREEN_CLASS = 'map-dialog--fullscreen';
+/** Selector for markers associated with a shop/place */
+const SHOP_OR_PLACED_SELECTOR = '.shop-dot-marker, .placed-marker';
+
+/** Shared popup for map context menus */
+const mapMenuPopup = createMenuPopup();
+
+/** Options for {@link bindMapControls} */
+export interface MapControlsOptions {
+    readonly map: L.Map;
+    readonly dialog: HTMLDialogElement;
+    readonly container: HTMLElement;
+    readonly coords: HTMLElement;
+    readonly fullscreenButton: HTMLButtonElement | null;
+    readonly worldId: string;
+    readonly center: CenterTile;
+    readonly signal: AbortSignal;
+    /** Look up the active players layer (may change when the Players layer toggles) */
+    readonly getPlayers: () => ShopMapPlayers;
+    /** Look up a marker's ResultShop from its DOM element */
+    readonly getMarkerShop: (element: Element) => ResultShop | undefined;
+    /** Restore the resting coordinates label (selected shop/player, or hidden) */
+    readonly restoreCoords: () => void;
+    /** Called when a marker or ground is right-clicked / long-pressed */
+    readonly onBeforeOpenMenu?: () => void;
+}
+
+/** Public API returned by {@link bindMapControls} */
+export interface MapControls {
+    /** Open the contextual copy menu for a specific shop/placed marker */
+    readonly openForShop: (shop: ResultShop, position: MenuPosition) => void;
+    /** Exit fullscreen mode if active */
+    readonly exitFullscreen: () => void;
+}
+
+/**
+ * Icon template for a map copy action
+ * @param name - Action icon name
+ * @returns SVG icon template
+ */
+function actionIcon(name: MapCopyAction['icon']): TemplateResult {
+    if (name === 'pin') { return icon('pin'); }
+    return extraIcon(name);
+}
+
+/**
+ * Open the contextual copy menu for a map target
+ * @param dialog - Map dialog (host for top-layer compatibility)
+ * @param container - Map container to restore focus to
+ * @param target - What was right-clicked or long-pressed
+ * @param position - Viewport coordinates where the menu opens
+ */
+function openMapContextMenu(dialog: HTMLDialogElement, container: HTMLElement, target: MapContextTarget, position: MenuPosition): void {
+    const actions = buildMapCopyActions(target);
+    mapMenuPopup.open({
+        position,
+        label: 'Map actions',
+        restoreFocusTo: container,
+        host: dialog,
+        content: (close, signal) => {
+            const closeFirst = (): void => { if (!signal.aborted) { close(true); } };
+            const copy = async (text: string, label: string, button: HTMLElement): Promise<void> => {
+                if (!await copyText(text, { label, beforeFallback: closeFirst })) { return; }
+                replaceContent(button, html`${extraIcon('check')}<span>Copied</span>`);
+                setTimeout(closeFirst, CONTEXT_MENU.COPY_FEEDBACK_MS);
+            };
+            const onCopy = (action: MapCopyAction) => (event: Event): void => {
+                if (event.currentTarget instanceof HTMLElement) {
+                    const what = `${action.kind.charAt(0).toUpperCase()}${action.kind.slice(1)}`;
+                    void copy(action.text, what, event.currentTarget);
+                }
+            };
+            return html`
+                <div class="context-menu-heading" aria-hidden="true">Copy</div>
+                <div class="context-menu-actions" role="none">
+                    ${actions.map(action => html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${action.kind} title=${action.label} aria-label=${action.label} @click=${onCopy(action)}>${actionIcon(action.icon)}<span>${action.caption}</span></button>`)}
+                </div>
+            `;
+        },
+    });
+}
+
+/**
+ * Set up the fullscreen toggle button and Escape-to-exit listener
+ * @param options - Map, dialog, button and abort signal
+ * @returns Function to exit fullscreen
+ */
+function setupFullscreen(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'fullscreenButton' | 'signal'>): () => void {
+    const { map, dialog, fullscreenButton, signal } = options;
+    let isFullscreen = dialog.classList.contains(FULLSCREEN_CLASS);
+
+    const apply = (active: boolean): void => {
+        isFullscreen = active;
+        dialog.classList.toggle(FULLSCREEN_CLASS, active);
+        dialog.toggleAttribute('data-locks-page', active && !dialog.matches(':modal'));
+        if (fullscreenButton) {
+            fullscreenButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+            const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
+            fullscreenButton.setAttribute('aria-label', label);
+            fullscreenButton.title = label;
+            replaceContent(fullscreenButton, extraIcon(active ? 'compress' : 'expand'));
+        }
+        map.invalidateSize({ animate: false });
+    };
+
+    apply(isFullscreen);
+    fullscreenButton?.addEventListener('click', () => { apply(!isFullscreen); }, { signal });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !isFullscreen) { return; }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        apply(false);
+    }, { capture: true, signal });
+    dialog.addEventListener('close', () => { if (isFullscreen) { apply(false); } }, { signal });
+
+    return () => { if (isFullscreen) { apply(false); } };
+}
+
+/**
+ * Convert a Leaflet LatLng to Minecraft block `{ x, z }`
+ * @param latLng - Leaflet coordinates
+ * @param center - Map centre tile
+ * @returns Minecraft block coordinates
+ */
+function toBlockCoords(latLng: L.LatLng, center: CenterTile): { readonly x: number; readonly z: number } {
+    return fromLeafletCoordsRelative(latLng.lat, latLng.lng, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+}
+
+/**
+ * Show live cursor coordinates on mouse hover and tapped coordinates on touch
+ * @param options - Map, coords element, world, center and restore callback
+ */
+function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'coords' | 'worldId' | 'center' | 'restoreCoords'>): void {
+    const { map, coords, worldId, center, restoreCoords } = options;
+    const showAt = (latLng: L.LatLng): void => {
+        const { x, z } = toBlockCoords(latLng, center);
+        coords.textContent = formatCursorCoords(worldId, x, z);
+        coords.classList.remove('hidden');
+    };
+    map.on('mousemove', (event: L.LeafletMouseEvent) => { showAt(event.latlng); });
+    map.on('mouseout', () => { restoreCoords(); });
+    map.on('click', (event: L.LeafletMouseEvent) => {
+        // Touch counterpart for hover: tapping the map ground shows that spot's coordinates
+        const isTouch = globalThis.matchMedia('(pointer: coarse)').matches;
+        if (isTouch) { showAt(event.latlng); }
+    });
+}
+
+/**
+ * Resolve what map target lies under a DOM element, or fall back to map ground coordinates
+ * @param options - Map controls options
+ * @param target - Event target element
+ * @param position - Viewport pointer coordinates
+ * @returns Contextual map target
+ */
+function resolveTarget(options: MapControlsOptions, target: EventTarget | null, position: MenuPosition): MapContextTarget {
+    if (target instanceof Element) {
+        const playerName = target.closest<HTMLElement>('[data-player]')?.dataset['player'];
+        if (playerName !== undefined) {
+            const player = options.getPlayers().getPlayer(playerName);
+            if (player) { return { kind: 'player', ...player }; }
+        }
+        const markerElement = target.closest(SHOP_OR_PLACED_SELECTOR);
+        if (markerElement) {
+            const shop = options.getMarkerShop(markerElement);
+            if (shop) { return targetFromResultShop(shop); }
+        }
+    }
+    const rect = options.container.getBoundingClientRect();
+    const latLng = options.map.containerPointToLatLng([position.x - rect.left, position.y - rect.top]);
+    const { x, z } = toBlockCoords(latLng, options.center);
+    return { x, z, kind: 'ground', world: options.worldId };
+}
+
+/**
+ * Bind right-click and touch long-press context menu on the map
+ * @param options - Map controls options
+ */
+function setupContextMenu(options: MapControlsOptions): void {
+    const { map, dialog, container, signal } = options;
+    let longPressTimer: ReturnType<typeof setTimeout> | undefined;
+    let start: MenuPosition = { x: 0, y: 0 };
+    let longPressed = false;
+    const cancelLongPress = (): void => {
+        clearTimeout(longPressTimer);
+        longPressTimer = undefined;
+    };
+
+    const openAt = (target: EventTarget | null, position: MenuPosition): void => {
+        options.onBeforeOpenMenu?.();
+        openMapContextMenu(dialog, container, resolveTarget(options, target, position), position);
+    };
+
+    dialog.addEventListener('contextmenu', (event) => {
+        if (event.defaultPrevented) { return; }
+        const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
+        if (!inMap) { return; }
+        event.preventDefault();
+        if (longPressed) { return; }
+        if (longPressTimer) { cancelLongPress(); longPressed = true; }
+        openAt(event.target, { x: event.clientX, y: event.clientY });
+    }, { signal });
+
+    dialog.addEventListener('pointerdown', (event) => {
+        longPressed = false;
+        if (event.pointerType !== 'touch') { return; }
+        const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
+        if (!inMap) { return; }
+        const pressedTarget = event.target;
+        start = { x: event.clientX, y: event.clientY };
+        longPressTimer = setTimeout(() => {
+            longPressed = true;
+            openAt(pressedTarget, start);
+        }, CONTEXT_MENU.LONG_PRESS_MS);
+    }, { capture: true, signal });
+
+    dialog.addEventListener('pointermove', (event) => {
+        if (longPressTimer && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CONTEXT_MENU.LONG_PRESS_TOLERANCE_PX) {
+            cancelLongPress();
+        }
+    }, { capture: true, signal });
+
+    for (const type of ['pointerup', 'pointercancel']) {
+        dialog.addEventListener(type, cancelLongPress, { capture: true, signal });
+    }
+    map.on('movestart zoomstart', cancelLongPress);
+}
+
+/**
+ * Attach fullscreen toggle, live cursor coordinates, and contextual copy menu to a map session
+ * @param options - Map, elements, world, center and callbacks
+ * @returns Controls handle
+ */
+export function bindMapControls(options: MapControlsOptions): MapControls {
+    const exitFullscreen = setupFullscreen(options);
+    setupCursorCoords(options);
+    setupContextMenu(options);
+    return {
+        openForShop(shop, position) {
+            openMapContextMenu(options.dialog, options.container, targetFromResultShop(shop), position);
+        },
+        exitFullscreen,
+    };
+}

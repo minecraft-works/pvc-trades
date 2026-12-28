@@ -11,9 +11,7 @@ Feature: Results map
     Given the app is loaded with mock shop data
     When I search for "diamond" in the want field
     And I open the results map
-    Then the results map says "Overworld: 2 shops"
-    And the results map is titled "Diamond: 2 shops"
-    And the results map shows 2 shop dots
+    Then the results map shows 2 shop dots
     And the results map explains the dot colours
     And the results map offers no other world
 
@@ -22,8 +20,7 @@ Feature: Results map
     Given the app is loaded with elytra shops at spawn and one far away
     When I search for "elytra" in the want field
     And I open the results map
-    Then the results map is titled "Elytra: 5 shops"
-    And the results map shows a dot for 4 shops
+    Then the results map shows a dot for 4 shops
     And the results map shows the dot for 4 shops stacked, without a count
     And the results map shows 2 shop dots
     And the shop dots move with the map while it zooms
@@ -88,6 +85,7 @@ Feature: Results map
     And the results map is titled "East Elytras by East Elytras Owner"
     And the results map shows 1 shop dot
     And the results map offers no other world
+    And the map should show no player markers
 
   @results-map @map
   Scenario: A Nether row opens its shop map in a modal in the Nether
@@ -102,15 +100,12 @@ Feature: Results map
     Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether
     When I search for "elytra" in the want field
     And I open the results map
-    Then the results map is titled "Elytra: 301 shops"
-    And the results map says "Overworld: 300 shops"
-    And the results map offers the "Nether"
+    Then the results map offers the "Nether"
     When I switch the results map to "Nether"
-    Then the results map says "Nether: 1 shop"
+    Then the results map shows 1 shop dot
     And the results map offers the "Overworld"
     When I switch the results map to "Overworld"
-    Then the results map says "Overworld: 300 shops"
-    And the results map offers the "Nether"
+    Then the results map offers the "Nether"
 
   @results-map @map @route
   Scenario: A route stop shows its shop alone, in its world, whatever the search
@@ -139,8 +134,7 @@ Feature: Results map
   Scenario: With Nearby on, the results map draws its circle and switches worlds
     Given the app is opened at "?near=spawn-1000" with mock shop data
     When I open the results map
-    Then the results map says "Overworld: 4 shops"
+    Then the results map shows 4 shop dots
     And the results map draws the Nearby circle
     When I switch the results map to "Nether (1)"
-    Then the results map says "Nether: 1 shop"
-    And the results map shows 1 shop dot
+    Then the results map shows 1 shop dot

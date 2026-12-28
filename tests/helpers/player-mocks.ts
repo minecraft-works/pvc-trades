@@ -93,7 +93,7 @@ export interface MultiPlayerMock {
     /** All player states */
     players: PlayerState[];
     /** Add a player */
-    addPlayer: (name: string, x: number, z: number, world: string) => void;
+    addPlayer: (name: string, x: number, z: number, world: string, yaw?: number) => void;
     /** Clear all players */
     clear: () => void;
     /** Get player by name */
@@ -109,14 +109,14 @@ export function createMultiPlayerMock(): MultiPlayerMock {
 
     return {
         players,
-        addPlayer(name: string, x: number, z: number, world: string) {
+        addPlayer(name: string, x: number, z: number, world: string, yaw = 0) {
             const isNether = world === 'World_nether' || world.toLowerCase().includes('nether');
             players.push({
                 uuid: `test-uuid-${nextId++}`,
                 name,
                 foreign: isNether,
                 position: { x, y: 64, z },
-                rotation: { pitch: 0, yaw: 0, roll: 0 }
+                rotation: { pitch: 0, yaw, roll: 0 }
             });
         },
         clear() {

@@ -78,6 +78,8 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     refresh: () => void;
     /** The placed things drawn so far, by their key: hand them to the markers that take these ones' place */
     drawn: () => ReadonlyMap<string, HTMLElement>;
+    /** Look up the shop or placed item represented by a marker DOM element */
+    shopOf: (element: Element) => S | undefined;
     /** Take the dots, the placed things, the pin and a group's list off the map, and stop following it */
     remove: () => void;
 }
@@ -93,7 +95,7 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
  * @param options - Shops, world and click handler
  * @returns The grouped dots, and the layer that holds them
  */
-function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup } {
+function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup; readonly dots: readonly ShopDot<S>[] } {
     const { shops, worldId, center, onSelectShop } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
@@ -130,7 +132,7 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
         layer.addLayer(marker);
         dots.push({ shop, marker });
     }
-    return { layer, groups: createShopDotGroups(map, { dots, onSelectShop, size: dotSize, priority: options.dotPriority }) };
+    return { layer, dots, groups: createShopDotGroups(map, { dots, onSelectShop, size: dotSize, priority: options.dotPriority }) };
 }
 
 /**
@@ -278,6 +280,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             updateZoomClass();
         },
         drawn: () => placed?.drawn() ?? new Map(),
+        shopOf: element => (element instanceof HTMLElement ? dots.dots.find(dot => dot.marker.getElement() === element)?.shop : undefined) ?? placed?.shopOf(element),
         remove() {
             for (const end of ends) { end(); }
             for (const layer of [dots.layer, placed?.layer, pin]) { layer?.remove(); }

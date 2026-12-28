@@ -186,12 +186,11 @@ Feature: Views over one search
     And I zoom the Map view in and move it
     And I mark the Map view's map and its tiles
     And the shop data refreshes with a new "Iron Ingot" trade
-    Then the results map is titled "All results: 6 shops"
-    And the Map view's map is the one I marked, its tiles in place
+    Then the Map view's map is the one I marked, its tiles in place
     And the Map view looks where I left it
     And a shop is selected on the Map view
     When I search for "iron" in the want field
-    Then the results map is titled "Iron: 2 shops"
+    Then the "Map" tab counts 2
     And the Map view looks where I left it
 
   @views @map

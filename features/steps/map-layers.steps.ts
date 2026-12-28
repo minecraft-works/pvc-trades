@@ -103,7 +103,6 @@ Then('the map\'s title counts {string}', async ({ page }, counted: string) => {
 });
 
 Then('the map shows no collectables or pictures', async ({ page }) => {
-    await expect(page.locator('#map-title')).toBeVisible();
     await expect(page.locator('#map-dialog .placed-marker')).toHaveCount(0);
 });
 

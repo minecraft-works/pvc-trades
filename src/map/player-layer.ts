@@ -26,6 +26,8 @@ const EDGE_LABEL_REACH_PX = 89;
 const EDGE_DOT_GAP_PX = 10;
 /** Distance of the rim markers inside the map's edge */
 const EDGE_INSET_PX = 10;
+/** Minecraft yaw 0 faces south; the beam points up (north) at 0° */
+const YAW_TO_BEAM_DEGREES = 180;
 
 /** Options for {@link createPlayerLayer} */
 export interface PlayerLayerOptions {
@@ -34,6 +36,8 @@ export interface PlayerLayerOptions {
     readonly rim: HTMLElement;
     /** Where a player is now, in map coordinates (interpolated) */
     readonly getCoords: (player: Player) => L.LatLngLiteral;
+    /** Where a player is looking (Minecraft yaw in degrees), if known */
+    readonly getHeading?: (player: Player) => number | undefined;
     /** Stacking of player markers relative to other markers */
     readonly zIndexOffset: number;
 }
@@ -150,8 +154,8 @@ function setVisible(element: HTMLElement | undefined, visible: boolean): void {
 function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zIndexOffset: number): Entry {
     const marker = leaflet().marker([0, 0], {
         icon: leaflet().divIcon({
-            className: 'leaflet-player-marker',
-            html: renderToElement(html`<span class="player-dot"></span><span class="player-name">${player.name}</span>`),
+            className: 'leaflet-player-marker leaflet-player-marker--no-heading',
+            html: renderToElement(html`<span class="player-beam"></span><span class="player-dot"></span><span class="player-name">${player.name}</span>`),
             iconSize: [12, 12],
             iconAnchor: [6, 6],
         }),
@@ -192,20 +196,29 @@ function applySelection(entry: Entry, selected: string | undefined): void {
  * Show the players on the map at their place, names placed so they don't overlap
  * @param map - Leaflet map
  * @param onMap - Players on the map and where they are
+ * @param getHeading - Optional lookup for a player's yaw heading in degrees
  */
-function placeOnMap(map: L.Map, onMap: RimSplit<Entry>['onMap']): void {
+function placeOnMap(map: L.Map, onMap: RimSplit<Entry>['onMap'], getHeading?: (player: Player) => number | undefined): void {
     const layouts = resolvePlayerLabelPositions(onMap.map(({ item, coords }) => {
         const point = map.latLngToContainerPoint(coords);
         return { name: item.player.name, screenX: point.x, screenY: point.y };
     }));
     for (const [index, { item: entry, coords }] of onMap.entries()) {
         entry.marker.setLatLng(coords);
-        setVisible(entry.marker.getElement(), true);
+        const element = entry.marker.getElement();
+        setVisible(element, true);
         setVisible(entry.edge, false);
+        if (element) {
+            const yaw = getHeading?.(entry.player);
+            element.classList.toggle('leaflet-player-marker--no-heading', yaw === undefined);
+            if (yaw !== undefined) {
+                element.style.setProperty('--heading', `${(yaw + YAW_TO_BEAM_DEGREES).toFixed(1)}deg`);
+            }
+        }
         const labelClass = layouts[index]?.cssClass ?? '';
         if (labelClass !== entry.labelClass) {
             entry.labelClass = labelClass;
-            const label = entry.marker.getElement()?.querySelector('.player-name');
+            const label = element?.querySelector('.player-name');
             if (label) { label.className = labelClass ? `player-name ${labelClass}` : 'player-name'; }
         }
     }
@@ -264,7 +277,7 @@ function measureRim(map: L.Map): RimGeometry {
  * @returns Player layer
  */
 export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
-    const { map, rim, getCoords, zIndexOffset } = options;
+    const { map, rim, getCoords, getHeading, zIndexOffset } = options;
     const layer = leaflet().layerGroup().addTo(map);
     const entries = new Map<string, Entry>();
     let selected: string | undefined;
@@ -294,7 +307,7 @@ export function createPlayerLayer(options: PlayerLayerOptions): PlayerLayer {
         update() {
             const geometry = measureRim(map);
             const { onMap, onRim } = splitAtRim(entries.values(), entry => getCoords(entry.player), geometry.mapCenter, geometry.visibleHalf);
-            placeOnMap(map, onMap);
+            placeOnMap(map, onMap, getHeading);
             placeOnRim(onRim, geometry, selected);
         },
         setSelected(name) {

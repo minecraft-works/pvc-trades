@@ -229,7 +229,7 @@ function cardActions(app: App, page: HTMLElement): CardActions {
     const refresh = afterChange(page, app);
     return {
         isPicked,
-        showPlaces: (places, title, picture) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title })), (slot) => { drawPictureOnMap(slot, picture, historyUrl); }); },
+        showPlaces: (places, title, picture) => { app.shopMapDialog.openPlaces(places.map(({ x, y, z, world }) => ({ x, y, z, world, title, noun: ['picture', 'pictures'] as const })), (slot) => { drawPictureOnMap(slot, picture, historyUrl); }); },
         showShop: (trade) => { app.shopMapDialog.openShop(trade.x, trade.y, trade.z, trade.world); },
         salesSearch: picture => pictureSearch(picture, saleCounts(app)),
         showTrades: (search) => { app.quickSearch.showPictureTrades(search.picture); },
