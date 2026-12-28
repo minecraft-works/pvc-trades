@@ -167,5 +167,5 @@ Then('the map\'s legend reads {string} and {string}', async ({ page }, player: s
 });
 
 Then('the collectables\' filter is on {string}', async ({ page }, choice: string) => {
-    await expect(page.locator('#collectables-page .dialog-segment[aria-checked="true"]')).toHaveText(new RegExp(`^${choice}`, 'u'));
+    await expect(page.locator('#collectables-page [aria-label="Show"] .dialog-segment[aria-checked="true"]')).toHaveText(new RegExp(`^${choice}`, 'u'));
 });

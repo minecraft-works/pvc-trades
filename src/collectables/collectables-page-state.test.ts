@@ -4,13 +4,13 @@ import { EMPTY_SCOPE } from '../search/scope.js';
 import type { Trade } from '../types.js';
 import type { GallerySearch } from '../views/gallery-filter.js';
 import type { Collectable } from './collectable-items.js';
-import { describePlace, groupCollectables, type InShops, inShopsOf, layerCollectables, showCollectables } from './collectables-page-state.js';
+import { describePlace, groupCollectables, type InShops, inShopsOf, layerCollectables, parseSort, showCollectables } from './collectables-page-state.js';
 
 const trade = { resultItem: { name: '', type: 'PAPER', amount: 1 } } as Trade;
 
 function collectable(name: string, group: Collectable['group'], sold: number, wanted: number, searchText = name.toLowerCase()): Collectable {
     return {
-        name, group, searchText, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], effects: [], variants: 1, seenInGame: false, places: [],
+        name, group, searchText, first: 0, key: name, item: { name, type: 'PAPER', amount: 1 }, reasons: ['lore'], overMax: [], effects: [], variants: 1, seenInGame: false, places: [],
         sold: Array.from({ length: sold }, () => trade), wanted: Array.from({ length: wanted }, () => trade), tradeSearch: undefined,
     };
 }
@@ -28,7 +28,7 @@ const all = [
  * @param groups - The groups
  * @returns Them as pairs
  */
-function names(groups: ReturnType<typeof groupCollectables>): (readonly [string, string[]])[] {
+function names(groups: ReturnType<typeof groupCollectables>): (readonly [string | undefined, string[]])[] {
     return groups.map(group => [group.label, group.items.map(item => item.name)] as const);
 }
 
@@ -51,6 +51,29 @@ describe('groupCollectables', () => {
             ['Playtime & AFK', ['Playtime Certificate']],
             ['Other', ['Nerchius Poop']],
         ]);
+    });
+
+    test('newest first is one flat list without groups, ties by name with numbers as numbers', () => {
+        const timed = [
+            { ...collectable('Old Coin', 'community', 1, 0), first: 100 },
+            { ...collectable('New Helmet', 'wearables', 1, 0), first: 300 },
+            collectable('Never Reported 10', 'other', 1, 0),
+            collectable('Never Reported 2', 'other', 1, 0),
+        ];
+        expect(names(groupCollectables(timed, 'newest'))).toEqual([
+            [undefined, ['New Helmet', 'Old Coin', 'Never Reported 2', 'Never Reported 10']],
+        ]);
+        expect(groupCollectables([], 'newest')).toEqual([]);
+    });
+});
+
+describe('parseSort', () => {
+    test('keeps a known sort and falls back to type', () => {
+        expect(parseSort('type')).toBe('type');
+        expect(parseSort('newest')).toBe('newest');
+        expect(parseSort('other')).toBe('type');
+        expect(parseSort(null)).toBe('type');
+        expect(parseSort(undefined)).toBe('type');
     });
 });
 

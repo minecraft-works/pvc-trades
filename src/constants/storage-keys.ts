@@ -46,6 +46,4 @@ export const OBSOLETE_STORAGE_KEYS = [
     'shop-trades-snapshot-dev4',
     'shop-trades-alerts-seen',
     'shop-trades-telemetry',
-    // The Collectables sort menu: Collectables is always by name
-    'shop-trades-collectables-sort',
 ] as const;

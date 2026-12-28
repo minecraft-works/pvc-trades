@@ -288,14 +288,14 @@ Then('the page\'s buttons are at least {int} pixels tall', async ({ page }, heig
 });
 
 Given('players\' game mods saw {string} in an item frame and a {string} no shop trades', async ({ page }, hung: string, unknown: string) => {
-    const poop = { type: 'BROWN_DYE', lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 }, first: 1, last: 2 };
+    const poop = { type: 'BROWN_DYE', lore: ['\u00A75Pray to our only lord N\u00A75\u00A7ke\u00A75rchius'], enchant: { 'minecraft:vanishing_curse': 1 } };
     await setupColoredTileMocks(page);
     await mockConfigRoute(page, { historyUrl: HISTORY_URL });
     await page.route(HISTORY_COLLECTABLES_ROUTE_PATTERN, route => route.fulfill({
         headers: { 'Access-Control-Allow-Origin': '*' },
         json: { v: 1, items: [
-            { ...poop, name: hung, places: [{ x: 812, y: 70, z: -1204, world: 'overworld' }] },
-            { ...poop, name: unknown, lore: ['\u00A76Only the worthy'] },
+            { ...poop, name: hung, first: 100, last: 200, places: [{ x: 812, y: 70, z: -1204, world: 'overworld' }] },
+            { ...poop, name: unknown, first: 200, last: 300, lore: ['\u00A76Only the worthy'] },
         ] },
     }));
 });
@@ -336,9 +336,33 @@ Then('{string} lists its effects {string} and {string}', async ({ page }, name: 
     await expect(card(page, name).locator('.collectable-line')).toHaveText([first, second]);
 });
 
-Then('{string} says it was seen in the game, without a trades button', async ({ page }, name: string) => {
-    await expect(card(page, name).locator('.collectable-seen')).toHaveText('Seen in the game');
+Then('{string} has no trades button or seen label', async ({ page }, name: string) => {
+    await expect(card(page, name)).toBeVisible();
+    await expect(card(page, name).locator('.collectable-seen')).toHaveCount(0);
     await expect(card(page, name).locator('.collectable-trades-button')).toHaveCount(0);
+});
+
+When('I sort the collectables by {string}', async ({ page }, label: string) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] .dialog-segment`, { hasText: label }).click();
+});
+
+When('I press {string} on the collectables sort', async ({ page }, key: string) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] [aria-checked="true"]`).focus();
+    await page.keyboard.press(key);
+});
+
+When('I tap the {string} collectables sort', async ({ page }, label: string) => {
+    await page.locator(`${PAGE} [aria-label="Sort by"] .dialog-segment`, { hasText: label }).tap();
+});
+
+Then('the collectables are {string}, {string}, {string}, {string} and {string}', async ({ page }, first: string, second: string, third: string, fourth: string, fifth: string) => {
+    await expect.poll(() => cardNames(page)).toEqual([first, second, third, fourth, fifth]);
+    await expect(page.locator(`${PAGE} .collectables-group-title`)).not.toHaveCount(0);
+});
+
+Then('the collectables are {string}, {string}, {string}, {string} and {string} without group dividers', async ({ page }, first: string, second: string, third: string, fourth: string, fifth: string) => {
+    await expect.poll(() => cardNames(page)).toEqual([first, second, third, fourth, fifth]);
+    await expect(page.locator(`${PAGE} .collectables-group-title`)).toHaveCount(0);
 });
 
 /**

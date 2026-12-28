@@ -53,6 +53,8 @@ export interface Collectable {
     readonly wanted: readonly Trade[];
     /** A player's game mod saw it (in an inventory, a chest, a trade window or hung) */
     readonly seenInGame: boolean;
+    /** When a game mod first saw it (ms since the epoch), or 0 when none has */
+    readonly first: number;
     /** The item frames and displays it was seen in, newest first */
     readonly places: readonly CollectablePlace[];
     /** Lowercase text the page's search matches: name, lore, type */
@@ -289,10 +291,24 @@ function finish(key: string, draft: Draft, listed: ListedNames): Collectable {
         sold: tradableFirst(draft.sold),
         wanted: tradableFirst(draft.wanted),
         seenInGame: draft.sightings.length > 0,
+        first: firstSeen(draft.sightings),
         places: placesOf(draft.sightings),
         searchText: [name, ...lore, ...effectText, item.type.replaceAll('_', ' ')].join(' ').toLowerCase(),
         tradeSearch: tradeSearchOf(draft, listed),
     };
+}
+
+/**
+ * When a collectable was first seen by a game mod: the earliest of its sightings
+ * @param sightings - What the game mods saw of it
+ * @returns Milliseconds since the epoch, or 0 when no mod has reported it
+ */
+function firstSeen(sightings: readonly SeenCollectable[]): number {
+    let earliest = Number.POSITIVE_INFINITY;
+    for (const sighting of sightings) {
+        if (sighting.first < earliest) { earliest = sighting.first; }
+    }
+    return Number.isFinite(earliest) ? earliest : 0;
 }
 
 /**

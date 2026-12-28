@@ -10,18 +10,28 @@
  * @module collectables/collectables-page-state
  */
 
-import { createShownCheck, type GalleryEntry, type GallerySearch, type LayerItem, type ViewShow } from '../views/gallery-filter.js';
+import { createShownCheck, type GalleryEntry, type GallerySearch, type LayerItem, type SegmentOption, type ViewShow } from '../views/gallery-filter.js';
 import { COLLECTABLE_GROUPS, OTHER_GROUP } from './collectable-groups.js';
 import type { Collectable, CollectablePlace } from './collectable-items.js';
+
+/** How the Collectables view orders its items */
+export type CollectableSort = 'type' | 'newest';
+
+/** The sort order's options */
+export const SORTS: readonly SegmentOption<CollectableSort>[] = [
+    { value: 'type', label: 'Type', name: 'Group by type' },
+    { value: 'newest', label: 'Last added', short: 'Added', name: 'Most recently added first' },
+];
 
 /** What the page shows */
 export interface PageState {
     readonly show: ViewShow;
+    readonly sort: CollectableSort;
 }
 
-/** The collectables of one group, as the page lists them */
+/** The collectables of one group, as the page lists them (label is undefined for a flat list) */
 export interface CollectableGroup {
-    readonly label: string;
+    readonly label: string | undefined;
     readonly items: readonly Collectable[];
 }
 
@@ -32,7 +42,16 @@ export interface InShops {
 }
 
 /** What the page shows at first */
-export const START_STATE: PageState = { show: 'all' };
+export const START_STATE: PageState = { show: 'all', sort: 'type' };
+
+/**
+ * Read a stored sort order
+ * @param stored - What was kept, if anything
+ * @returns The sort order, type when unknown
+ */
+export function parseSort(stored: string | null | undefined): CollectableSort {
+    return SORTS.find(({ value }) => value === stored)?.value ?? 'type';
+}
 
 /**
  * What the search's trades have, from the collectables found in them
@@ -102,14 +121,22 @@ export function layerCollectables(all: readonly Collectable[], inSearch: readonl
 }
 
 /**
- * The collectables to show, by what they are for (collectable-groups.ts)
+ * The collectables to show: grouped by what they are for (collectable-groups.ts)
+ * when sorted by type, or one flat list newest added first
  * @param shown - The collectables the search finds
- * @returns The groups that have one by name, the rest ("Other") last, each by name
+ * @param sort - How to order them (default `'type'`)
+ * @returns The groups that have one by name with "Other" last, or a single flat group
  *
  * @example
  * groupCollectables(found) // [{ label: 'GCU Union', items: [GCU Events Collectible: 9, …] }, …, { label: 'Other', items: [Nerchius Poop] }]
  */
-export function groupCollectables(shown: readonly Collectable[]): readonly CollectableGroup[] {
+export function groupCollectables(shown: readonly Collectable[], sort: CollectableSort = 'type'): readonly CollectableGroup[] {
+    if (sort === 'newest') {
+        const newest = shown.toSorted((a, b) => b.first - a.first
+            || a.name.localeCompare(b.name, undefined, { numeric: true })
+            || a.key.localeCompare(b.key));
+        return newest.length > 0 ? [{ label: undefined, items: newest }] : [];
+    }
     const sorted = shown.toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const byName = COLLECTABLE_GROUPS.toSorted((a, b) => a.label.localeCompare(b.label));
     return [...byName, OTHER_GROUP]

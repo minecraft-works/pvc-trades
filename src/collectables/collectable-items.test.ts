@@ -77,18 +77,18 @@ describe('findCollectables', () => {
     test('what the game mods saw joins the traded item, or is a collectable of its own; its places newest first, each once', () => {
         const here = { x: 1, y: 64, z: 2, world: 'overworld' } as const;
         const there = { x: 9, y: 70, z: 9, world: 'the_nether' } as const;
-        const seen = (name: string, last: number, places: readonly (typeof here | typeof there)[]): SeenCollectable => ({
-            name, last, type: 'BROWN_DYE', lore: [...(poop.lore ?? [])], enchant: { ...poop.enchant }, effects: [], first: 1, places: [...places],
+        const seen = (name: string, first: number, last: number, places: readonly (typeof here | typeof there)[]): SeenCollectable => ({
+            name, first, last, type: 'BROWN_DYE', lore: [...(poop.lore ?? [])], enchant: { ...poop.enchant }, effects: [], places: [...places],
         });
         const plain = { type: 'DIRT', name: 'Just dirt', lore: [], enchant: {}, effects: [], first: 1, last: 1, places: [] };
         const found = findCollectables([makeTrade({ gives: { ...poop, name: '\u00A76Nerchius Poop' } })], {
-            seen: [seen('Nerchius Poop', 1, [here]), seen('nerchius poop', 2, [there, here]), seen('Golden Poop', 3, []), plain],
+            seen: [seen('Nerchius Poop', 50, 1, [here]), seen('nerchius poop', 20, 2, [there, here]), seen('Golden Poop', 80, 3, []), plain],
         });
-        expect(found.map(item => [item.name, item.sold.length, item.seenInGame, item.places])).toEqual([
-            ['Nerchius Poop', 1, true, [there, here]],
-            ['Golden Poop', 0, true, []],
+        expect(found.map(item => [item.name, item.sold.length, item.seenInGame, item.first, item.places])).toEqual([
+            ['Nerchius Poop', 1, true, 20, [there, here]],
+            ['Golden Poop', 0, true, 80, []],
         ]);
-        expect(findCollectables([makeTrade({ gives: poop })])[0]).toMatchObject({ seenInGame: false, places: [] });
+        expect(findCollectables([makeTrade({ gives: poop })])[0]).toMatchObject({ seenInGame: false, first: 0, places: [] });
     });
 
     test('an item the mapping rules gave a type of its own is the game\'s item again', () => {

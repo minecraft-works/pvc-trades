@@ -48,6 +48,11 @@
     align-items: center;
 }
 
+/* The filter left, the sort right */
+.collectables-page-row > .dialog-segmented:first-child {
+    margin-right: auto;
+}
+
 
 .collectables-page-body {
     outline: none;

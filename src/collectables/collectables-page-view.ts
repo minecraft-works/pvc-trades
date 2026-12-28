@@ -21,7 +21,7 @@ import { extraIcon } from '../rendering/icons-extra.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { SHOW_OPTIONS, type ViewShow } from '../views/gallery-filter.js';
 import type { Collectable } from './collectable-items.js';
-import { type CollectableGroup, describePlace, type PageState } from './collectables-page-state.js';
+import { type CollectableGroup, type CollectableSort, describePlace, type PageState, SORTS } from './collectables-page-state.js';
 import { formattedTemplate } from './item-icon-view.js';
 import { parseFormatted, type TextStyle } from './minecraft-text.js';
 import { formatPotionEffect } from './potion-effects.js';
@@ -46,6 +46,7 @@ export interface PageBar {
     /** Why "All" can't be chosen now (a part of the search only shops answer), if it can't */
     readonly unsoldOff: string | undefined;
     readonly chooseShow: (show: ViewShow) => void;
+    readonly chooseSort: (sort: CollectableSort) => void;
 }
 
 /** What a row's button does */
@@ -63,11 +64,11 @@ export interface CardActions {
  * @returns Template
  */
 export function barTemplate(bar: PageBar): TemplateResult {
-
     const off = bar.unsoldOff === undefined ? undefined : new Map<ViewShow, string>([['all', bar.unsoldOff]]);
     const options = SHOW_OPTIONS.map(option => ({ count: bar.counts[option.value], ...option }));
     return html`<div class="collectables-page-row">
             ${segmentedTemplate({ label: 'Show', current: off ? 'shops' : bar.state.show, choose: bar.chooseShow, options, off })}
+            ${segmentedTemplate({ label: 'Sort by', options: SORTS, current: bar.state.sort, choose: bar.chooseSort })}
         </div>`;
 }
 
@@ -183,19 +184,17 @@ function placesTemplate(collectable: Collectable, actions: CardActions): Templat
 }
 
 /**
- * The quiet button to the item's trades; for one no shop trades, that a game mod saw it
+ * The quiet button to the item's trades; nothing for one seen in the game that no shop trades
  * @param collectable - The collectable
  * @param actions - What the button does
- * @returns Template
+ * @returns Template, or nothing
  */
-function tradesTemplate(collectable: Collectable, actions: CardActions): TemplateResult {
+function tradesTemplate(collectable: Collectable, actions: CardActions): TemplateResult | typeof nothing {
     const { tradeSearch } = collectable;
     if (collectable.sold.length + collectable.wanted.length === 0 && !collectable.seenInGame) {
         return html`<span class="collectable-seen" title="Rare by nature: no shop trades one and no player's game mod saw one yet">Not seen yet</span>`;
     }
-    if (collectable.sold.length + collectable.wanted.length === 0) {
-        return html`<span class="collectable-seen" title="No shop trades it: a player's game mod saw it">Seen in the game</span>`;
-    }
+    if (collectable.sold.length + collectable.wanted.length === 0) { return nothing; }
     if (!tradeSearch) {
         return html`<span class="collectable-seen" title="The shops that trade it have none left">Out of stock</span>`;
     }
@@ -212,6 +211,8 @@ function tradesTemplate(collectable: Collectable, actions: CardActions): Templat
  * @returns Template
  */
 function rowTemplate(collectable: Collectable, actions: CardActions): TemplateResult {
+    const places = placesTemplate(collectable, actions);
+    const trades = tradesTemplate(collectable, actions);
     return html`<li class="collectable" aria-label=${collectable.name}>
         <span class="item-icon" data-key=${collectable.key}></span>
         <div class="collectable-text">
@@ -220,22 +221,23 @@ function rowTemplate(collectable: Collectable, actions: CardActions): TemplateRe
             ${effectsTemplate(collectable)}
             ${enchantmentsTemplate(collectable)}
         </div>
-        <div class="collectable-actions">
-            ${placesTemplate(collectable, actions)}
-            ${tradesTemplate(collectable, actions)}
-        </div>
+        ${places === nothing && trades === nothing ? nothing : html`<div class="collectable-actions">${places}${trades}</div>`}
     </li>`;
 }
 
 /**
- * One category's rows under its divider: a fading line with the category and
- * its count in a pill, sticking under the search while the rows scroll past
+ * One category's rows under its divider (a fading line with the category and
+ * its count in a pill, sticking under the search while the rows scroll past),
+ * or a flat list when ungrouped
  * @param group - The category and its collectables
  * @param actions - What their buttons do
  * @returns Template
  */
 function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateResult {
     const rows = repeat(group.items, collectable => collectable.key, collectable => rowTemplate(collectable, actions));
+    if (group.label === undefined) {
+        return html`<ul class="collectables-rows">${rows}</ul>`;
+    }
     return html`<section class="collectables-group" aria-label=${group.label}>
         <h2 class="view-divider collectables-group-title"><span class="view-divider-pill">${group.label}<span class="view-divider-count">${group.items.length}</span></span></h2>
         <ul class="collectables-rows">${rows}</ul>
@@ -251,6 +253,6 @@ function groupTemplate(group: CollectableGroup, actions: CardActions): TemplateR
  * @returns Template
  */
 export function listTemplate(groups: readonly CollectableGroup[], actions: CardActions): TemplateResult {
-    const sections = repeat(groups, group => group.label, group => groupTemplate(group, actions));
+    const sections = repeat(groups, group => group.label ?? '', group => groupTemplate(group, actions));
     return html`<div class="collectables-list">${sections}</div>`;
 }

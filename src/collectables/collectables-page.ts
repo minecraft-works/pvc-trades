@@ -26,11 +26,14 @@ import type { Item, Trade } from '../types.js';
 import { galleryQuestion, type GallerySearch, layerSpots, unsoldBlocker, type ViewShow } from '../views/gallery-filter.js';
 import { type Collectable, findCollectables } from './collectable-items.js';
 import { loadRestore, loadSeen } from './collectable-sources-loader.js';
-import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, showCollectables, START_STATE } from './collectables-page-state.js';
+import { groupCollectables, type InShops, inShopsOf, layerCollectables, type PageState, parseSort, showCollectables, START_STATE } from './collectables-page-state.js';
 import { barTemplate, type CardActions, emptyTemplate, frameTemplate, ICON_SLOT, listTemplate, loadingTemplate, PAGE_BODY } from './collectables-page-view.js';
 import { iconTemplate } from './item-icon-view.js';
 import { drawItemOnMap, drawnIcon, loadTextureIndex } from './item-map-icon-view.js';
 import type { TextureIndex } from './texture-index.js';
+
+/** Where the sort order is kept; only this lazy page reads it, so it stays out of the initial bundle's STORAGE_KEYS */
+const SORT_KEY = 'shop-trades-collectables-sort';
 
 /** Draws the pictures of the cards in view; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
@@ -66,6 +69,32 @@ let revealing: string | undefined;
 
 /** Marks an item brought in front of the player: it lights up a moment */
 const FOUND = 'collectable--found';
+
+/**
+ * Read a setting kept for this view
+ * @param key - The storage key
+ * @returns The stored value, or null
+ */
+function savedSetting(key: string): string | null | undefined {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Keep a setting for next time
+ * @param key - The storage key
+ * @param value - The chosen value
+ */
+function saveSetting(key: string, value: string): void {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // Private mode: it lasts this visit
+    }
+}
 
 /**
  * The view's element
@@ -227,7 +256,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     const search = readGallerySearch();
     const unsoldOff = unsoldBlocker(search);
     const found = showCollectables(all, inShops, state.show, search);
-    const groups = groupCollectables(found);
+    const groups = groupCollectables(found, state.sort);
     const bar = page.querySelector<HTMLElement>('.collectables-page-bar');
     const body = page.querySelector<HTMLElement>(PAGE_BODY);
     if (!bar || !body) { return false; }
@@ -236,7 +265,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
         placed: showCollectables(all, inShops, 'placed', search).length,
         all: showCollectables(all, inShops, 'all', search).length,
     };
-    const key = JSON.stringify([state, unsoldOff ?? '', counts, all.length, groups.map(group => [group.label, group.items.map(item => [item.key, item.tradeSearch?.count])])]);
+    const key = JSON.stringify([state, unsoldOff ?? '', counts, all.length, groups.map(group => [group.label ?? '', group.items.map(item => [item.key, item.tradeSearch?.count])])]);
     if (onlyIfChanged && key === drawnKey) { return false; }
     drawnKey = key;
     const redraw = (next: PageState): void => {
@@ -245,7 +274,10 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     };
     renderTemplate(barTemplate({
         chooseShow: (show) => { redraw({ ...state, show }); },
-
+        chooseSort: (sort) => {
+            saveSetting(SORT_KEY, sort);
+            redraw({ ...state, sort });
+        },
         counts,
         state,
         unsoldOff,
@@ -254,7 +286,7 @@ function draw(page: HTMLElement, app: App, index: TextureIndex | undefined, only
     renderTemplate(found.length === 0 ? emptyTemplate(describeEmpty(search)) : listTemplate(groups, cardActions(app)), body);
     drawInView(body, index, `${ICON_SLOT}:not([data-drawn])`);
     // The same question drawn again (new shop data, the view shown again) keeps the player's place; a new one starts at the top
-    const question = galleryQuestion(state.show, search);
+    const question = JSON.stringify([state.sort, galleryQuestion(state.show, search)]);
     if (drawnQuestion !== undefined && question !== drawnQuestion) { globalThis.scrollTo(0, 0); }
     drawnQuestion = question;
     return true;
@@ -323,8 +355,9 @@ export function showCollectablesPage(app: App): void {
     if (!page) { return; }
     if (!page.dataset['ready']) {
         page.dataset['ready'] = 'true';
+        const sort = parseSort(savedSetting(SORT_KEY));
         // Shown first from the Map view, the filter is already the layer's
-        state = revealing === undefined ? START_STATE : state;
+        state = revealing === undefined ? { ...START_STATE, sort } : { ...state, sort };
         replaceContent(page, frameTemplate());
     }
     page.hidden = false;

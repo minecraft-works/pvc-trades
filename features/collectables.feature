@@ -75,7 +75,7 @@ Feature: Collectables
     And the app is open
     When I open the Collectables view
     Then the collectables of kind "Other" are "Golden Poop" and "Nerchius Poop"
-    And "Golden Poop" says it was seen in the game, without a trades button
+    And "Golden Poop" has no trades button or seen label
     And "Golden Poop" has no place to show on the map
     And the place button of "Nerchius Poop" counts 1 place
     When I press where "Nerchius Poop" was seen
@@ -260,3 +260,38 @@ Feature: Collectables
     And "Dose of Rotten Cats" lists its effects "Instant Damage III (00:11)" and "Jump Boost 253 (00:04)"
     When I search the Buying field for "jump boost"
     Then the collectables are "Dose of Rotten Cats"
+
+  @collectables
+  Scenario: Collectables can be sorted by Type or Last added, and the choice is kept
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open
+    When I open the Collectables view
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg", "Golden Poop" and "Nerchius Poop"
+    When I sort the collectables by "Last added"
+    Then the collectables are "Golden Poop", "Nerchius Poop", "Dragon egg", "Playtime Certificate" and "Revenge" without group dividers
+    When I reload the page
+    Then the collectables are "Golden Poop", "Nerchius Poop", "Dragon egg", "Playtime Certificate" and "Revenge" without group dividers
+    When I sort the collectables by "Type"
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg", "Golden Poop" and "Nerchius Poop"
+
+  @collectables @keyboard
+  Scenario: Arrow keys switch the collectables sort order
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the app is open at "#collectables"
+    When I press "ArrowRight" on the collectables sort
+    Then the collectables are "Golden Poop", "Nerchius Poop", "Dragon egg", "Playtime Certificate" and "Revenge" without group dividers
+    When I press "ArrowLeft" on the collectables sort
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg", "Golden Poop" and "Nerchius Poop"
+
+  @collectables @touch
+  Scenario: On a phone, collectables can be sorted by Added and Type with taps
+    Given the game's textures can be read
+    And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
+    And the screen is a phone's, 390 pixels wide
+    And the app is open at "#collectables"
+    When I tap the "Added" collectables sort
+    Then the collectables are "Golden Poop", "Nerchius Poop", "Dragon egg", "Playtime Certificate" and "Revenge" without group dividers
+    When I tap the "Type" collectables sort
+    Then the collectables are "Revenge", "Playtime Certificate", "Dragon egg", "Golden Poop" and "Nerchius Poop"
