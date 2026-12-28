@@ -73,7 +73,7 @@ async function untilPollFinished(page: Page, action: () => Promise<void>): Promi
  * @param page - Playwright page
  */
 async function openShopMap(page: Page): Promise<void> {
-    await page.locator('.trade-row').first().locator('.distance').click();
+    await page.locator('#view-tab-map:enabled').click();
     await expect(page.locator(MAP_DIALOG)).toBeVisible();
     await expect.poll(async () => {
         await page.clock.runFor(FRAME_MS);

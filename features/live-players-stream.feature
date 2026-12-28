@@ -20,7 +20,7 @@ Feature: Live player positions over a stream
   Scenario: Positions keep updating when the stream is unavailable
     Given the live stream is unavailable
     And there is a player "Bob" in the overworld at (100, 200)
-    When I click on the distance cell of an overworld shop
+    When I open the results map with the players online
     Then the map should show player marker for "Bob"
 
   @shop-map @players @stream

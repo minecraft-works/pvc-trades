@@ -103,7 +103,7 @@ Feature: Navigating with the position my game reports
     Given there is a player "Alice" in the overworld at (150, 250)
     And the map server shows me in the overworld at (0, 0)
     And the game reports me in the overworld at (100, 200)
-    When I click on the distance cell of an overworld shop
+    When I choose the "Map" tab
     Then the map should show the player "TestPlayer" at (100, 200)
     And the map should show the player "Alice" at (150, 250)
 

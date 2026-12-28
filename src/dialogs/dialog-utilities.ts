@@ -183,8 +183,10 @@ export function openDialog(dialogOrId: HTMLDialogElement | string, prepare?: () 
  */
 export function showInPage(dialog: HTMLDialogElement): void {
     const focused = document.activeElement;
+    const { scrollX, scrollY } = globalThis;
     dialog.show();
     if (focused instanceof HTMLElement && focused !== document.activeElement) { focused.focus({ preventScroll: true }); }
+    if (globalThis.scrollX !== scrollX || globalThis.scrollY !== scrollY) { globalThis.scrollTo(scrollX, scrollY); }
 }
 
 /**
