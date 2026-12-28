@@ -157,4 +157,18 @@ describe('a picture', () => {
         expect(await loadMapPicture(base, SUNSET)).toBeUndefined();
         expect(await loadMapPicture(base, CHESS)).toBeUndefined();
     });
+
+    test('skips fetching when aborted and retries once a later call asks without aborting', async () => {
+        const base = newWorker();
+        const hash = await mapPictureHash(indices);
+        const send = stubFetch({ [`map-art/${hash}`]: () => new Response(deflateRawSync(indices)) });
+        const controller = new AbortController();
+        controller.abort();
+
+        expect(await loadMapPicture(base, hash, controller.signal)).toBeUndefined();
+        expect(send).not.toHaveBeenCalled();
+
+        expect(await loadMapPicture(base, hash)).toEqual(indices);
+        expect(send).toHaveBeenCalledTimes(1);
+    });
 });

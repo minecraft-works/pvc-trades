@@ -75,6 +75,20 @@ export function mapColor(index: number): readonly [number, number, number, numbe
     return [scale(base >> 16 & 0xFF), scale(base >> 8 & 0xFF), scale(base & 0xFF), 255];
 }
 
+/** Precomputed RGBA bytes for every 8-bit colour index (256 × 4), so painting a picture allocates no per-pixel tuples */
+const PALETTE_RGBA = (() => {
+    const table = new Uint8Array(256 * 4);
+    for (let index = 0; index < 256; index++) {
+        const [red, green, blue, alpha] = mapColor(index);
+        const offset = index * 4;
+        table[offset] = red;
+        table[offset + 1] = green;
+        table[offset + 2] = blue;
+        table[offset + 3] = alpha;
+    }
+    return table;
+})();
+
 /**
  * A picture's pixels for a canvas (`ImageData`)
  * @param indices - The 16,384 colour indices
@@ -82,8 +96,14 @@ export function mapColor(index: number): readonly [number, number, number, numbe
  */
 export function mapPictureRgba(indices: Uint8Array): Uint8ClampedArray<ArrayBuffer> {
     const rgba = new Uint8ClampedArray(indices.length * 4);
-    for (const [pixel, index] of indices.entries()) {
-        rgba.set(mapColor(index), pixel * 4);
+    let target = 0;
+    for (const index of indices) {
+        const source = index * 4;
+        rgba[target] = PALETTE_RGBA[source] ?? 0;
+        rgba[target + 1] = PALETTE_RGBA[source + 1] ?? 0;
+        rgba[target + 2] = PALETTE_RGBA[source + 2] ?? 0;
+        rgba[target + 3] = PALETTE_RGBA[source + 3] ?? 0;
+        target += 4;
     }
     return rgba;
 }

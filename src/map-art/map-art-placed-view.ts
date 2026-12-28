@@ -21,21 +21,25 @@ import { paintMapPicture, paintPiece } from './map-art-view.js';
  * @param canvas - A photo's canvas
  * @param pictures - The shown pictures, for a piece's layout
  * @param historyUrl - The history Worker
- * @returns True once drawn, false if the picture couldn't be loaded
+ * @param signal - Aborts loading and skips painting when the view hides or redraws
+ * @returns True once drawn, false if the picture couldn't be loaded or was aborted
  */
-export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string): Promise<boolean> {
+export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPicture[], historyUrl: string, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) { return Promise.resolve(false); }
     canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
     // Shown: its placeholder stops shimmering and the picture fades in
     if (piece) {
-        return paintPiece(canvas, piece, historyUrl).then((drawn) => {
+        return paintPiece(canvas, piece, historyUrl, signal).then((drawn) => {
+            if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
             if (!drawn) { canvas.classList.add('map-art-failed'); }
             canvas.dataset['shown'] = 'true';
             return drawn;
         });
     }
-    return loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '').then((indices) => {
+    return loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '', signal).then((indices) => {
+        if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
         if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
         canvas.dataset['shown'] = 'true';
         return indices !== undefined;

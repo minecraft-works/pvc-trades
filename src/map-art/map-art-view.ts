@@ -24,32 +24,45 @@ export function paintMapPicture(canvas: HTMLCanvasElement, indices: Uint8Array):
     canvas.getContext('2d')?.putImageData(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE), 0, 0);
 }
 
+/** Maximum map tiles of one larger picture fetched and decoded at the same time */
+const PIECE_CONCURRENCY = 4;
+
 /**
  * Draw a larger picture: each map in its place on the wall, turned as in its frame
  * @param canvas - The canvas, `width × 128` by `height × 128`
  * @param piece - Its layout
  * @param historyUrl - The history Worker
+ * @param signal - Stops remaining tiles when the view hides or redraws
  * @returns True if at least one map tile was drawn
  */
-export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, historyUrl: string): Promise<boolean> {
+export async function paintPiece(canvas: HTMLCanvasElement, piece: MapArtPiece, historyUrl: string, signal?: AbortSignal): Promise<boolean> {
     const context = canvas.getContext('2d');
-    if (!context) { return false; }
+    if (!context || signal?.aborted) { return false; }
     context.imageSmoothingEnabled = false;
     const half = MAP_SIZE / 2;
     let drawn = false;
-    await Promise.all(piece.cells.map(async (cell, index) => {
-        const indices = cell && await loadMapPicture(historyUrl, cell.hash);
-        if (!cell || !indices) { return; }
-        const tile = await createImageBitmap(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE));
-        context.save();
-        context.translate((index % piece.width) * MAP_SIZE + half, Math.floor(index / piece.width) * MAP_SIZE + half);
-        context.rotate(cell.rotation * Math.PI / 2);
-        context.drawImage(tile, -half, -half);
-        context.restore();
-        // Drawn: free its memory now rather than when it is collected (a large gallery has many)
-        tile.close();
-        drawn = true;
-    }));
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+        while (cursor < piece.cells.length) {
+            if (signal?.aborted) { return; }
+            const index = cursor++;
+            const cell = piece.cells[index];
+            const indices = cell && await loadMapPicture(historyUrl, cell.hash, signal);
+            if (!cell || !indices || signal?.aborted) { continue; }
+            const tile = await createImageBitmap(new ImageData(mapPictureRgba(indices), MAP_SIZE, MAP_SIZE));
+            if (signal?.aborted) { tile.close(); return; }
+            context.save();
+            context.translate((index % piece.width) * MAP_SIZE + half, Math.floor(index / piece.width) * MAP_SIZE + half);
+            context.rotate(cell.rotation * Math.PI / 2);
+            context.drawImage(tile, -half, -half);
+            context.restore();
+            // Drawn: free its memory now rather than when it is collected (a large gallery has many)
+            tile.close();
+            drawn = true;
+        }
+    };
+    const workers = Math.min(PIECE_CONCURRENCY, piece.cells.length);
+    await Promise.all(Array.from({ length: workers }, () => worker()));
     return drawn;
 }
 

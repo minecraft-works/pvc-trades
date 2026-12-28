@@ -66,11 +66,13 @@ async function requestIndex(baseUrl: string): Promise<LoadedIndex | undefined> {
     return parsed.success ? { index: parsed.output, lookup: buildMapArtLookup(parsed.output) } : undefined;
 }
 
-async function requestPicture(baseUrl: string, hash: string): Promise<Uint8Array | undefined> {
-    const response = await fetch(new URL(`map-art/${hash}`, baseUrl));
-    if (!response.ok) { return undefined; }
+async function requestPicture(baseUrl: string, hash: string, signal?: AbortSignal): Promise<Uint8Array | undefined> {
+    if (signal?.aborted) { return undefined; }
+    const response = await fetch(new URL(`map-art/${hash}`, baseUrl), signal ? { signal } : undefined);
+    if (!response.ok || signal?.aborted) { return undefined; }
     const indices = await inflateMapPicture(new Uint8Array(await response.arrayBuffer()));
-    return indices && isMapPicture(indices) && await mapPictureHash(indices) === hash ? indices : undefined;
+    if (!indices || signal?.aborted) { return undefined; }
+    return isMapPicture(indices) && await mapPictureHash(indices) === hash ? indices : undefined;
 }
 
 /**
@@ -224,8 +226,10 @@ export async function changeMapArtIndex(baseUrl: string, change: (index: MapArtI
  * A picture's colour indices
  * @param baseUrl - The history Worker (`historyUrl`)
  * @param hash - The picture's hash
- * @returns The 16,384 indices, or undefined when it can't be loaded or isn't the picture its hash names
+ * @param signal - Aborts an in-flight fetch when the view hides or redraws
+ * @returns The 16,384 indices, or undefined when it can't be loaded, was aborted, or isn't the picture its hash names
  */
-export function loadMapPicture(baseUrl: string, hash: string): Promise<Uint8Array | undefined> {
-    return pictures.load(`${baseUrl}\u0000${hash}`, () => requestPicture(baseUrl, hash));
+export function loadMapPicture(baseUrl: string, hash: string, signal?: AbortSignal): Promise<Uint8Array | undefined> {
+    if (signal?.aborted) { return Promise.resolve(undefined); }
+    return pictures.load(`${baseUrl}\u0000${hash}`, () => requestPicture(baseUrl, hash, signal));
 }

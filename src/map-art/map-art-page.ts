@@ -42,6 +42,7 @@ import { firstPhotos } from './map-art-grouping.js';
 import { buildGallery, type GalleryPicture, type MapArtLookup } from './map-art-index.js';
 import { type CardSize, type PageState, parseCardSize, photosOf, showPhotos, startPageState } from './map-art-page-state.js';
 import { emptyTemplate, failedTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
+import { createPaintQueue } from './map-art-paint-queue.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import { stackBarTemplate, stackEditTemplate } from './map-art-stack-view.js';
@@ -53,10 +54,13 @@ import { readViewerEntry, type ViewerEntry } from './map-art-viewer-entry.js';
 const SIZE_KEY = 'shop-trades-map-art-size';
 
 /** The photos' canvases not painted yet */
-const UNPAINTED = 'canvas.map-art-thumb:not([data-painted])';
+const UNPAINTED = 'canvas.map-art-thumb:not([data-painted="true"])';
 
 /** Draws the pictures whose cards are in view, once; disconnected when the view hides */
 let observer: IntersectionObserver | undefined;
+
+/** Limits concurrent picture loads, yields between paints, and cancels when the view hides or redraws */
+const paintQueue = createPaintQueue();
 
 /** What the view shows: started afresh each time it shows, keeping the colours and groups loaded */
 let state: PageState = startPageState({ cardSize: 'large' });
@@ -140,8 +144,13 @@ function paintInView(body: HTMLElement, pictures: readonly GalleryPicture[], his
     observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
             if (!entry.isIntersecting || !(entry.target instanceof HTMLCanvasElement)) { continue; }
-            observer?.unobserve(entry.target);
-            void paint(entry.target, pictures, historyUrl);
+            const canvas = entry.target;
+            observer?.unobserve(canvas);
+            canvas.dataset['painted'] = 'true';
+            paintQueue.enqueue(
+                async (signal) => { await paint(canvas, pictures, historyUrl, signal); },
+                () => { canvas.dataset['painted'] = ''; },
+            );
         }
     }, { rootMargin: '400px 0px' });
     for (const canvas of body.querySelectorAll(canvases)) { observer.observe(canvas); }
@@ -170,6 +179,7 @@ function drawFrame(page: HTMLElement): HTMLElement | undefined {
 function showInstead(body: HTMLElement, message: TemplateResult): void {
     stopBatches();
     observer?.disconnect();
+    paintQueue.cancel();
     drawnPhotos = [];
     renderTemplate(message, body);
 }
@@ -315,6 +325,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     if (photos.listed.length === 0) {
         showInstead(body, emptyTemplate(photos.empty));
     } else {
+        paintQueue.cancel();
         drawnPhotos = photos.listed;
         const actions = cardActions(app, page);
         const groupEdit = editing && groupActions(editing);
@@ -338,6 +349,7 @@ export function hideMapArtPage(): void {
     if (!page || page.hidden) { return; }
     closeViewer();
     observer?.disconnect();
+    paintQueue.cancel();
     pauseBatches();
     page.hidden = true;
 }
@@ -380,7 +392,7 @@ export function showMapArtPage(app: App): void {
  */
 export function followSearch(app: App): void {
     const page = pageElement();
-    if (!page || page.hidden) { return; }
+    if (!page || page.hidden || drawnKey === undefined) { return; }
     // The photos are left as they are when they would show the same; drawn again, each photo shown before stays
     refreshPage(page, app, true);
 }
