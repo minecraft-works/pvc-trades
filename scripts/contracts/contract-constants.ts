@@ -6,9 +6,10 @@
  * @module scripts/contracts/contract-constants
  */
 
-import { COLLECTABLES_VERSION, SERVER_ITEM_RULES } from '../../src/contracts/collectables.js';
+import { COLLECTABLES_VERSION } from '../../src/contracts/collectables.js';
 import { MAP_ART_PACING, PRESENCE_TRAVEL_MODES, RATE_LIMITS, SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../../src/contracts/route.js';
+import { SERVER_ITEM_RULES } from '../../src/contracts/server-items.js';
 import { SHOP_DEALS_VERSION } from '../../src/contracts/shop-deals.js';
 import { SYNC_PROTOCOL_VERSION } from '../../src/contracts/sync-messages.js';
 import { PAIRING_ALPHABET } from '../../src/contracts/sync-tokens.js';

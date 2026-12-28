@@ -20,14 +20,14 @@ describe('one side of the scope', () => {
 
 describe('createLensCountCheck', () => {
     const food = findLens('food');
-    const collectibles = findLens('collectibles');
+    const rarities = findLens('rarities');
     const beef = plainTrade('BEEF');
-    // In both Food and Collectables
+    // In both Food and Rarities
     const notchApple = plainTrade('ENCHANTED_GOLDEN_APPLE');
 
     test('an excluded category counts what picking it would show: its own exclusion is ignored, the others apply', () => {
-        if (!food || !collectibles) { throw new Error('missing lenses'); }
-        const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food', 'collectibles'] }, 'buy');
+        if (!food || !rarities) { throw new Error('missing lenses'); }
+        const isCounted = createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food', 'rarities'] }, 'buy');
         expect(isCounted(beef, food)).toBe(true);
         expect(isCounted(notchApple, food)).toBe(false);
         expect(createLensCountCheck({ ...EMPTY_SCOPE, excludedLenses: ['food'] }, 'buy')(notchApple, food)).toBe(true);

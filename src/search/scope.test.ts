@@ -136,7 +136,7 @@ describe('createItemScopeMatcher', () => {
     });
 
     test('leaves out the Buying category with the excluded ones, for the category counts', () => {
-        const scope: SearchScope = { ...EMPTY_SCOPE, buyLens: 'collectibles', excludedLenses: ['food'] };
+        const scope: SearchScope = { ...EMPTY_SCOPE, buyLens: 'rarities', excludedLenses: ['food'] };
         expect(matches(scope)).toEqual([]);
         expect(matches(scope, 'buyLenses')).toEqual(['COD', 'BEEF', 'PRISMARINE']);
     });

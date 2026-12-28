@@ -11,8 +11,9 @@
  * @module workers/sync/collectables
  */
 
-import { type CollectablesReport, type ReportedCollectable, serverItemReasons } from '../../src/contracts/collectables.js';
+import type { CollectablesReport, ReportedCollectable } from '../../src/contracts/collectables.js';
 import { SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { serverItemReasons } from '../../src/contracts/server-items.js';
 import type { D1Database, D1PreparedStatement } from '../history/d1.js';
 import { sha256Hex } from './crypto.js';
 

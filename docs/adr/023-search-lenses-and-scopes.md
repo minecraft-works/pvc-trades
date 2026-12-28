@@ -22,7 +22,7 @@ scope* (`src/search/scope.ts`, held by `searchScopeStore`):
 
 | | Question | Options | How many |
 |---|---|---|---|
-| **WHAT** — lens | What kind of item? | 13 built-in lenses | one per side (Buying, Paying) |
+| **WHAT** — lens | What kind of item? | 14 built-in lenses | one per side (Buying, Paying) |
 | **WHAT** — biome | Where does it come from? | 29 biomes (section 6) | one per side, on top of the lens |
 | **WHO** — shop | Who sells it? | an owner, or one of their shops (the admin shops are one owner, ADR-024) | one |
 | **WHERE** — Nearby | How far away? | within 250 to 5k blocks of spawn or the player (ADR-043) | one |
@@ -34,9 +34,9 @@ cheapest offer for each redstone item in Valiant' shops.
 
 ### 2. Lenses are built-in, ID-based and may overlap
 
-`src/search/lenses.ts` defines 13 lenses: Map Art, Flowers,
+`src/search/lenses.ts` defines 14 lenses: Map Art, Flowers,
 Food, Redstone, Gear, Enchanting, Potions, Admin Currency, Community
-Currency, Claim Blocks, Ores & Minerals, Music & Discs, Collectables &
+Currency, Claim Blocks, Ores & Minerals, Music & Discs, Collectables,
 Rarities.
 
 - **A lens earns its place by collecting a set that typing can't.** Text
@@ -86,18 +86,30 @@ Rarities.
     Investigation Coin and Red Eye Coin. Players can mint a coin any time,
     so this list needs upkeep; an unknown coin stays in the lens of its
     vanilla type until it is added.
+  - Exception three: **Collectables** and **Rarities** were split (2026-12) so
+    "Collectables" means one consistent set across the site. **Collectables**
+    matches the server's own items by the same contract as the Collectables view
+    (`serverItemReasons` in `src/contracts/server-items.ts`, ADR-057: lore,
+    glint, over-max enchantments, `DRAGON_EGG`; shulker boxes and maps left out),
+    overlapping with currencies and claim blocks when they are server items.
+    **Rarities** matches vanilla rarities and trophies (plain spawn eggs, totems,
+    elytra, beacons, armor trims, pottery sherds, heads and skulls) while
+    leaving out collectables. Earlier `?lens=collectibles` links alias to
+    `collectables`.
 - The list (`src/named-items.ts`) is also what the valuation prices under the
   name alone (ADR-018): any other renamed item is priced as its type with its
   name, "Dirt “Diamond”".
-- An item can be in several lenses (elytra: Gear and Collectables; tipped
+- An item can be in several lenses (elytra: Gear and Rarities; tipped
   arrows: Gear and Potions). Overlap is fine because a lens is a view, not a
   category tree.
-- A filled shulker box counts by its contents (any item inside matches).
+- A filled shulker box counts by its contents (any item inside matches), except
+  in Collectables where shulker boxes are left out.
 - Lenses don't try to cover everything: on the 2026-11-28 data about half the
   trades are in no lens, and they stay reachable by typing.
-- Lens IDs are part of shared URLs. When lenses merge, the old IDs resolve to
-  the new lens (`armor`, `weapons`, `tools` → `gear`; `books` →
-  `enchanting`); a dropped lens (`transport`) is ignored.
+- Lens IDs are part of shared URLs. When lenses merge or rename, the old IDs
+  resolve to the current lens (`armor`, `weapons`, `tools` → `gear`; `books` →
+  `enchanting`; `collectibles` → `collectables`); a dropped lens (`transport`)
+  is ignored.
 - There are no user-defined lenses. Fixed presets keep the menu short, the URL
   shareable and the definitions testable.
 
@@ -133,7 +145,7 @@ There are no new buttons. Each search field is the picker for its side:
 - The Buying menu has tiers, because its options are not equally important:
   the filters come first as pills (their Alt+1…4 shortcuts keep the order of
   `TRADE_FILTERS`, shown in the tooltip), four categories (Admin Currency,
-  Claim Blocks, Collectables & Rarities, Map Art; `FEATURED_LENSES`) are
+  Claim Blocks, Collectables, Map Art; `FEATURED_LENSES`) are
   large two-column tiles, and the other categories are a muted three-column
   list. Categories and biomes are listed by name, filling each column top to
   bottom, so a long list is easy to scan and ↓ moves down a column (sellers

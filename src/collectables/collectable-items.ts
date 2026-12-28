@@ -12,7 +12,8 @@
  * @module collectables/collectable-items
  */
 
-import { overMaxLevels, type PotionEffect, type SeenCollectable, type ServerItemReason, serverItemReasons } from '../contracts/collectables.js';
+import type { SeenCollectable } from '../contracts/collectables.js';
+import { overMaxLevels, type PotionEffect, type ServerItemReason, serverItemReasons } from '../contracts/server-items.js';
 import { withoutFormatCodes } from '../item-facts.js';
 import { isTradable } from '../library.js';
 import { exactName } from '../search/query.js';

@@ -19,7 +19,7 @@ import type { ShopPosition } from '../map/result-shops.js';
 import { getWorldId } from '../map/worlds.js';
 import { findBiome, receivesFromBiome } from '../search/biomes.js';
 import { splitExclusions } from '../search/exclusion.js';
-import { findLens, isStackInLens } from '../search/lenses.js';
+import { findLens, isStackInLens, type Lens } from '../search/lenses.js';
 import { findLenses, type SearchScope } from '../search/scope.js';
 import type { Item } from '../types.js';
 import { isPlainKey, type KeyPress } from './views.js';
@@ -68,6 +68,8 @@ export interface GalleryEntry {
     readonly wanted: boolean;
     /** Players saw it placed in the world: in an item frame or a display, or on a wall */
     readonly placed: boolean;
+    /** This entry is a collectable (even if its reason, e.g. custom potion effects, is not on Item) */
+    readonly collectable?: boolean;
 }
 
 /** How far the arrow keys move along a segmented control */
@@ -146,6 +148,22 @@ function asksBuying(search: GallerySearch): boolean {
 }
 
 /**
+ * Whether a gallery entry is in a lens: a known collectable is always in
+ * Collectables and never in Rarities (even for custom potion effects, which
+ * Item does not carry)
+ * @param entry - The gallery entry
+ * @param lens - The lens to check
+ * @returns True when it matches
+ */
+function matchesLens(entry: GalleryEntry, lens: Lens): boolean {
+    if (entry.collectable === true) {
+        if (lens.id === 'collectables') { return true; }
+        if (lens.id === 'rarities') { return false; }
+    }
+    return entry.stacks.some(stack => isStackInLens(stack, lens));
+}
+
+/**
  * A check whether an item is what the search's Buying side names: its text,
  * category and biome, and none of the categories left out
  * @param search - The search
@@ -157,9 +175,9 @@ function createItemMatcher(search: GallerySearch): (entry: GalleryEntry) => bool
     const biome = findBiome(scope.buyBiome);
     const leftOut = findLenses(scope.excludedLenses);
     return entry => matchesBuyingText(entry.text, search.buy)
-        && (!lens || entry.stacks.some(stack => isStackInLens(stack, lens)))
+        && (!lens || matchesLens(entry, lens))
         && (!biome || entry.stacks.some(stack => receivesFromBiome({ resultItem: stack, shulkerItems: undefined }, biome)))
-        && !leftOut.some(out => entry.stacks.some(stack => isStackInLens(stack, out)));
+        && !leftOut.some(out => matchesLens(entry, out));
 }
 
 /**

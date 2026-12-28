@@ -8,8 +8,8 @@
  * @module collectables/collectable-groups
  */
 
-import { isGearType, isPotionType, type PotionEffect } from '../contracts/collectables.js';
-import { isStackInLens, LENSES, type LensId } from '../search/lenses.js';
+import { isGearType, isPotionType, type PotionEffect, SERVER_ITEM_RULES } from '../contracts/server-items.js';
+import { findLens, isItemInLens, isStackInLens, LENSES, type LensId } from '../search/lenses.js';
 import type { Item } from '../types.js';
 
 /** What the groups read of a collectable */
@@ -59,6 +59,19 @@ function inLens(item: Item, id: LensId): boolean {
     return LENSES.some(lens => lens.id === id && isStackInLens(item, lens));
 }
 
+const RARITIES_LENS = findLens('rarities');
+
+/**
+ * Whether an item's vanilla type is a rarity (or rare by nature, e.g. dragon egg),
+ * ignoring that the stack itself is a collectable
+ * @param type - The item's vanilla type
+ * @returns True when it is
+ */
+function isRarityType(type: string): boolean {
+    return (SERVER_ITEM_RULES.RARE_TYPES as readonly string[]).includes(type.toUpperCase())
+        || (RARITIES_LENS !== undefined && isItemInLens(RARITIES_LENS, type));
+}
+
 /** The groups: the first that has a collectable wins, so this order decides; the page lists them by name */
 export const COLLECTABLE_GROUPS: readonly GroupRule[] = [
     { id: 'gcu', label: 'GCU Union', has: (_facts, text) => GCU.test(text) },
@@ -71,7 +84,7 @@ export const COLLECTABLE_GROUPS: readonly GroupRule[] = [
     { id: 'wearables', label: 'Armor & Wings', has: ({ item }) => WEARABLE.test(item.type.toLowerCase()) },
     { id: 'tools', label: 'Weapons & Tools', has: ({ item }) => isGearType(item.type) },
     { id: 'eggs', label: 'Spawn Eggs', has: ({ item }) => item.type.toUpperCase().endsWith('_SPAWN_EGG') },
-    { id: 'rarities', label: 'Rarities', has: ({ item }) => inLens(item, 'collectibles') },
+    { id: 'rarities', label: 'Rarities', has: ({ item }) => isRarityType(item.type) },
     // Renamed and glinting, with nothing to read: a joke, or a name to flaunt
     { id: 'curiosities', label: 'Curiosities', has: ({ lore }) => lore.length === 0 },
 ];

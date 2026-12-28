@@ -38,13 +38,19 @@ describe('isItemInLens', () => {
     });
 
     test('an item can sit in several lenses', () => {
-        expect(lensesOf('ELYTRA')).toEqual(['gear', 'collectibles']);
+        expect(lensesOf('ELYTRA')).toEqual(['gear', 'rarities']);
         expect(lensesOf('TIPPED_ARROW')).toEqual(['gear', 'potions']);
     });
 
-    test('armor trims are collectibles, not gear; the netherite upgrade is both', () => {
-        expect(lensesOf('SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE')).toEqual(['collectibles']);
-        expect(lensesOf('NETHERITE_UPGRADE_SMITHING_TEMPLATE')).toEqual(['gear', 'collectibles']);
+    test('armor trims are rarities, not gear; the netherite upgrade is both', () => {
+        expect(lensesOf('SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE')).toEqual(['rarities']);
+        expect(lensesOf('NETHERITE_UPGRADE_SMITHING_TEMPLATE')).toEqual(['gear', 'rarities']);
+    });
+
+    test('plain spawn eggs and totems are rarities; dragon egg is a collectable', () => {
+        expect(lensesOf('VILLAGER_SPAWN_EGG')).toEqual(['rarities']);
+        expect(lensesOf('TOTEM_OF_UNDYING')).toEqual(['rarities']);
+        expect(lensesOf('DRAGON_EGG')).toEqual(['collectables']);
     });
 
     test('maps are map art only', () => {
@@ -153,7 +159,7 @@ describe('Admin and Community Currency', () => {
 
     test('ignores the name on another item type, and plain items', () => {
         expect(lensesOfStack(named('DIRT', 'Playtime Certificate'))).toEqual([]);
-        expect(lensesOfStack(named('LIGHT', 'Lux lamp'))).toEqual(['collectibles']);
+        expect(lensesOfStack(named('LIGHT', 'Lux lamp'))).toEqual(['rarities']);
         expect(lensesOfStack(item('BOOK'))).toEqual(['enchanting']);
         expect(lensesOfStack(item('DIAMOND'))).toEqual([]);
     });
@@ -162,6 +168,28 @@ describe('Admin and Community Currency', () => {
         const box = item('SHULKER_BOX', ["- 64x §a§oBank§e§o-§a§oO'§e§o-§a§oNote"]);
         expect(paysWithLens({ item1: box, item2: undefined }, lens('currency'))).toBe(true);
         expect(paysWithLens({ item1: item('SHULKER_BOX', ['- 64x EMERALD_BLOCK']), item2: undefined }, lens('currency'))).toBe(false);
+    });
+});
+
+describe('Collectables and Rarities', () => {
+    test('server items (lore, glint, over-max, dragon egg) are Collectables and left out of Rarities', () => {
+        expect(lensesOfStack({ type: 'COW_SPAWN_EGG', name: 'Vacca', amount: 1, lore: ['[UNLOCKED]'] })).toEqual(['collectables']);
+        expect(lensesOfStack({ type: 'TOTEM_OF_UNDYING', name: 'Totem Of Null', amount: 1, enchant: { 'minecraft:unbreaking': 1 } })).toEqual(['collectables']);
+        expect(lensesOfStack({ type: 'DIAMOND_SWORD', name: 'Excalibur', amount: 1, enchant: { 'minecraft:sharpness': 10 } })).toEqual(['gear', 'collectables']);
+        expect(lensesOfStack(item('DRAGON_EGG'))).toEqual(['collectables']);
+        expect(lensesOfStack(item('VILLAGER_SPAWN_EGG'))).toEqual(['rarities']);
+        expect(lensesOfStack(item('TOTEM_OF_UNDYING'))).toEqual(['rarities']);
+    });
+
+    test('a server currency with lore or glint is in both its currency lens and Collectables', () => {
+        const cert: Item = { type: 'BOOK', name: 'Playtime Certificate', amount: 1, enchant: { 'minecraft:efficiency': 1 } };
+        expect(lensesOfStack(cert)).toEqual(['currency', 'collectables']);
+    });
+
+    test('shulker boxes and filled maps are never Collectables, matching the Collectables view', () => {
+        const box = { resultItem: item('SHULKER_BOX', ['- 1x DRAGON_EGG']), shulkerItems: [{ key: 'dragon_egg', name: 'Dragon Egg', total: 1 }] };
+        expect(receivesFromLens(box, lens('collectables'))).toBe(false);
+        expect(lensesOfStack({ type: 'FILLED_MAP', name: 'Poster', amount: 1, lore: ['Signed'] })).toEqual(['mapart']);
     });
 });
 
@@ -176,6 +204,7 @@ describe('findLens', () => {
         expect(findLens('tools')?.id).toBe('gear');
         expect(findLens('armor')?.id).toBe('gear');
         expect(findLens('books')?.id).toBe('enchanting');
+        expect(findLens('collectibles')?.id).toBe('collectables');
         expect(findLens('transport')).toBeUndefined();
     });
 });

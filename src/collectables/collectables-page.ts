@@ -17,7 +17,7 @@
 import type { App } from '../app/app.js';
 import { readGallerySearch } from '../app/gallery-search.js';
 import { isHiddenTrade } from '../app/hidden-shops-setup.js';
-import { SERVER_ITEM_RULES } from '../contracts/collectables.js';
+import { SERVER_ITEM_RULES } from '../contracts/server-items.js';
 import type { PlacedMark } from '../map/result-shops.js';
 import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { isScopeActive } from '../search/scope.js';

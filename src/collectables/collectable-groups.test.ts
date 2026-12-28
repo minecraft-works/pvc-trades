@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import type { PotionEffect } from '../contracts/collectables.js';
+import type { PotionEffect } from '../contracts/server-items.js';
 import type { Item } from '../types.js';
 import { collectableGroupOf } from './collectable-groups.js';
 

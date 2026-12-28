@@ -78,6 +78,7 @@ function toEntry(collectable: Collectable, inShops: InShops): GalleryEntry {
         sold: inShops.sold.has(collectable.key),
         wanted: inShops.wanted.has(collectable.key),
         placed: collectable.places.length > 0,
+        collectable: true,
     };
 }
 

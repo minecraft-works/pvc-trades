@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "40.9 kB"
+      "limit": "41.8 kB"
     },
     {
       "name": "service worker",

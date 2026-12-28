@@ -5,7 +5,7 @@
  * @module collectables/potion-effects
  */
 
-import type { PotionEffect } from '../contracts/collectables.js';
+import type { PotionEffect } from '../contracts/server-items.js';
 
 /** Roman numerals for potion levels II–X (amplifiers 1–9) */
 const ROMAN: readonly string[] = ['', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];

@@ -2,15 +2,18 @@
  * Lenses: built-in item categories ("Redstone", "Food", …) that narrow one
  * side of a trade to a theme. A lens matches on the vanilla item ID, so
  * renamed items still count; a filled shulker box counts by its contents.
- * An item can sit in several lenses (elytra: Gear and Collectables &
- * Rarities). Currencies and named claim blocks are the exception: they
- * match on type and name (named-items.ts) and sit in their own lens only.
+ * An item can sit in several lenses (elytra: Gear and Rarities). Currencies
+ * and named claim blocks match on type and name (named-items.ts) and sit in
+ * their own lens only — except Collectables, which matches the server's own
+ * items by the same contract as the Collectables view (serverItemReasons,
+ * ADR-057), and Rarities leaves those collectables out.
  *
  * See ADR-023.
  *
  * @module search/lenses
  */
 
+import { SERVER_ITEM_RULES, serverItemReasons } from '../contracts/server-items.js';
 import { findNamedItemLens, normalizeItemId } from '../named-items.js';
 import type { Item, Trade } from '../types.js';
 import { isFilledShulker, isNamedBundle, parseShulkerContents } from '../valuation/item-names.js';
@@ -29,7 +32,8 @@ export type LensId =
     | 'claims'
     | 'ores'
     | 'music'
-    | 'collectibles';
+    | 'collectables'
+    | 'rarities';
 
 /** A built-in item category */
 export interface Lens {
@@ -65,7 +69,8 @@ export const LENSES: readonly Lens[] = [
     { id: 'claims', label: 'Claim Blocks' },
     { id: 'ores', label: 'Ores & Minerals' },
     { id: 'music', label: 'Music & Discs' },
-    { id: 'collectibles', label: 'Collectables & Rarities' },
+    { id: 'collectables', label: 'Collectables' },
+    { id: 'rarities', label: 'Rarities' },
 ];
 
 /** Earlier lens IDs, so shared links keep working */
@@ -74,6 +79,7 @@ const LENS_ALIASES: Readonly<Record<string, LensId>> = {
     weapons: 'gear',
     tools: 'gear',
     books: 'enchanting',
+    collectibles: 'collectables',
 };
 
 /** Placing one of these ores claims land on this server */
@@ -112,7 +118,7 @@ const LENS_RULES: Readonly<Record<LensId, LensRule>> = {
         ],
         suffixes: ['_button', '_pressure_plate', '_door', '_trapdoor', 'copper_bulb'],
     },
-    // Armor, weapons and tools; armor trims are cosmetic and only in Collectables
+    // Armor, weapons and tools; armor trims are cosmetic and only in Rarities
     gear: {
         ids: [
             'wolf_armor', 'shield', 'elytra', 'netherite_upgrade_smithing_template',
@@ -156,9 +162,14 @@ const LENS_RULES: Readonly<Record<LensId, LensRule>> = {
         ids: ['jukebox', 'note_block', 'goat_horn', 'disc_fragment_5'],
         prefixes: ['music_disc_'],
     },
-    collectibles: {
+    // Server-made items (serverItemReasons) and rare-by-nature types (dragon_egg): the same set as the Collectables view
+    collectables: {
+        ids: SERVER_ITEM_RULES.RARE_TYPES.map(type => type.toLowerCase()),
+    },
+    // Vanilla rarities and trophies; server-made collectables are left out in isStackInLens
+    rarities: {
         ids: [
-            'decorated_pot', 'sniffer_egg', 'trial_key', 'ominous_trial_key', 'heavy_core', 'dragon_egg', 'spawner',
+            'decorated_pot', 'sniffer_egg', 'trial_key', 'ominous_trial_key', 'heavy_core', 'spawner',
             'written_book', 'totem_of_undying', 'nether_star', 'beacon', 'conduit', 'heart_of_the_sea',
             'enchanted_golden_apple', 'elytra', 'echo_shard', 'light', 'creaking_heart',
         ],
@@ -265,15 +276,21 @@ export function getStackTypes(item: Readonly<Item>): readonly string[] {
 }
 
 /**
- * Whether an item stack is in a lens: by its type (a filled shulker box by
- * its contents), or as a named bundle for a lens that takes those. A named
- * item (named-items.ts) is in its own lens only, not in the lens of its vanilla
- * type: a Vote Certificate is a diamond, Lux a light block.
+ * Whether an item stack is in a lens: Collectables matches the server's own
+ * items (serverItemReasons, the same set as the Collectables view) and
+ * Rarities leaves those out; other lenses match by type (a filled shulker
+ * box by its contents), or as a named bundle for a lens that takes those. A
+ * named item (named-items.ts) is in its own lens only (plus Collectables
+ * when it is a server item): a Vote Certificate is not in Ores, Lux not in
+ * Rarities.
  * @param item - Item stack
  * @param lens - Lens to check
  * @returns True if the stack is in the lens
  */
 export function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
+    const collectable = serverItemReasons(item).length > 0;
+    if (lens.id === 'collectables') { return collectable; }
+    if (lens.id === 'rarities' && collectable) { return false; }
     const named = getNamedItemLens(item);
     if (named !== undefined) { return named === lens.id; }
     if (LENS_RULES[lens.id].namedBundles === true && isNamedBundle(item)) { return true; }
@@ -282,13 +299,14 @@ export function isStackInLens(item: Readonly<Item>, lens: Lens): boolean {
 
 /**
  * Whether a trade gives you something from a lens (the Buying side).
- * A filled shulker box counts if any of its contents is in the lens.
+ * A filled shulker box counts if any of its contents is in the lens (except
+ * Collectables, which leaves shulker boxes out, as the Collectables view does).
  * @param trade - Trade to check
  * @param lens - Lens to check
  * @returns True if the received item is in the lens
  */
 export function receivesFromLens(trade: Readonly<Pick<Trade, 'resultItem' | 'shulkerItems'>>, lens: Lens): boolean {
-    if (!trade.shulkerItems) { return isStackInLens(trade.resultItem, lens); }
+    if (lens.id === 'collectables' || !trade.shulkerItems) { return isStackInLens(trade.resultItem, lens); }
     return trade.shulkerItems.some(content => isItemInLens(lens, content.key));
 }
 

@@ -9,7 +9,7 @@
 
 import { html } from 'lit-html';
 
-import { isPotionType, type PotionEffect } from '../contracts/collectables.js';
+import { isPotionType, type PotionEffect } from '../contracts/server-items.js';
 import { LoadCache } from '../load-cache.js';
 import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';

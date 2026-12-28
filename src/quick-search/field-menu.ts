@@ -65,7 +65,7 @@ const LENS_BY_ID: ReadonlyMap<LensId, Lens> = new Map(LENSES.map(lens => [lens.i
 const MENU_LENSES: readonly Lens[] = LENSES.toSorted(byLabel);
 
 /** Categories shown as large tiles in the Buying menu; the others follow in a compact list */
-const FEATURED_LENSES: ReadonlySet<LensId> = new Set<LensId>(['currency', 'claims', 'collectibles', 'mapart']);
+const FEATURED_LENSES: ReadonlySet<LensId> = new Set<LensId>(['currency', 'claims', 'collectables', 'mapart']);
 
 /**
  * Whether a trade is in a lens on one field's side

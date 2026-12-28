@@ -76,6 +76,12 @@ describe('createShownCheck', () => {
         expect(createShownCheck('all', search({ scope: { excludedLenses: ['claims'] } }))(claimBlock)).toBe(false);
     });
 
+    it('treats known collectables as Collectables and not Rarities even without lore on Item', () => {
+        const votePotion: GalleryEntry = { ...entry('vote potion potion', { type: 'POTION', name: 'Vote Potion', amount: 1 }), collectable: true };
+        expect(createShownCheck('all', search({ scope: { buyLens: 'collectables' } }))(votePotion)).toBe(true);
+        expect(createShownCheck('all', search({ scope: { buyLens: 'rarities' } }))(votePotion)).toBe(false);
+    });
+
     it('shows what the search\'s trades take only when it names nothing to buy, or names it', () => {
         expect(createShownCheck('shops', search({ pay: 'coin' }))({ ...coin, wanted: true })).toBe(true);
         expect(createShownCheck('shops', search({ scope: { buyLens: 'claims' } }))({ ...coin, wanted: true })).toBe(false);
