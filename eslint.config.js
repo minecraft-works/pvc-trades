@@ -409,6 +409,7 @@ export default tseslint.config(
             'src/favorites/**/*.ts',
             'src/bookmarks/bookmarks-ui-view.ts',
             'src/bookmarks/bookmarks-dialog.ts',
+            'src/bookmarks/bookmark-form-view.ts',
             'src/map/**/*.ts',
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',

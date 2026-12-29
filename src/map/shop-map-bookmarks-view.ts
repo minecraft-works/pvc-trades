@@ -10,7 +10,7 @@
 import type * as L from 'leaflet';
 import { html } from 'lit-html';
 
-import { bookmarkDisplayLabel, type BookmarkItem } from '../bookmarks/bookmark-item.js';
+import { bookmarkCoordsInWorld, bookmarkDisplayLabel, type BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { icon } from '../rendering/icons.js';
 import { renderToElement } from '../rendering/render.js';
 import type { MapPlace } from '../views/map-entry.js';
@@ -53,8 +53,9 @@ export function addBookmarkMarkers(map: L.Map, options: BookmarkMarkersOptions):
     const half = BOOKMARK_ICON_SIZE / 2;
 
     for (const bookmark of bookmarks) {
-        if (getWorldId(bookmark.world) !== worldId) { continue; }
-        const { lat, lng } = toLeafletCoordsRelative(bookmark.x, bookmark.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+        const spot = bookmarkCoordsInWorld(bookmark, worldId);
+        if (!spot) { continue; }
+        const { lat, lng } = toLeafletCoordsRelative(spot.x, spot.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
         const isSelected = bookmark.id === selectedBookmarkId;
         const pinStyle = `--bm-color: ${bookmark.color}`;
         const pin = renderToElement(html`<span class="bookmark-map-pin" data-bookmark-id=${bookmark.id} style=${pinStyle}>${icon('bookmark')}</span>`);
@@ -66,8 +67,8 @@ export function addBookmarkMarkers(map: L.Map, options: BookmarkMarkersOptions):
         });
         const label = bookmarkDisplayLabel(bookmark);
         const tooltipContent = (bookmark.label ?? '').trim() === ''
-            ? html`<strong>${label}</strong>`
-            : html`<strong>${label}</strong> · ${bookmark.x}, ${bookmark.y}, ${bookmark.z}`;
+            ? html`<strong>${spot.x}, ${spot.y}, ${spot.z}</strong>`
+            : html`<strong>${label}</strong> · ${spot.x}, ${spot.y}, ${spot.z}`;
         const marker = leaflet().marker([lat, lng], {
             icon: markerIcon,
             keyboard: false,
@@ -77,7 +78,7 @@ export function addBookmarkMarkers(map: L.Map, options: BookmarkMarkersOptions):
             direction: 'top',
             offset: [0, -half],
         });
-        marker.on('click', () => { onBookmarkClick(bookmark); });
+        marker.on('click', () => { onBookmarkClick(spot.isLinked ? { ...bookmark, x: spot.x, y: spot.y, z: spot.z, world: spot.world } : bookmark); });
         layer.addLayer(marker);
     }
 

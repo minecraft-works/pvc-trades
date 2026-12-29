@@ -221,6 +221,7 @@ export function bookmarkEntries(items: readonly BookmarkItem[]): Map<string, unk
             addedAt: item.addedAt,
             ...(item.label !== undefined && item.label.length > 0 && { label: item.label }),
             ...(item.disabled === true && { disabled: true }),
+            ...(item.linked !== undefined && { linked: item.linked }),
         },
     ])));
 }
@@ -234,11 +235,12 @@ export function bookmarkItems(entries: EntryMap): BookmarkItem[] {
     return [...entries].flatMap(([id, value]) => {
         const parsed = v.safeParse(BookmarkValueSchema, value);
         if (!parsed.success) { return []; }
-        const { x, y, z, world, label, color, addedAt, disabled } = parsed.output;
+        const { x, y, z, world, label, color, addedAt, disabled, linked } = parsed.output;
         return [{
             id, x, y, z, world, color, addedAt,
             ...(label !== undefined && label.length > 0 && { label }),
             ...(disabled === true && { disabled: true }),
+            ...(linked !== undefined && { linked }),
         }];
     });
 }

@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+    bookmarkCoordsInWorld,
     bookmarkDisplayLabel,
     colorForCoords,
     createBookmarkId,
     hslToHex,
+    idealLinkedCoords,
     isBookmarkEnabled,
     isValidHexColor,
+    linkedWorldFor,
     normalizeBookmarkColor,
 } from './bookmark-item.js';
 
@@ -47,5 +50,20 @@ describe('bookmark-item', () => {
         expect(isBookmarkEnabled({})).toBe(true);
         expect(isBookmarkEnabled({ disabled: false })).toBe(true);
         expect(isBookmarkEnabled({ disabled: true })).toBe(false);
+    });
+
+    test('computes linked Overworld/Nether portal coordinates and resolves world coordinates', () => {
+        expect(linkedWorldFor('overworld')).toBe('the_nether');
+        expect(linkedWorldFor('the_nether')).toBe('overworld');
+        expect(linkedWorldFor('the_end')).toBeUndefined();
+
+        expect(idealLinkedCoords(800, 64, -160, 'overworld')).toEqual({ x: 100, y: 64, z: -20, world: 'the_nether' });
+        expect(idealLinkedCoords(15, 128, -40, 'the_nether')).toEqual({ x: 120, y: 128, z: -320, world: 'overworld' });
+        expect(idealLinkedCoords(0, 64, 0, 'the_end')).toBeUndefined();
+
+        const bm = { x: 800, y: 64, z: -160, world: 'overworld' as const, linked: { x: 95, y: 128, z: -18, world: 'the_nether' as const } };
+        expect(bookmarkCoordsInWorld(bm, 'overworld')).toEqual({ x: 800, y: 64, z: -160, world: 'overworld', isLinked: false });
+        expect(bookmarkCoordsInWorld(bm, 'the_nether')).toEqual({ x: 95, y: 128, z: -18, world: 'the_nether', isLinked: true });
+        expect(bookmarkCoordsInWorld(bm, 'the_end')).toBeUndefined();
     });
 });

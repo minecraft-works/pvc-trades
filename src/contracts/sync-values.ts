@@ -76,7 +76,15 @@ const PlayerPrefSchema = v.pipe(v.string(), v.maxLength(32));
 /** Whether the flip alert is on */
 const FlipAlertsPrefSchema = v.boolean();
 
-/** A personal bookmark, keyed by an opaque id: position, world, optional label, emissive hex colour, time added, and optional disabled flag (web-managed) */
+/** Optional linked coordinate in the opposite dimension (Overworld ↔ Nether) */
+const BookmarkLinkedSchema = v.object({
+    x: BlockXZ,
+    y: BlockY,
+    z: BlockXZ,
+    world: v.picklist(['overworld', 'the_nether']),
+});
+
+/** A personal bookmark, keyed by an opaque id: position, world, optional label, emissive hex colour, time added, optional disabled flag, and optional linked Overworld/Nether coordinate */
 export const BookmarkValueSchema = v.object({
     x: BlockXZ,
     y: BlockY,
@@ -86,6 +94,7 @@ export const BookmarkValueSchema = v.object({
     color: v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/u)),
     addedAt: v.pipe(Integer, v.minValue(1)),
     disabled: v.optional(v.boolean()),
+    linked: v.optional(BookmarkLinkedSchema),
 });
 
 export type TradeSnapshot = v.InferOutput<typeof TradeSnapshotSchema>;

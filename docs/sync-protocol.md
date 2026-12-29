@@ -166,7 +166,7 @@ would put too many entries in a collection, is refused whole.
 | [`progress`](sync-protocol/examples/value-progress.json) | trade key | `true`: ticked off, so bought: the server deletes it with the cart entry (see "Tick off stops"). Not ticked off: no entry | 60 |
 | [`watchlist`](sync-protocol/examples/value-watchlist.json) | lowercase item name | `{ addedAt, alert? }` | 500 |
 | `hidden` | [`owner:<lowercase name>`](sync-protocol/examples/value-hidden-owner.json) or [`shop:<x,y,z,world>`](sync-protocol/examples/value-hidden-shop.json) | `{ owner, name?, place? }` | 500 |
-| [`bookmarks`](sync-protocol/examples/value-bookmarks.json) | opaque id | `{ x, y, z, world, label?, color, addedAt, disabled? }`: personal bookmark; `color` is `#rrggbb`, `disabled: true` hides it on the map and in-game while keeping it | 500 |
+| [`bookmarks`](sync-protocol/examples/value-bookmarks.json) | opaque id | `{ x, y, z, world, label?, color, addedAt, disabled?, linked?: { x, y, z, world } }`: personal bookmark; `color` is `#rrggbb`, `disabled: true` hides it on the map and in-game while keeping it, `linked` optionally pairs an Overworld/Nether portal coordinate | 500 |
 | `prefs` | [`player`](sync-protocol/examples/value-prefs-player.json), [`flipAlerts`](sync-protocol/examples/value-prefs-flip-alerts.json) | player name (≤ 32); `true` (off: no entry) | 2 |
 
 Keys are at most 200 characters, values at most 1 kB of JSON (the route's 12 kB: it lists every cart key). A trade key is

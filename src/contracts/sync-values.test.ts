@@ -57,13 +57,14 @@ describe('parseValue', () => {
         expect(parseValue('watchlist', 'beacon', { addedAt: 5, colour: 'red' })).toEqual({ addedAt: 5 });
     });
 
-    test('a bookmark holds block coordinates, a valid world, hex color, time added, and optional label and disabled flag', () => {
-        const valid = { x: 120, y: 64, z: -340, world: 'overworld', label: 'Base', color: '#38f2a8', addedAt: 1, disabled: true };
+    test('a bookmark holds block coordinates, a valid world, hex color, time added, and optional label, disabled flag, and linked Overworld/Nether coord', () => {
+        const valid = { x: 120, y: 64, z: -340, world: 'overworld', label: 'Base', color: '#38f2a8', addedAt: 1, disabled: true, linked: { x: 15, y: 128, z: -43, world: 'the_nether' } };
         expect(parseValue('bookmarks', 'bm_1', valid)).toEqual(valid);
         expect(parseValue('bookmarks', 'bm_2', { x: 0, y: -64, z: 0, world: 'the_nether', color: '#ff55aa', addedAt: 5 })).toEqual({ x: 0, y: -64, z: 0, world: 'the_nether', color: '#ff55aa', addedAt: 5 });
         expect(parseValue('bookmarks', 'bm_bad_world', { ...valid, world: 'mars' })).toBeUndefined();
         expect(parseValue('bookmarks', 'bm_bad_color', { ...valid, color: 'red' })).toBeUndefined();
         expect(parseValue('bookmarks', 'bm_bad_y', { ...valid, y: 400 })).toBeUndefined();
+        expect(parseValue('bookmarks', 'bm_bad_linked_world', { ...valid, linked: { x: 1, y: 64, z: 1, world: 'the_end' } })).toBeUndefined();
         expect(parseValue('bookmarks', 'bm_long_label', { ...valid, label: 'a'.repeat(SYNC_LIMITS.MAX_BOOKMARK_LABEL_CHARS + 1) })).toBeUndefined();
     });
 });

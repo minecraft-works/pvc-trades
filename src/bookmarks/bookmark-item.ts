@@ -7,6 +7,17 @@
 
 import type { WorldId } from '../contracts/primitives.js';
 
+/** Worlds that can hold a linked portal coordinate */
+export type LinkedWorldId = 'overworld' | 'the_nether';
+
+/** Optional linked coordinate in the opposite dimension (Overworld ↔ Nether) */
+export interface BookmarkLinked {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly world: LinkedWorldId;
+}
+
 /** A saved personal bookmark */
 export interface BookmarkItem {
     /** Opaque stable identifier (sync key) */
@@ -23,6 +34,8 @@ export interface BookmarkItem {
     readonly addedAt: number;
     /** Managed on the web: when true, hidden from map and in-game HUD while kept in the list */
     readonly disabled?: boolean | undefined;
+    /** Optional linked coordinate in the opposite dimension (Overworld ↔ Nether) */
+    readonly linked?: BookmarkLinked | undefined;
 }
 
 /** Input for creating a new bookmark (id, addedAt and color optional) */
@@ -34,6 +47,7 @@ export interface BookmarkInput {
     readonly label?: string | undefined;
     readonly color?: string | undefined;
     readonly disabled?: boolean | undefined;
+    readonly linked?: BookmarkLinked | undefined;
 }
 
 /** Prefill values when opening the Bookmarks dialog from a map right-click */
@@ -154,4 +168,51 @@ export function bookmarkDisplayLabel(bookmark: Pick<BookmarkItem, 'label' | 'x' 
  */
 export function isBookmarkEnabled(bookmark: Pick<BookmarkItem, 'disabled'>): boolean {
     return bookmark.disabled !== true;
+}
+
+/**
+ * The opposite dimension that can be linked to `world` (Overworld ↔ Nether; End has none)
+ * @param world - Primary dimension id
+ * @returns Opposite dimension id, or undefined for the End
+ */
+export function linkedWorldFor(world: WorldId): LinkedWorldId | undefined {
+    if (world === 'overworld') { return 'the_nether'; }
+    if (world === 'the_nether') { return 'overworld'; }
+    return undefined;
+}
+
+/**
+ * Ideal Nether/Overworld portal coordinate (÷8 / ×8) for prefilling a linked coordinate
+ * @param x - Primary block X
+ * @param y - Primary block Y
+ * @param z - Primary block Z
+ * @param world - Primary dimension id
+ * @returns Suggested linked coordinate, or undefined for the End
+ */
+export function idealLinkedCoords(x: number, y: number, z: number, world: WorldId): BookmarkLinked | undefined {
+    const target = linkedWorldFor(world);
+    if (!target) { return undefined; }
+    if (target === 'the_nether') {
+        return { x: Math.round(x / NETHER_SCALE), y: Math.round(y), z: Math.round(z / NETHER_SCALE), world: target };
+    }
+    return { x: Math.round(x * NETHER_SCALE), y: Math.round(y), z: Math.round(z * NETHER_SCALE), world: target };
+}
+
+/**
+ * Resolve a bookmark's coordinates in `worldId` (primary or optional linked portal coordinate)
+ * @param bookmark - Bookmark item
+ * @param worldId - Viewed dimension id
+ * @returns Coordinates in `worldId` with `isLinked` flag, or undefined if absent in that world
+ */
+export function bookmarkCoordsInWorld(
+    bookmark: Pick<BookmarkItem, 'x' | 'y' | 'z' | 'world' | 'linked'>,
+    worldId: string,
+): { readonly x: number; readonly y: number; readonly z: number; readonly world: WorldId; readonly isLinked: boolean } | undefined {
+    if (bookmark.world === worldId) {
+        return { x: bookmark.x, y: bookmark.y, z: bookmark.z, world: bookmark.world, isLinked: false };
+    }
+    if (bookmark.linked?.world === worldId) {
+        return { x: bookmark.linked.x, y: bookmark.linked.y, z: bookmark.linked.z, world: bookmark.linked.world, isLinked: true };
+    }
+    return undefined;
 }

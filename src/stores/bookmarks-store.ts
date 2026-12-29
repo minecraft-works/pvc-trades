@@ -11,8 +11,10 @@
 import {
     type BookmarkInput,
     type BookmarkItem,
+    type BookmarkLinked,
     colorForCoords,
     createBookmarkId,
+    linkedWorldFor,
     normalizeBookmarkColor,
 } from '../bookmarks/bookmark-item.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
@@ -27,6 +29,14 @@ const MAX_LABEL = 80;
 
 const isWorldId = (input: unknown): WorldId | undefined => (typeof input === 'string' && WORLD_SET.has(input) ? (input as WorldId) : undefined);
 
+/** Guard for an optional linked coordinate */
+const BookmarkLinkedGuard = g.looseObject({
+    x: g.number,
+    y: g.number,
+    z: g.number,
+    world: g.nonEmptyString,
+});
+
 /** Guard for one persisted bookmark entry */
 const BookmarkItemGuard = g.looseObject({
     id: g.nonEmptyString,
@@ -38,7 +48,25 @@ const BookmarkItemGuard = g.looseObject({
     color: g.nonEmptyString,
     addedAt: g.positiveInteger,
     disabled: g.optional(g.boolean),
+    linked: g.optional(BookmarkLinkedGuard),
 });
+
+/**
+ * Validate an optional linked coordinate against the bookmark's primary world
+ * @param raw - Candidate linked object
+ * @param primaryWorld - Primary dimension id
+ * @returns Clean linked coordinate, or undefined when absent/invalid
+ */
+function toValidLinked(raw: unknown, primaryWorld: WorldId): BookmarkLinked | undefined {
+    const expectedWorld = linkedWorldFor(primaryWorld);
+    if (!expectedWorld) { return undefined; }
+    const parsed = g.validate(BookmarkLinkedGuard, raw);
+    if (parsed?.world !== expectedWorld) { return undefined; }
+    const x = Math.round(parsed.x);
+    const y = Math.round(parsed.y);
+    const z = Math.round(parsed.z);
+    return isValidBlockCoords(x, y, z) ? { x, y, z, world: expectedWorld } : undefined;
+}
 
 /**
  * Whether integer block coordinates lie within Minecraft's world bounds
@@ -68,10 +96,12 @@ function toValidBookmark(raw: unknown): BookmarkItem | undefined {
     const z = Math.round(item.z);
     if (!world || color === undefined || !isValidBlockCoords(x, y, z)) { return undefined; }
     const trimmed = item.label?.trim().slice(0, MAX_LABEL);
+    const linked = toValidLinked(item.linked, world);
     return {
         id: item.id, x, y, z, world, color, addedAt: item.addedAt,
         ...(trimmed !== undefined && trimmed.length > 0 && { label: trimmed }),
         ...(item.disabled === true && { disabled: true }),
+        ...(linked !== undefined && { linked }),
     };
 }
 
@@ -84,19 +114,23 @@ const roundOr = (value: number | undefined, fallback: number): number => (value 
  * @returns Updated bookmark
  */
 function mergeBookmarkChanges(existing: BookmarkItem, changes: Partial<Omit<BookmarkItem, 'id' | 'addedAt'>>): BookmarkItem {
+    const nextWorld = changes.world ?? existing.world;
     const nextLabel = 'label' in changes ? changes.label?.trim().slice(0, MAX_LABEL) : existing.label;
     const nextColor = changes.color === undefined ? existing.color : (normalizeBookmarkColor(changes.color) ?? existing.color);
     const nextDisabled = 'disabled' in changes ? changes.disabled === true : existing.disabled === true;
+    const rawLinked = 'linked' in changes ? changes.linked : existing.linked;
+    const nextLinked = toValidLinked(rawLinked, nextWorld);
     return {
         id: existing.id,
         x: roundOr(changes.x, existing.x),
         y: roundOr(changes.y, existing.y),
         z: roundOr(changes.z, existing.z),
-        world: changes.world ?? existing.world,
+        world: nextWorld,
         color: nextColor,
         addedAt: existing.addedAt,
         ...(nextLabel !== undefined && nextLabel.length > 0 && { label: nextLabel }),
         ...(nextDisabled && { disabled: true }),
+        ...(nextLinked !== undefined && { linked: nextLinked }),
     };
 }
 
@@ -147,6 +181,7 @@ export class BookmarksStore {
         const requestedColor = input.color === undefined ? undefined : normalizeBookmarkColor(input.color);
         const color = requestedColor ?? colorForCoords(x, z, input.world);
         const trimmed = input.label?.trim().slice(0, MAX_LABEL);
+        const linked = toValidLinked(input.linked, input.world);
         const item: BookmarkItem = {
             id,
             x,
@@ -157,6 +192,7 @@ export class BookmarksStore {
             addedAt: Date.now(),
             ...(trimmed !== undefined && trimmed.length > 0 && { label: trimmed }),
             ...(input.disabled === true && { disabled: true }),
+            ...(linked !== undefined && { linked }),
         };
         this._items.set(id, item);
         this._save();

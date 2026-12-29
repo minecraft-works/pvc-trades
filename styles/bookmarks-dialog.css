@@ -111,6 +111,63 @@
     color: var(--color-danger, #ff6b6b);
 }
 
+.bookmark-linked-toggle-row {
+    display: flex;
+    align-items: center;
+}
+
+.bookmark-link-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    background: transparent;
+    border: 1px dashed var(--color-border);
+    border-radius: 4px;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.bookmark-link-toggle:hover {
+    color: var(--color-text);
+    border-color: var(--color-accent);
+}
+
+.bookmark-link-toggle .icon,
+.bookmark-linked-world .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.bookmark-linked-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.bookmark-linked-world {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+}
+
+.bookmark-linked-calc {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.bookmark-row-linked-sep {
+    opacity: 0.55;
+    margin: 0 2px;
+}
+
 .bookmarks-empty {
     padding: 16px 8px 8px;
     text-align: center;

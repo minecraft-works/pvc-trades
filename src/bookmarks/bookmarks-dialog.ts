@@ -2,10 +2,8 @@
  * Personal Bookmarks Dialog
  *
  * Lazy-loaded modal (`#bookmarks-dialog`) for managing personal bookmarks:
- * - Compact Add / Edit form (one line on desktop; 2-row grid on mobile with
- *   colour + label on row 1, world toggle + X/Y/Z on row 2, and submit button
- *   spanning both rows on the right)
- * - Icon-only dimension toggle (Overworld → Nether → End), matching the map
+ * - Compact Add / Edit form (`bookmark-form-view.ts`) with optional linked
+ *   Overworld ↔ Nether portal coordinates
  * - Automatic geometric emissive colour derived from coordinates
  * - List of all bookmarks with enable/disable toggle, Show on map, Edit, Copy,
  *   and Delete with Undo.
@@ -16,15 +14,26 @@
 import { html, type TemplateResult } from 'lit-html';
 
 import { DIALOG_IDS } from '../constants/selectors.js';
-import type { WorldId } from '../contracts/primitives.js';
 import { copyText } from '../dialogs/copy-dialog.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { getWorldDisplayName } from '../map/worlds.js';
 import { icon } from '../rendering/icons.js';
-import { extraIcon, type ExtraIconName } from '../rendering/icons-extra.js';
+import { extraIcon } from '../rendering/icons-extra.js';
 import { renderTemplate } from '../rendering/render.js';
 import { showToast } from '../rendering/toast.js';
 import type { BookmarksStore } from '../stores/bookmarks-store.js';
+import {
+    editFormFor,
+    type FormHandlers,
+    type FormState,
+    formTemplate,
+    freshForm,
+    nextWorld,
+    validateForm,
+    withAutoColor,
+    withCalculatedLinked,
+    WORLD_ICONS,
+} from './bookmark-form-view.js';
 import {
     bookmarkDisplayLabel,
     type BookmarkDraft,
@@ -32,17 +41,6 @@ import {
     colorForCoords,
     isBookmarkEnabled,
 } from './bookmark-item.js';
-
-const WORLD_CYCLE: readonly WorldId[] = ['overworld', 'the_nether', 'the_end'];
-const WORLD_ICONS: Readonly<Record<WorldId, ExtraIconName>> = {
-    overworld: 'worldOverworld',
-    the_nether: 'worldNether',
-    the_end: 'worldEnd',
-};
-
-const WORLD_BORDER = 30_000_000;
-const MIN_Y = -64;
-const MAX_Y = 320;
 
 /** Dependencies for {@link createBookmarksDialog} */
 export interface BookmarksDialogDeps {
@@ -57,30 +55,6 @@ export interface BookmarksDialog {
     readonly openAt: (id: string) => void;
 }
 
-type FormField = 'label' | 'x' | 'y' | 'z';
-
-/** Mutable form state for the top Add / Edit form */
-interface FormState {
-    /** Existing bookmark id when editing; undefined when adding */
-    editingId: string | undefined;
-    /** True when opened from a map right-click: hide the list and close on Add */
-    fromMap: boolean;
-    label: string;
-    world: WorldId;
-    x: string;
-    y: string;
-    z: string;
-    color: string;
-    error: string;
-}
-
-interface FormHandlers {
-    readonly onInput: (field: FormField, value: string) => void;
-    readonly onToggleWorld: () => void;
-    readonly onSubmit: (event: SubmitEvent) => void;
-    readonly onCancel: () => void;
-}
-
 interface RowActions {
     readonly onToggleEnabled: (item: BookmarkItem) => void;
     readonly onShowOnMap: (item: BookmarkItem) => void;
@@ -91,124 +65,6 @@ interface RowActions {
 
 const dialogElement = (): HTMLDialogElement | null => document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.BOOKMARKS}`);
 const bodyElement = (): HTMLElement | null => document.querySelector<HTMLElement>('#bookmarks-content');
-const inputValue = (event: Event): string => (event.currentTarget instanceof HTMLInputElement ? event.currentTarget.value : '');
-
-/**
- * Next world in the Overworld → Nether → End cycle
- * @param current - Current world id
- * @returns Next world id
- */
-function nextWorld(current: WorldId): WorldId {
-    const index = WORLD_CYCLE.indexOf(current);
-    return WORLD_CYCLE[(index + 1) % WORLD_CYCLE.length] ?? 'overworld';
-}
-
-/**
- * Parse a required integer coordinate within bounds
- * @param raw - Input text
- * @param min - Minimum inclusive
- * @param max - Maximum inclusive
- * @returns Integer value, or undefined if invalid
- */
-function parseIntCoord(raw: string, min: number, max: number): number | undefined {
-    const trimmed = raw.trim();
-    if (trimmed === '' || !/^-?\d+$/u.test(trimmed)) { return undefined; }
-    const value = Number.parseInt(trimmed, 10);
-    return Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined;
-}
-
-/**
- * Validate the current form state into coordinates or an error message
- * @param form - Current form values
- * @returns Error string or validated coordinates
- */
-function validateForm(form: Readonly<FormState>): string | { readonly x: number; readonly y: number; readonly z: number } {
-    const x = parseIntCoord(form.x, -WORLD_BORDER, WORLD_BORDER);
-    if (x === undefined) { return 'Enter a valid whole number for X.'; }
-    const y = parseIntCoord(form.y, MIN_Y, MAX_Y);
-    if (y === undefined) { return `Enter a whole number for Y (${String(MIN_Y)} to ${String(MAX_Y)}).`; }
-    const z = parseIntCoord(form.z, -WORLD_BORDER, WORLD_BORDER);
-    if (z === undefined) { return 'Enter a valid whole number for Z.'; }
-    return { x, y, z };
-}
-
-const DEFAULT_WEB_Y = 128;
-
-/**
- * Fresh form state for adding a bookmark
- * @param draft - Optional prefilled coordinates from the map
- * @returns Initial form state
- */
-function freshForm(draft?: BookmarkDraft): FormState {
-    const world = draft?.world ?? 'overworld';
-    const x = draft === undefined ? 0 : Math.round(draft.x);
-    const z = draft === undefined ? 0 : Math.round(draft.z);
-    return {
-        world,
-        editingId: undefined,
-        fromMap: draft !== undefined,
-        label: draft?.label ?? '',
-        x: draft === undefined ? '' : String(x),
-        y: String(draft?.y === undefined ? DEFAULT_WEB_Y : Math.round(draft.y)),
-        z: draft === undefined ? '' : String(z),
-        color: colorForCoords(x, z, world),
-        error: '',
-    };
-}
-
-/**
- * Recompute automatic geometric colour from form coordinates
- * @param form - Updated form state
- * @returns Form state with refreshed colour
- */
-function withAutoColor(form: FormState): FormState {
-    const x = parseIntCoord(form.x, -WORLD_BORDER, WORLD_BORDER);
-    const z = parseIntCoord(form.z, -WORLD_BORDER, WORLD_BORDER);
-    if (x === undefined || z === undefined) { return form; }
-    return { ...form, color: colorForCoords(x, z, form.world) };
-}
-
-/**
- * Render the Add / Edit bookmark form
- * @param form - Current form state
- * @param handlers - Form event handlers
- * @returns Template
- */
-function formTemplate(form: Readonly<FormState>, handlers: FormHandlers): TemplateResult {
-    const isEditing = form.editingId !== undefined;
-    const worldName = getWorldDisplayName(form.world);
-    const nextName = getWorldDisplayName(nextWorld(form.world));
-    const worldTitle = `${worldName} — click to switch to ${nextName}`;
-    const swatchStyle = `--bm-color: ${form.color}`;
-    return html`
-        <form class="bookmark-form" @submit=${handlers.onSubmit} novalidate>
-            <div class="bookmark-form-grid">
-                <div class="bookmark-label-group">
-                    <span id="bookmark-color-preview" class="bookmark-swatch" style=${swatchStyle} aria-hidden="true"></span>
-                    <input id="bookmark-label-input" type="text" class="dialog-input bookmark-label-input" maxlength="80"
-                        placeholder="Label (optional)" aria-label="Bookmark label"
-                        .value=${form.label} @input=${(event: Event) => { handlers.onInput('label', inputValue(event)); }}>
-                </div>
-                <div class="bookmark-coords-group">
-                    <button id="bookmark-world-toggle" type="button" class="icon-button bookmark-world-toggle"
-                        data-world=${form.world} title=${worldTitle} aria-label=${worldTitle}
-                        @click=${handlers.onToggleWorld}>${extraIcon(WORLD_ICONS[form.world])}</button>
-                    <input id="bookmark-x-input" type="number" step="1" class="dialog-input bookmark-coord-input" required
-                        placeholder="X" aria-label="X coordinate" .value=${form.x} @input=${(event: Event) => { handlers.onInput('x', inputValue(event)); }}>
-                    <input id="bookmark-y-input" type="number" step="1" min=${MIN_Y} max=${MAX_Y} class="dialog-input bookmark-coord-input bookmark-coord-y" required
-                        placeholder="Y" aria-label="Y coordinate" .value=${form.y} @input=${(event: Event) => { handlers.onInput('y', inputValue(event)); }}>
-                    <input id="bookmark-z-input" type="number" step="1" class="dialog-input bookmark-coord-input" required
-                        placeholder="Z" aria-label="Z coordinate" .value=${form.z} @input=${(event: Event) => { handlers.onInput('z', inputValue(event)); }}>
-                </div>
-                <div class="bookmark-submit-group">
-                    <button type="submit" class="dialog-button dialog-button--primary bookmark-submit-btn" aria-label=${isEditing ? 'Save bookmark' : 'Add bookmark'}>${isEditing ? 'Save' : 'Add'}</button>
-                    ${isEditing ? html`<button type="button" class="dialog-button" @click=${handlers.onCancel}>Cancel</button>` : ''}
-                </div>
-            </div>
-            ${form.error ? html`<p class="bookmark-form-error" role="alert">${form.error}</p>` : ''}
-        </form>
-    `;
-}
 
 /**
  * Render one bookmark row in the list
@@ -221,6 +77,7 @@ function rowTemplate(item: BookmarkItem, editingId: string | undefined, actions:
     const enabled = isBookmarkEnabled(item);
     const title = bookmarkDisplayLabel(item);
     const coords = `${String(item.x)}, ${String(item.y)}, ${String(item.z)}`;
+    const linked = item.linked;
     const isEditing = editingId === item.id;
     const swatchStyle = `--bm-color: ${item.color}`;
     return html`
@@ -232,7 +89,10 @@ function rowTemplate(item: BookmarkItem, editingId: string | undefined, actions:
             <span class="bookmark-swatch" style=${swatchStyle} aria-hidden="true"></span>
             <div class="bookmark-row-info">
                 <span class="bookmark-row-label">${title}</span>
-                <span class="bookmark-row-coords" title=${getWorldDisplayName(item.world)}>${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span></span>
+                <span class="bookmark-row-coords" title=${getWorldDisplayName(item.world)}>
+                    ${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span>
+                    ${linked ? html`<span class="bookmark-row-linked-sep" aria-hidden="true">·</span>${extraIcon(WORLD_ICONS[linked.world])}<span>${String(linked.x)}, ${String(linked.y)}, ${String(linked.z)}</span>` : ''}
+                </span>
             </div>
             <div class="bookmark-row-actions">
                 <button type="button" class="icon-button" title="Show on map" aria-label=${`Show ${title} on map`}
@@ -283,14 +143,14 @@ function copyBookmarkCoords(item: BookmarkItem): void {
  * @returns Error message on invalid coordinates, or undefined on success
  */
 function saveForm(store: BookmarksStore, form: Readonly<FormState>): string | undefined {
-    const coords = validateForm(form);
-    if (typeof coords === 'string') { return coords; }
-    const { x, y, z } = coords;
+    const validated = validateForm(form);
+    if (typeof validated === 'string') { return validated; }
+    const { x, y, z, linked } = validated;
     const color = colorForCoords(x, z, form.world);
     if (form.editingId === undefined) {
-        store.add({ x, y, z, color, world: form.world, label: form.label });
+        store.add({ x, y, z, color, linked, world: form.world, label: form.label });
     } else {
-        store.update(form.editingId, { x, y, z, color, world: form.world, label: form.label });
+        store.update(form.editingId, { x, y, z, color, linked, world: form.world, label: form.label });
     }
     return undefined;
 }
@@ -325,7 +185,10 @@ export function createBookmarksDialog(deps: BookmarksDialogDeps): BookmarksDialo
                 document.querySelector<HTMLElement>('#bookmark-color-preview')?.style.setProperty('--bm-color', form.color);
             }
         },
-        onToggleWorld: () => { form = withAutoColor({ ...form, world: nextWorld(form.world), error: '' }); render(); },
+        onToggleWorld: () => { form = withAutoColor({ ...form, world: nextWorld(form.world), showLinked: false, linkedX: '', linkedZ: '', error: '' }); render(); },
+        onShowLinked: () => { form = { ...form, showLinked: true, error: '' }; render(); document.querySelector<HTMLInputElement>('#bookmark-linked-x-input')?.focus(); },
+        onCalcLinked: () => { form = withCalculatedLinked(form); render(); },
+        onRemoveLinked: () => { form = { ...form, showLinked: false, linkedX: '', linkedZ: '', error: '' }; render(); },
         onSubmit: (event) => { event.preventDefault(); submitForm(); },
         onCancel: () => { form = freshForm(); render(); },
     };
@@ -347,7 +210,7 @@ export function createBookmarksDialog(deps: BookmarksDialogDeps): BookmarksDialo
     }
 
     function startEdit(item: BookmarkItem): void {
-        form = { editingId: item.id, fromMap: false, label: item.label ?? '', world: item.world, x: String(item.x), y: String(item.y), z: String(item.z), color: colorForCoords(item.x, item.z, item.world), error: '' };
+        form = editFormFor(item);
         render();
         document.querySelector<HTMLInputElement>('#bookmark-label-input')?.focus();
     }
