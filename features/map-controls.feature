@@ -194,6 +194,14 @@ Feature: Map players, fullscreen, coordinates and context menu
     Then the context menu should be visible
     And the context menu should offer "Copy shop location"
 
+  @map @context-menu @touch
+  Scenario: On a phone multi-touch pinch-holding the map does not open the context menu
+    Given the screen is a phone's, 390 pixels wide
+    And the app is loaded with mock shop data
+    When I tap the "Map" tab
+    And I multi-touch hold the center of the map
+    Then the context menu should be closed
+
   @map @context-menu @error
   Scenario: When the browser refuses to copy, the map context menu opens the copy dialog
     Given the app is loaded with mock shop data

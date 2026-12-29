@@ -206,58 +206,97 @@ function resolveTarget(options: MapControlsOptions, target: EventTarget | null, 
 }
 
 /**
- * Bind right-click and touch long-press context menu on the map
+ * Whether an event target lies inside the map container or on a player marker
+ * @param container - Map container element
+ * @param target - DOM event target
+ * @returns True when the target belongs to the map
+ */
+function isInMap(container: HTMLElement, target: EventTarget | null): boolean {
+    return target instanceof Node && (container.contains(target) || (target instanceof Element && target.closest('[data-player]') !== null));
+}
+
+/**
+ * Bind right-click and stable single-touch long-press context menu on the map.
+ * Cancels and suppresses long-press during multi-touch, panning, zooming, or finger movement.
  * @param options - Map controls options
  */
 function setupContextMenu(options: MapControlsOptions): void {
     const { map, dialog, container, signal } = options;
     const scope = options.pane ?? dialog;
+    const activeTouches = new Set<number>();
     let longPressTimer: ReturnType<typeof setTimeout> | undefined;
+    let trackedPointer: number | undefined;
     let start: MenuPosition = { x: 0, y: 0 };
     let longPressed = false;
+    let gestureRejected = false;
+
     const cancelLongPress = (): void => {
         clearTimeout(longPressTimer);
         longPressTimer = undefined;
     };
-
+    const rejectGesture = (): void => {
+        gestureRejected = true;
+        trackedPointer = undefined;
+        cancelLongPress();
+    };
     const openAt = (target: EventTarget | null, position: MenuPosition): void => {
         options.onBeforeOpenMenu?.();
         openMapContextMenu(dialog, container, resolveTarget(options, target, position), position);
     };
 
     scope.addEventListener('contextmenu', (event) => {
-        if (event.defaultPrevented) { return; }
-        const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
-        if (!inMap) { return; }
+        if (event.defaultPrevented || !isInMap(container, event.target)) { return; }
         event.preventDefault();
-        if (longPressed) { return; }
+        if (longPressed || gestureRejected || activeTouches.size > 1) { return; }
         if (longPressTimer) { cancelLongPress(); longPressed = true; }
         openAt(event.target, { x: event.clientX, y: event.clientY });
     }, { signal });
 
     scope.addEventListener('pointerdown', (event) => {
+        if (event.pointerType !== 'touch') {
+            longPressed = false;
+            gestureRejected = false;
+            return;
+        }
+        activeTouches.add(event.pointerId);
+        if (activeTouches.size > 1 || gestureRejected) { rejectGesture(); return; }
         longPressed = false;
-        if (event.pointerType !== 'touch') { return; }
-        const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
-        if (!inMap) { return; }
+        if (!isInMap(container, event.target)) { return; }
         const pressedTarget = event.target;
+        trackedPointer = event.pointerId;
         start = { x: event.clientX, y: event.clientY };
         longPressTimer = setTimeout(() => {
+            if (gestureRejected || activeTouches.size !== 1 || trackedPointer !== event.pointerId) { return; }
+            longPressTimer = undefined;
             longPressed = true;
             openAt(pressedTarget, start);
         }, CONTEXT_MENU.LONG_PRESS_MS);
     }, { capture: true, signal });
 
+    scope.addEventListener('touchstart', (event) => {
+        if (event.touches.length > 1) { rejectGesture(); }
+    }, { capture: true, passive: true, signal });
+
     scope.addEventListener('pointermove', (event) => {
-        if (longPressTimer && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CONTEXT_MENU.LONG_PRESS_TOLERANCE_PX) {
-            cancelLongPress();
+        if (event.pointerType !== 'touch' || event.pointerId !== trackedPointer || !longPressTimer) { return; }
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CONTEXT_MENU.LONG_PRESS_TOLERANCE_PX) {
+            rejectGesture();
         }
     }, { capture: true, signal });
 
-    for (const type of ['pointerup', 'pointercancel']) {
-        scope.addEventListener(type, cancelLongPress, { capture: true, signal });
+    const onTouchEnd = (event: PointerEvent): void => {
+        if (event.pointerType !== 'touch') { return; }
+        activeTouches.delete(event.pointerId);
+        if (event.pointerId === trackedPointer) {
+            trackedPointer = undefined;
+            cancelLongPress();
+        }
+        if (activeTouches.size === 0) { gestureRejected = false; }
+    };
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+        scope.addEventListener(type, onTouchEnd, { capture: true, signal });
     }
-    map.on('movestart zoomstart', cancelLongPress);
+    map.on('dragstart movestart move zoomstart zoom', rejectGesture);
 }
 
 /**

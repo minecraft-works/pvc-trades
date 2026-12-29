@@ -244,6 +244,32 @@ Then('the copy dialog should show 2D map coordinates, selected', async ({ page }
         element.selectionStart === 0 && element.selectionEnd === element.value.length)).toBe(true);
 });
 
+When('I multi-touch hold the center of the map', async ({ page }) => {
+    const container = page.locator(MAP_CONTAINER);
+    await expect(container).toBeVisible();
+    const box = await container.boundingBox();
+    if (!box) { throw new Error('Map container has no bounding box'); }
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.locator(MAP_CONTAINER).evaluate((element, { x, y }) => {
+        element.dispatchEvent(new PointerEvent('pointerdown', {
+            bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: x - 20, clientY: y,
+        }));
+        element.dispatchEvent(new PointerEvent('pointerdown', {
+            bubbles: true, cancelable: true, pointerId: 2, pointerType: 'touch', clientX: x + 20, clientY: y,
+        }));
+    }, { x: cx, y: cy });
+    await page.evaluate(() => new Promise(resolve => { setTimeout(resolve, 650); }));
+    await page.locator(MAP_CONTAINER).evaluate((element, { x, y }) => {
+        element.dispatchEvent(new PointerEvent('pointerup', {
+            bubbles: true, cancelable: true, pointerId: 2, pointerType: 'touch', clientX: x + 20, clientY: y,
+        }));
+        element.dispatchEvent(new PointerEvent('pointerup', {
+            bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: x - 20, clientY: y,
+        }));
+    }, { x: cx, y: cy });
+});
+
 When('I choose {string} for the map view mode', async ({ page }, mode: string) => {
     const toggle = page.locator('#map-layers .map-layers-toggle');
     if (await toggle.getAttribute('aria-expanded') !== 'true') { await toggle.click(); }
