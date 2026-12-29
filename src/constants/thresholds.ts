@@ -80,6 +80,8 @@ export const RESULTS_MAP = {
     MAX_SHOP_TRADES: 5,
     /** Most zoom when fitting the shops into view */
     MAX_FIT_ZOOM: 1,
+    /** Widest zoom used by automatic fit (manual zoom can still go out to the world's full minZoom) */
+    AUTO_FIT_MIN_ZOOM: -5,
 } as const;
 
 /** The views over the search (ADR-058) */

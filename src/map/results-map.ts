@@ -268,8 +268,9 @@ export function openingCenter(spots: readonly Spot[], span: number, preferred: S
 export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, center: CenterTile): void {
     const toLatLng = (spot: Spot): L.LatLngLiteral => toLeafletCoordsRelative(spot.x, spot.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
     const size = map.getSize();
-    // Blocks across the map's shorter side at its widest zoom (CRS.Simple: 2^zoom pixels a block)
-    const widest = (Math.min(size.x, size.y) - 2 * FIT_PADDING_PX) / map.getZoomScale(map.getMinZoom(), 0);
+    // Blocks across the map's shorter side at the widest automatic fit zoom (manual zoom can still go out to minZoom)
+    const autoFitMinZoom = Math.max(map.getMinZoom(), RESULTS_MAP.AUTO_FIT_MIN_ZOOM);
+    const widest = (Math.min(size.x, size.y) - 2 * FIT_PADDING_PX) / map.getZoomScale(autoFitMinZoom, 0);
     const spots: Spot[] = spotsOf(view).filter(shop => getWorldId(shop.world) === worldId);
     const circle = circleIn(view, worldId);
     if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
@@ -280,7 +281,7 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
         // Places too far apart to show at once (a wall at spawn, another at the world border): the newest close up, the others a scroll away
         map.setView(toLatLng(newest), focusZoom(map), { animate: false });
     } else if (opening) {
-        map.setView(toLatLng(opening), map.getMinZoom(), { animate: false });
+        map.setView(toLatLng(opening), autoFitMinZoom, { animate: false });
     } else if (bounds.isValid()) {
         map.fitBounds(bounds, {
             paddingTopLeft: [FIT_PADDING_PX, FIT_PADDING_PX],

@@ -58,7 +58,7 @@ Feature: Views over one search
     And the app is open
     When I tap the first trade row
     Then the map dialog shows the row's shop in a modal
-    And the Map view zooms out as far as a desktop's: its longer side spans 38400 blocks
+    And the Map view zooms out as far as a desktop's: its shorter side spans 100000 blocks
     When I close the map dialog
     Then the trades show in the table
 
