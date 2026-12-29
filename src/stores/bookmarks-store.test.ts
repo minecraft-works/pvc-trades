@@ -74,4 +74,22 @@ describe('BookmarksStore', () => {
         expect(store.getAll().map(item => item.id)).toEqual(['bm_b', 'bm_a']);
         expect(store.getEnabled().map(item => item.id)).toEqual(['bm_a']);
     });
+
+    test('links an Overworld and Nether bookmark and unlinks them back into two', () => {
+        const ow = store.add({ x: 800, y: 64, z: -160, world: 'overworld', label: 'Base' });
+        const nether = store.add({ x: 96, y: 128, z: -20, world: 'the_nether', label: 'Hub' });
+
+        const merged = store.link(ow.id, nether.id);
+        expect(merged?.id).toBe(ow.id);
+        expect(merged?.label).toBe('Base / Hub');
+        expect(merged?.color).toBe(ow.color);
+        expect(merged?.linked).toEqual({ x: 96, y: 128, z: -20, world: 'the_nether' });
+        expect(store.getAll()).toHaveLength(1);
+
+        const split = store.unlink(ow.id);
+        expect(split?.primary.linked).toBeUndefined();
+        expect(split?.detached.world).toBe('the_nether');
+        expect(split?.detached.x).toBe(96);
+        expect(store.getAll()).toHaveLength(2);
+    });
 });

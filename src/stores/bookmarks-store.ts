@@ -14,8 +14,10 @@ import {
     type BookmarkLinked,
     colorForCoords,
     createBookmarkId,
+    linkBookmarks,
     linkedWorldFor,
     normalizeBookmarkColor,
+    unlinkBookmark,
 } from '../bookmarks/bookmark-item.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import type { WorldId } from '../contracts/primitives.js';
@@ -224,6 +226,45 @@ export class BookmarksStore {
         this._save();
         this._notifyChange();
         return updated;
+    }
+
+    /**
+     * Link an existing Overworld bookmark and Nether bookmark into one combined
+     * bookmark (keeps the Overworld colour and merges labels)
+     * @param firstId - First bookmark id
+     * @param secondId - Second bookmark id
+     * @returns Merged bookmark, or undefined if the pair cannot be linked
+     */
+    link(firstId: string, secondId: string): BookmarkItem | undefined {
+        const first = this._items.get(firstId);
+        const second = this._items.get(secondId);
+        if (!first || !second) { return undefined; }
+        const result = linkBookmarks(first, second);
+        if (!result) { return undefined; }
+        this._items.delete(result.removedId);
+        this._items.set(result.merged.id, result.merged);
+        this._save();
+        this._notifyChange();
+        return result.merged;
+    }
+
+    /**
+     * Break a bookmark's Overworld/Nether link back into two separate bookmarks
+     * @param id - Linked bookmark id
+     * @returns The primary and detached bookmarks, or undefined if not linked
+     */
+    unlink(id: string): { readonly primary: BookmarkItem; readonly detached: BookmarkItem } | undefined {
+        const existing = this._items.get(id);
+        if (!existing) { return undefined; }
+        let newId = createBookmarkId();
+        while (this._items.has(newId)) { newId = createBookmarkId(); }
+        const result = unlinkBookmark(existing, newId);
+        if (!result) { return undefined; }
+        this._items.set(result.primary.id, result.primary);
+        this._items.set(result.detached.id, result.detached);
+        this._save();
+        this._notifyChange();
+        return result;
     }
 
     /**

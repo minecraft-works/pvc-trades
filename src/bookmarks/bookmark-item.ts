@@ -216,3 +216,101 @@ export function bookmarkCoordsInWorld(
     }
     return undefined;
 }
+
+const MAX_MERGED_LABEL = 80;
+
+/**
+ * Merge two optional bookmark labels when linking an Overworld and Nether bookmark
+ * @param overworldLabel - Overworld bookmark's label
+ * @param netherLabel - Nether bookmark's label
+ * @returns Merged label, or undefined when both are empty
+ */
+export function mergeBookmarkLabels(overworldLabel: string | undefined, netherLabel: string | undefined): string | undefined {
+    const a = overworldLabel?.trim() ?? '';
+    const b = netherLabel?.trim() ?? '';
+    if (a === '' && b === '') { return undefined; }
+    if (a === '') { return b.slice(0, MAX_MERGED_LABEL); }
+    if (b === '' || a.toLowerCase() === b.toLowerCase()) { return a.slice(0, MAX_MERGED_LABEL); }
+    return `${a} / ${b}`.slice(0, MAX_MERGED_LABEL);
+}
+
+function orderOverworldNether(first: BookmarkItem, second: BookmarkItem): readonly [BookmarkItem, BookmarkItem] | undefined {
+    if (first.world === 'overworld' && second.world === 'the_nether') { return [first, second]; }
+    if (first.world === 'the_nether' && second.world === 'overworld') { return [second, first]; }
+    return undefined;
+}
+
+/**
+ * Link an Overworld bookmark and a Nether bookmark into one combined bookmark:
+ * keeps the Overworld bookmark's id, coordinates, and Overworld colour, stores
+ * the Nether bookmark's coordinates in `linked`, and merges their labels.
+ * @param first - First bookmark
+ * @param second - Second bookmark
+ * @returns Merged bookmark and the id of the consumed bookmark to remove, or undefined if not an Overworld+Nether pair
+ */
+export function linkBookmarks(
+    first: BookmarkItem,
+    second: BookmarkItem,
+): { readonly merged: BookmarkItem; readonly removedId: string } | undefined {
+    if (first.id === second.id || first.linked !== undefined || second.linked !== undefined) { return undefined; }
+    const pair = orderOverworldNether(first, second);
+    if (!pair) { return undefined; }
+    const [overworld, nether] = pair;
+    const label = mergeBookmarkLabels(overworld.label, nether.label);
+    const merged: BookmarkItem = {
+        id: overworld.id,
+        x: overworld.x,
+        y: overworld.y,
+        z: overworld.z,
+        world: 'overworld',
+        color: colorForCoords(overworld.x, overworld.z, 'overworld'),
+        addedAt: Math.max(overworld.addedAt, nether.addedAt),
+        ...(label !== undefined && { label }),
+        ...(overworld.disabled === true && nether.disabled === true && { disabled: true }),
+        linked: { x: nether.x, y: nether.y, z: nether.z, world: 'the_nether' },
+    };
+    return { merged, removedId: nether.id };
+}
+
+/**
+ * Split a linked bookmark back into two standalone bookmarks (primary + opposite world)
+ * @param item - Linked bookmark
+ * @param newId - Id for the newly split-off bookmark
+ * @returns The updated primary bookmark (without `linked`) and the split-off bookmark, or undefined if not linked
+ */
+export function unlinkBookmark(
+    item: BookmarkItem,
+    newId: string,
+): { readonly primary: BookmarkItem; readonly detached: BookmarkItem } | undefined {
+    if (!item.linked) { return undefined; }
+    const { linked, ...rest } = item;
+    const primary: BookmarkItem = { ...rest, color: colorForCoords(item.x, item.z, item.world) };
+    const detached: BookmarkItem = {
+        id: newId,
+        x: linked.x,
+        y: linked.y,
+        z: linked.z,
+        world: linked.world,
+        color: colorForCoords(linked.x, linked.z, linked.world),
+        addedAt: item.addedAt,
+        ...(item.label !== undefined && { label: item.label }),
+        ...(item.disabled === true && { disabled: true }),
+    };
+    return { primary, detached };
+}
+
+/**
+ * Unlinked bookmarks in the opposite dimension that can be linked with `source`,
+ * sorted closest-first to the ideal ÷8 / ×8 portal coordinates
+ * @param source - Bookmark being linked
+ * @param all - All bookmarks
+ * @returns Candidate bookmarks sorted by proximity
+ */
+export function linkableBookmarksFor(source: BookmarkItem, all: readonly BookmarkItem[]): readonly BookmarkItem[] {
+    const targetWorld = linkedWorldFor(source.world);
+    if (!targetWorld || source.linked !== undefined) { return []; }
+    const ideal = idealLinkedCoords(source.x, source.y, source.z, source.world);
+    const candidates = all.filter(item => item.id !== source.id && item.world === targetWorld && item.linked === undefined);
+    if (!ideal) { return candidates; }
+    return candidates.toSorted((a, b) => Math.hypot(a.x - ideal.x, a.z - ideal.z) - Math.hypot(b.x - ideal.x, b.z - ideal.z));
+}

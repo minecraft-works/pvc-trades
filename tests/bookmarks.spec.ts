@@ -73,10 +73,12 @@ test.describe('Personal bookmarks', () => {
         await expect(page.locator('.bookmark-row-label')).toHaveText('Iron farm');
         await expect(page.locator('#bookmarks-badge')).toHaveText('1');
 
-        // Edit label
+        // Edit label in place (top Add row stays untouched)
         await page.click('.bookmark-row button[title="Edit bookmark"]');
-        await page.fill('#bookmark-label-input', 'Gold farm');
-        await page.click('.bookmark-form button[type="submit"]');
+        await expect(page.locator('.bookmark-inline-edit')).toBeVisible();
+        expect(await page.inputValue('#bookmark-label-input')).toBe('');
+        await page.fill('.bookmark-inline-edit .bookmark-edit-label', 'Gold farm');
+        await page.click('.bookmark-inline-edit .bookmark-edit-save');
         await expect(page.locator('.bookmark-row-label')).toHaveText('Gold farm');
 
         // Disable (kept in list, dimmed)
@@ -90,28 +92,35 @@ test.describe('Personal bookmarks', () => {
         await expect(page.locator('.bookmark-row')).toHaveCount(1);
     });
 
-    test('links an optional Nether portal coordinate (with ÷8 helper) and renders the bookmark in both worlds on the map', async ({ page }) => {
+    test('links an existing Overworld bookmark with an existing Nether bookmark (merging labels, keeping Overworld colour), renders in both worlds, and unlinks cleanly', async ({ page }) => {
         await setupAdminShopDataMock(page);
         await page.goto('./');
         await expect(page.locator('.trade-row')).toHaveCount(5);
 
         await page.click('#open-bookmarks');
+        // Add Overworld bookmark
         await page.fill('#bookmark-label-input', 'Portal Base');
         await page.fill('#bookmark-x-input', '800');
         await page.fill('#bookmark-y-input', '64');
         await page.fill('#bookmark-z-input', '-160');
-
-        // Expand linked Nether portal row and calculate ÷8
-        await page.click('#bookmark-link-toggle');
-        await page.click('#bookmark-linked-calc');
-        expect(await page.inputValue('#bookmark-linked-x-input')).toBe('100');
-        expect(await page.inputValue('#bookmark-linked-z-input')).toBe('-20');
-        // Tweak portal to an offset location
-        await page.fill('#bookmark-linked-x-input', '96');
-        await page.fill('#bookmark-linked-y-input', '128');
         await page.click('.bookmark-form button[type="submit"]');
 
-        // Row shows both primary and linked coordinates
+        // Switch to Nether and add Nether bookmark (offset portal)
+        await page.click('#bookmark-world-toggle');
+        await page.fill('#bookmark-label-input', 'Hub');
+        await page.fill('#bookmark-x-input', '96');
+        await page.fill('#bookmark-y-input', '128');
+        await page.fill('#bookmark-z-input', '-20');
+        await page.click('.bookmark-form button[type="submit"]');
+        await expect(page.locator('.bookmark-row')).toHaveCount(2);
+
+        // Link Overworld bookmark with Nether bookmark via inline picker
+        await page.locator('.bookmark-row', { hasText: 'Portal Base' }).locator('.bookmark-link-btn').click();
+        await page.locator('.bookmark-link-option', { hasText: 'Hub' }).click();
+
+        // Merged into 1 bookmark with combined label and both coordinates
+        await expect(page.locator('.bookmark-row')).toHaveCount(1);
+        await expect(page.locator('.bookmark-row-label')).toHaveText('Portal Base / Hub');
         await expect(page.locator('.bookmark-row-coords')).toContainText('800, 64, -160');
         await expect(page.locator('.bookmark-row-coords')).toContainText('96, 128, -20');
         await page.keyboard.press('Escape');
@@ -122,8 +131,13 @@ test.describe('Personal bookmarks', () => {
         await page.click('#map-world-toggle');
         await expect(page.locator('#map-container .bookmark-map-marker')).toHaveCount(1);
         await page.locator('#map-container .bookmark-map-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toContainText('Portal Base');
+        await expect(page.locator('#map-shop-info')).toContainText('Portal Base / Hub');
         await expect(page.locator('#map-coords')).toContainText('Nether: 96, 128, -20');
+
+        // Break the link back into 2 standalone bookmarks
+        await page.click('#open-bookmarks');
+        await page.locator('.bookmark-unlink-btn').click();
+        await expect(page.locator('.bookmark-row')).toHaveCount(2);
     });
 
     test('right-clicking the map opens only the add form (Y=128), closes on Add, and renders on the map layer', async ({ page }) => {
