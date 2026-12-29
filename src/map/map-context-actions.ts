@@ -6,9 +6,11 @@
  * @module map/map-context-actions
  */
 
+import { WORLDS } from '../constants/game.js';
 import { describeLocation, formatAdvertisement, formatChatMessages, formatCoordinates } from '../trade-share.js';
+import { mapCoordsAcrossWorlds } from './dual-map-sync.js';
 import type { ResultShop } from './result-shops.js';
-import { getWorldDisplayName } from './worlds.js';
+import { getWorldDisplayName, getWorldId } from './worlds.js';
 
 /** What was right-clicked or long-pressed on the map */
 export type MapContextTarget =
@@ -19,10 +21,13 @@ export type MapContextTarget =
     | { readonly kind: 'place'; readonly title: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string }
     | { readonly kind: 'player'; readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string };
 
+/** Icon name for a map context-menu copy button */
+type MapCopyActionIcon = 'pin' | 'chat' | 'megaphone' | 'worldOverworld' | 'worldNether';
+
 /** One copy button shown in the map's context menu */
 export interface MapCopyAction {
     readonly kind: string;
-    readonly icon: 'pin' | 'chat' | 'megaphone';
+    readonly icon: MapCopyActionIcon;
     readonly caption: string;
     readonly label: string;
     readonly text: string;
@@ -37,6 +42,54 @@ export interface MapCopyAction {
  */
 export function formatCursorCoords(worldId: string, x: number, z: number): string {
     return `${getWorldDisplayName(worldId)}: ${String(Math.round(x))}, ${String(Math.round(z))}`;
+}
+
+/**
+ * Format both Overworld and Nether 2D coordinates together for split (Double) view
+ * @param worldId - World the pointer is currently over
+ * @param x - Minecraft X coordinate in `worldId`
+ * @param z - Minecraft Z coordinate in `worldId`
+ * @returns E.g. "Overworld: 800, -400 · Nether: 100, -50"
+ */
+export function formatDualCursorCoords(worldId: string, x: number, z: number): string {
+    const overworld = mapCoordsAcrossWorlds(x, z, worldId, WORLDS.OVERWORLD);
+    const nether = mapCoordsAcrossWorlds(x, z, worldId, WORLDS.NETHER);
+    return `Overworld: ${String(Math.round(overworld.x))}, ${String(Math.round(overworld.z))} · Nether: ${String(Math.round(nether.x))}, ${String(Math.round(nether.z))}`;
+}
+
+/**
+ * Build a 2D Overworld or Nether coordinate copy action from coordinates in `fromWorld`
+ * @param fromWorld - World of `(x, z)`
+ * @param targetWorld - Destination world (`overworld` or `the_nether`)
+ * @param x - Source X coordinate
+ * @param z - Source Z coordinate
+ * @returns Copy action for `targetWorld` 2D coordinates
+ */
+function worldCoordsAction(fromWorld: string, targetWorld: typeof WORLDS.OVERWORLD | typeof WORLDS.NETHER, x: number, z: number): MapCopyAction {
+    const mapped = mapCoordsAcrossWorlds(x, z, fromWorld, targetWorld);
+    const isNetherTarget = targetWorld === WORLDS.NETHER;
+    const name = isNetherTarget ? 'Nether' : 'Overworld';
+    return {
+        kind: `${name.toLowerCase()} location`,
+        icon: isNetherTarget ? 'worldNether' : 'worldOverworld',
+        caption: name,
+        label: `Copy ${name} location`,
+        text: `${String(Math.round(mapped.x))} ${String(Math.round(mapped.z))}`,
+    };
+}
+
+/**
+ * Optional counterpart-world copy action (Nether for Overworld targets, Overworld for Nether targets)
+ * @param world - Target's world
+ * @param x - Target X coordinate
+ * @param z - Target Z coordinate
+ * @returns Counterpart copy action array (empty for The End)
+ */
+function counterpartCoordsActions(world: string, x: number, z: number): readonly MapCopyAction[] {
+    const worldId = getWorldId(world);
+    if (worldId === WORLDS.OVERWORLD) { return [worldCoordsAction(worldId, WORLDS.NETHER, x, z)]; }
+    if (worldId === WORLDS.NETHER) { return [worldCoordsAction(worldId, WORLDS.OVERWORLD, x, z)]; }
+    return [];
 }
 
 /**
@@ -74,6 +127,13 @@ export function targetFromResultShop(shop: ResultShop): MapContextTarget {
 export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyAction[] {
     switch (target.kind) {
         case 'ground': {
+            const worldId = getWorldId(target.world);
+            if (worldId === WORLDS.OVERWORLD || worldId === WORLDS.NETHER) {
+                return [
+                    worldCoordsAction(worldId, WORLDS.OVERWORLD, target.x, target.z),
+                    worldCoordsAction(worldId, WORLDS.NETHER, target.x, target.z),
+                ];
+            }
             return [{
                 kind: 'location',
                 icon: 'pin',
@@ -91,33 +151,39 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
                 label: 'Copy shop location',
                 text: formatCoordinates(shop),
             };
+            const counterpart = counterpartCoordsActions(shop.world, shop.x, shop.z);
             if (shop.results.length > 0) {
                 return [
                     location,
+                    ...counterpart,
                     { kind: 'chat message', icon: 'chat', caption: 'Chat', label: 'Copy chat message', text: formatChatMessages(shop.results) },
                     { kind: 'advertisement', icon: 'megaphone', caption: 'Advert', label: 'Copy advertisement', text: formatAdvertisement(shop.results) },
                 ];
             }
             return [
                 location,
+                ...counterpart,
                 { kind: 'shop', icon: 'chat', caption: 'Shop', label: 'Copy shop', text: `${describeShopLabel(shop)} at ${describeLocation(shop)}` },
             ];
         }
         case 'art': {
             return [
                 { kind: 'art location', icon: 'pin', caption: 'Location', label: 'Copy art location', text: formatCoordinates(target) },
+                ...counterpartCoordsActions(target.world, target.x, target.z),
                 { kind: 'art', icon: 'chat', caption: 'Art', label: 'Copy art', text: `${target.title} at ${describeLocation(target)}` },
             ];
         }
         case 'collectable': {
             return [
                 { kind: 'collectable location', icon: 'pin', caption: 'Location', label: 'Copy collectable location', text: formatCoordinates(target) },
+                ...counterpartCoordsActions(target.world, target.x, target.z),
                 { kind: 'collectable', icon: 'chat', caption: 'Collectable', label: 'Copy collectable', text: `${target.title} at ${describeLocation(target)}` },
             ];
         }
         case 'place': {
             return [
                 { kind: 'place location', icon: 'pin', caption: 'Location', label: 'Copy place location', text: formatCoordinates(target) },
+                ...counterpartCoordsActions(target.world, target.x, target.z),
                 { kind: 'place', icon: 'chat', caption: 'Place', label: 'Copy place', text: `${target.title} at ${describeLocation(target)}` },
             ];
         }
@@ -125,6 +191,7 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
             const rounded = { x: Math.round(target.x), y: Math.round(target.y), z: Math.round(target.z), world: target.world };
             return [
                 { kind: 'player location', icon: 'pin', caption: 'Location', label: 'Copy player location', text: formatCoordinates(rounded) },
+                ...counterpartCoordsActions(target.world, target.x, target.z),
                 { kind: 'player', icon: 'chat', caption: 'Player', label: 'Copy player', text: `${target.name} at ${describeLocation(rounded)}` },
             ];
         }

@@ -17,7 +17,7 @@ import { createMenuPopup, type MenuPosition } from '../rendering/context-menu-po
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
-import { buildMapCopyActions, formatCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
+import { buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
 import { fromLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
 import type { ShopMapPlayers } from './shop-map-players.js';
@@ -161,11 +161,12 @@ function toBlockCoords(latLng: L.LatLng, center: CenterTile): { readonly x: numb
  * Show live cursor coordinates on mouse hover and tapped coordinates on touch
  * @param options - Map, coords element, world, center and restore callback
  */
-function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'coords' | 'worldId' | 'center' | 'restoreCoords'>): void {
-    const { map, coords, worldId, center, restoreCoords } = options;
+function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'coords' | 'worldId' | 'center' | 'restoreCoords'>): void {
+    const { map, dialog, coords, worldId, center, restoreCoords } = options;
     const showAt = (latLng: L.LatLng): void => {
         const { x, z } = toBlockCoords(latLng, center);
-        coords.textContent = formatCursorCoords(worldId, x, z);
+        const isDouble = dialog.classList.contains('map-dialog--double');
+        coords.textContent = isDouble ? formatDualCursorCoords(worldId, x, z) : formatCursorCoords(worldId, x, z);
         coords.classList.remove('hidden');
     };
     map.on('mousemove', (event: L.LeafletMouseEvent) => { showAt(event.latlng); });

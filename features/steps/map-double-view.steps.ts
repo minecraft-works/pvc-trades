@@ -73,6 +73,12 @@ When('I close the map layers menu', async ({ page }) => {
     await expect(page.locator('#map-layers-panel')).toBeHidden();
 });
 
+Then('the map bottom coords should show both Overworld and Nether coordinates', async ({ page }) => {
+    const coords = page.locator('#map-coords');
+    await expect(coords).toBeVisible();
+    await expect(coords).toHaveText(/^Overworld: -?\d+, -?\d+ · Nether: -?\d+, -?\d+$/u);
+});
+
 Then('the Overworld pane should show the shadow cursor', async ({ page }) => {
     await expect(page.locator('#map-pane-primary .map-shadow-cursor')).toBeVisible();
 });

@@ -108,13 +108,14 @@ Feature: Map players, fullscreen, coordinates and context menu
     Then the map bottom coords should show coordinates for "Overworld"
 
   @map @context-menu
-  Scenario: Right-clicking empty map ground copies the location
+  Scenario: Right-clicking empty map ground copies Overworld or Nether location
     Given the app is loaded with mock shop data
     When I open the results map
     And I right-click the center of the map
     Then the context menu should be visible
-    And the context menu should offer "Copy location"
-    When I choose "Copy location" from the context menu
+    And the context menu should offer "Copy Overworld location"
+    And the context menu should offer "Copy Nether location"
+    When I choose "Copy Nether location" from the context menu
     Then the clipboard should hold 2D map coordinates
 
   @map @context-menu
@@ -208,7 +209,7 @@ Feature: Map players, fullscreen, coordinates and context menu
     And the browser refuses to copy
     When I open the results map
     And I right-click the center of the map
-    And I choose "Copy location" from the context menu
+    And I choose "Copy Overworld location" from the context menu
     Then the context menu should be closed
     And the copy dialog should show 2D map coordinates, selected
 

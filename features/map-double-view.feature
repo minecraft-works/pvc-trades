@@ -26,15 +26,16 @@ Feature: Double map view and world-dependent max zoom-out
     And I close the map layers menu
     And I zoom the Overworld pane
     And I hover over the center of the Overworld pane
-    Then the map bottom coords should show coordinates for "Overworld"
+    Then the map bottom coords should show both Overworld and Nether coordinates
     And the Nether pane should show the shadow cursor
     When I hover over the center of the Nether pane
-    Then the map bottom coords should show coordinates for "Nether"
+    Then the map bottom coords should show both Overworld and Nether coordinates
     And the Overworld pane should show the shadow cursor
     When I right-click the center of the Nether pane
     Then the context menu should be visible
-    And the context menu should offer "Copy location"
-    When I choose "Copy location" from the context menu
+    And the context menu should offer "Copy Overworld location"
+    And the context menu should offer "Copy Nether location"
+    When I choose "Copy Overworld location" from the context menu
     Then the clipboard should hold 2D map coordinates
 
   @map @double-view
@@ -71,7 +72,7 @@ Feature: Double map view and world-dependent max zoom-out
     And I close the map layers menu
     Then the map should stack Overworld and Nether panes vertically
     When I tap the center of the Nether pane
-    Then the map bottom coords should show coordinates for "Nether"
+    Then the map bottom coords should show both Overworld and Nether coordinates
 
   @map @zoom
   Scenario: Overworld allows zooming out further than the Nether based on configured world span
