@@ -129,7 +129,7 @@ When('I show the shop of step {int} of flip {int} on the map', async ({ page }, 
 
 Then('one map opened, on that shop', async ({ page }) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
-    await expect(page.locator('#map-title')).toContainText(shopsShown.get(page) ?? '-');
+    await expect(page.locator('#map-shop-info')).toContainText(shopsShown.get(page) ?? '-');
     expect(await page.evaluate(() => (globalThis as unknown as { __pushes: number }).__pushes)).toBe(1);
 });
 

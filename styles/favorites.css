@@ -16,8 +16,9 @@
     color: var(--color-accent) !important;
 }
 
-/* Count of watched items on the ⭐ header button */
-.favorites-badge {
+/* Count of watched items / bookmarks on their header buttons */
+.favorites-badge,
+.bookmarks-badge {
     position: absolute;
     top: -4px;
     right: -4px;
@@ -37,7 +38,8 @@
     padding: 0 3px;
 }
 
-.favorites-badge.hidden {
+.favorites-badge.hidden,
+.bookmarks-badge.hidden {
     display: none;
 }
 

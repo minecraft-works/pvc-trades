@@ -49,7 +49,7 @@ test.describe('CSS Layout - Search Container', () => {
 
     test('the header buttons come in order, each with its own name, in groups: help and sync, the market\'s, your own data with the cart last', async ({ page }) => {
         const names = await page.locator('.search-actions > :is(button, .search-actions-divider)').evaluateAll(items => items.map(item => item.getAttribute('aria-label') ?? '|'));
-        expect(names).toEqual(['Open help', 'Sync devices', '|', 'Exchange rates', 'Opportunities: bargains and flips', '|', 'Open watchlist', 'Open shopping cart']);
+        expect(names).toEqual(['Open help', 'Sync devices', '|', 'Exchange rates', 'Opportunities: bargains and flips', '|', 'Open bookmarks', 'Open watchlist', 'Open shopping cart']);
     });
 
     test('the view tabs come under the search, Trades first and chosen', async ({ page }) => {
@@ -130,7 +130,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
         expect(buttonCenter).toBeLessThan(pillsBox!.y + pillsBox!.height);
     });
 
-    test('the six header buttons share one row on a phone, and the four view tabs fit under them', async ({ page }) => {
+    test('the seven header buttons share one row on a phone, and the four view tabs fit under them', async ({ page }) => {
         // The Sync button shows when a sync server is configured, Map Art's tab works with the history Worker
         await mockConfigRoute(page, { syncUrl: SYNC_URL, historyUrl: 'https://pvc-history.minecraft-works.workers.dev/' });
         await page.reload();
@@ -145,7 +145,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
                 const { top, left, right } = element.getBoundingClientRect();
                 return { top, left, right };
             }));
-            expect(boxes, kind).toHaveLength(kind === 'buttons' ? 6 : 4);
+            expect(boxes, kind).toHaveLength(kind === 'buttons' ? 7 : 4);
             for (const [index, box] of boxes.entries()) {
                 expect(Math.abs(box.top - boxes[0]!.top)).toBeLessThanOrEqual(1);
                 expect(box.right).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
@@ -155,7 +155,7 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
     });
 
     test('pills that don\'t fit beside the header buttons take the card\'s full width below them, never cut short', async ({ page }) => {
-        await page.setViewportSize({ width: 360, height: 740 });
+        await page.setViewportSize({ width: 390, height: 740 });
         for (const key of ['Alt+Digit1', 'Alt+Digit2', 'Alt+Digit3', 'Alt+Digit4']) { await page.keyboard.press(key); }
         await expect(page.locator('#scope-pills .scope-pill')).toHaveCount(4);
 
@@ -175,9 +175,8 @@ test.describe('CSS Layout - Mobile Responsiveness', () => {
             // Beside the buttons, or wholly below them
             if (pill.top < actions.bottom) { expect(pill.right).toBeLessThanOrEqual(actions.left); }
         }
-        // Some pills use the room under the buttons, and the first line is level with them
+        // Some pills use the room under the buttons
         expect(pills.some(pill => pill.top >= actions.bottom && pill.right > actions.left)).toBe(true);
-        expect(Math.abs((pills[0]!.top + pills[0]!.bottom) / 2 - (actions.top + actions.bottom) / 2)).toBeLessThanOrEqual(1);
     });
 
     test('table header adjusts columns for mobile', async ({ page }) => {

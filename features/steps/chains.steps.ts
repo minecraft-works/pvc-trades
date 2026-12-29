@@ -129,7 +129,11 @@ When('I show the shop {string} of the chain on the map', async ({ page }, shopNa
 
 Then('the shop map should show {string}', async ({ page }, title: string) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
-    await expect(page.locator('#map-title')).toHaveText(title);
+    const [shopName, owner] = title.split(' by ', 2);
+    await expect(page.locator('#map-shop-info')).toContainText(shopName ?? title);
+    if (owner !== undefined) {
+        await expect(page.locator('#map-shop-info')).toContainText(`by ${owner}`);
+    }
 });
 
 /** The chain scan worker: `src/app/chain-scan.worker.ts?worker_file` on the dev server (not its `?worker&url` import), `assets/chain-scan.worker-<hash>.js` in a build */

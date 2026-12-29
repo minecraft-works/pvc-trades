@@ -153,7 +153,7 @@ Feature: Route Display
     When I open the navigate tab
     And I press Enter on the last stop
     Then the map dialog should open
-    When I press "Escape"
+    When I go back in the browser
     Then the cart dialog is open again, the focus on the last stop
 
   @route @click

@@ -82,11 +82,11 @@ async function openShopMap(page: Page): Promise<void> {
 }
 
 /**
- * Close the shop map with Escape
+ * Leave the Map view by switching back to the Trades tab
  * @param page - Playwright page
  */
 async function closeShopMap(page: Page): Promise<void> {
-    await page.keyboard.press('Escape');
+    await page.locator('#view-tab-trades').click();
     await expect(page.locator(MAP_DIALOG)).toBeHidden();
 }
 

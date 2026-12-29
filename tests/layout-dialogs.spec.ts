@@ -133,13 +133,15 @@ test.describe('CSS Layout - Map Dialog', () => {
         await expect(rows.first()).toBeFocused();
     });
 
-    test('map dialog closes when pressing Escape', async ({ page }) => {
+    test('map view ignores Escape and returns to trades on Back', async ({ page }) => {
         const firstRow = page.locator('.trade-row').first();
         await firstRow.locator('.distance').click();
         const dialog = page.locator('#map-dialog');
         await expect(dialog).toBeVisible();
-        
+
         await page.keyboard.press('Escape');
+        await expect(dialog).toBeVisible();
+        await page.goBack();
         await expect(dialog).not.toBeVisible();
     });
 
@@ -162,28 +164,20 @@ test.describe('CSS Layout - Map Dialog', () => {
         expect(box!.y + box!.height).toBeGreaterThan(VIEWPORT.height - 40);
     });
 
-    test('the Map view has no close button: its tabs, Escape and Back leave it', async ({ page }) => {
+    test('the Map view has no close button: its tabs and Back leave it', async ({ page }) => {
         await page.locator('#view-tab-map').click();
         await expect(page.locator('#map-dialog')).toBeVisible();
         await expect(page.locator('#close-map')).toBeHidden();
     });
 
-    test('map dialog close button is positioned in top-right', async ({ page }) => {
+    test('route stop opens in-page Map view without a close button and Back returns to cart', async ({ page }) => {
         await openRouteStopMap(page);
 
-        const closeButton = page.locator('#close-map');
-        await expect(closeButton).toBeVisible();
-        
-        const position = await page.locator('#map-dialog .map-top-right').evaluate(element => getComputedStyle(element).position);
-        expect(position).toBe('absolute');
-        
-        const buttonBox = await closeButton.boundingBox();
-        const dialogBox = await page.locator('#map-dialog').boundingBox();
-        expect(buttonBox).not.toBeNull();
-        expect(dialogBox).not.toBeNull();
-        
-        // Close button should be near top-right of dialog
-        expect(buttonBox!.x + buttonBox!.width).toBeCloseTo(dialogBox!.x + dialogBox!.width - 8, 10);
+        await expect(page.locator('#map-dialog')).toBeVisible();
+        await expect(page.locator('#close-map')).toBeHidden();
+        await page.goBack();
+        await expect(page.locator('#map-dialog')).not.toBeVisible();
+        await expect(page.locator('#cart-dialog')).toBeVisible();
     });
 
     test('map dialog shows coordinates label', async ({ page }) => {
@@ -195,13 +189,6 @@ test.describe('CSS Layout - Map Dialog', () => {
         
         const text = await coords.textContent();
         expect(text).toMatch(/[A-Z][a-z]+: -?\d+, -?\d+, -?\d+/);
-    });
-
-    test('map dialog closes via close button', async ({ page }) => {
-        await openRouteStopMap(page);
-        
-        await page.locator('#close-map').click();
-        await expect(page.locator('#map-dialog')).not.toBeVisible();
     });
 });
 

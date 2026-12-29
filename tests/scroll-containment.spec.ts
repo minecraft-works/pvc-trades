@@ -240,7 +240,7 @@ test.describe('Scroll containment on a desktop', () => {
         await expect.poll(zoom).toBeGreaterThan(zoomBefore);
         expect(await scrollY(page)).toBe(mapScroll);
 
-        await page.keyboard.press('Escape');
+        await page.goBack();
         await expect(page.locator('#map-dialog')).toBeHidden();
         await expect.poll(() => scrollY(page)).toBe(PAGE_SCROLL);
     });

@@ -77,7 +77,7 @@ Feature: Buy in bulk
     And I open "Buy in bulk" from the Buying field
     And I show the plan's shop "Carrot shop 1" on the map
     Then the map should show the shop "Carrot shop 1" by "Farmer 1"
-    When I press "Escape"
+    When I go back in the browser
     Then the map dialog should be closed
     And the bulk buy dialog is titled "Golden carrot"
     When I add the plan to the cart

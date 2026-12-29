@@ -5,14 +5,14 @@ Feature: Map players, fullscreen, coordinates and context menu
   So that I can inspect locations and share coordinates effortlessly
 
   @map @players
-  Scenario: Clicking a trade row opens its shop map without showing players
+  Scenario: Clicking a trade row opens the Map view keeping the active Players layer
     Given the app is loaded with mock shop data
     And there is a player "OverworldAlice" in the overworld at (100, 200)
     When I open a trade row on the map with players online
-    Then the map should show no player markers
+    Then the map should show player marker for "OverworldAlice"
 
   @map @players @collectables
-  Scenario: Clicking a collectable place opens its map without showing players
+  Scenario: Clicking a collectable place opens the Map view keeping the active Players layer
     Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
     And the game's textures can be read
     And players' game mods saw "Nerchius Poop" in an item frame and a "Golden Poop" no shop trades
@@ -20,17 +20,17 @@ Feature: Map players, fullscreen, coordinates and context menu
     And the app is open
     When I open the Collectables view
     And I open "Nerchius Poop" on the map with players online
-    Then the map should show no player markers
+    Then the map should show player marker for "OverworldAlice"
 
   @map @players @map-art
-  Scenario: Clicking a map art place opens its map without showing players
+  Scenario: Clicking a map art place opens the Map view keeping the active Players layer
     Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
     And players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And there is a player "OverworldAlice" in the overworld at (100, 200)
     And the app is open
     When I choose the "Art" tab
     And I open the art "Chess" on the map with players online
-    Then the map should show no player markers
+    Then the map should show player marker for "OverworldAlice"
 
   @map @players
   Scenario: Normal Map view with Players checked shows always-visible labels and look-at beams

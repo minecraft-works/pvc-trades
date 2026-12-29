@@ -73,7 +73,7 @@ Feature: Shop Map Player Markers
     And 1 trade should be displayed
 
   @shop-map @players @selection
-  Scenario: Opening a route stop's shop on the map does not show players
+  Scenario: Opening a route stop's shop on the map keeps the active Players layer
     Given there is a player "Alice" standing at the first overworld shop
     When I show the first overworld shop of my route on the map
-    Then the map should show no player markers
+    Then the map should show player marker for "Alice"
