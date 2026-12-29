@@ -16,7 +16,7 @@ import { describeResults, readMapLook, type ResultsMapView } from './results-map
 import { flyMapTo } from './shop-map-groups.js';
 import type { MapElements, MapSession, SessionContent } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
-import { getWorldId } from './worlds.js';
+import { getWorldDisplayName, getWorldId } from './worlds.js';
 
 /** What the open map shows */
 export interface ShownMap {
@@ -107,6 +107,36 @@ export function deselect(state: MapDialogState, shown: ShownMap): void {
         shown.elements.coords.classList.remove('hidden');
     }
     shown.elements.shopInfo?.classList.add('hidden');
+}
+
+/**
+ * Restore the resting bottom coordinates label after the pointer leaves the map:
+ * selected shop/player coordinates, modal places summary, or hidden on the Map view.
+ * @param state - The dialog's state
+ * @param elements - Map dialog elements
+ */
+export function restoreRestingCoords(state: MapDialogState, elements: MapElements): void {
+    const { selected, player, shown } = state;
+    if (selected) {
+        elements.coords.textContent = `${getWorldDisplayName(selected.world)}: ${selected.x}, ${selected.y}, ${selected.z}`;
+        elements.coords.classList.remove('hidden');
+        return;
+    }
+    if (player !== undefined) {
+        const current = state.session?.players.getPlayer(player);
+        if (current) {
+            elements.coords.textContent = `${getWorldDisplayName(current.world)}: ${Math.round(current.x)}, ${Math.round(current.y)}, ${Math.round(current.z)}`;
+            elements.coords.classList.remove('hidden');
+            return;
+        }
+    }
+    if (shown && !shown.inPage) {
+        elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
+        elements.coords.classList.remove('hidden');
+        return;
+    }
+    elements.coords.textContent = '';
+    elements.coords.classList.add('hidden');
 }
 
 /**

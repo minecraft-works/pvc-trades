@@ -276,40 +276,36 @@
         height: max(320px, calc(100dvh - var(--view-top, 200px) - 10px));
     }
 
-    /* Centred, clear of the close button (40px + 8px on each side); more trades scroll */
+    /* Clear of the top-right controls stack (Layers/Fullscreen + World toggle); more trades scroll */
     #map-dialog .map-shop-info {
-        top: 8px;
-        max-width: calc(100% - 112px);
-        max-height: 45%;
+        top: 106px;
+        max-width: calc(100% - 16px);
+        max-height: 40%;
+        padding-top: 12px;
         overflow-y: auto;
         overscroll-behavior: contain;
     }
 
-    #close-map {
-        width: 40px;
-        height: 40px;
-    }
-
-    .map-fullscreen-toggle {
-        top: 56px;
-        right: 8px;
-        bottom: auto;
-        width: 44px;
-        height: 44px;
-    }
-
-    /* The Map view's Layers button is its icon alone on a phone, clear of the title */
+    /* The Map view's Layers button is its icon alone on a phone, matching Fullscreen's exact shape */
     .map-layers-toggle {
-        width: 44px;
+        width: 32px;
+        height: 32px;
         padding: 0;
         justify-content: center;
+    }
+
+    @media (pointer: coarse) {
+        .map-layers-toggle {
+            width: 44px;
+            height: 44px;
+        }
     }
 
     .map-layers-label {
         display: none;
     }
 
-    /* Label, legend and world toggle in one column at the map's foot: a label
+    /* Label and legend in one column at the map's foot: a label
        that wraps pushes the rest up instead of being covered */
     #map-dialog .map-footer {
         position: absolute;
@@ -326,9 +322,8 @@
     }
 
     #map-coords,
-    .map-legend,
-    .map-world-toggle {
-        /* In the footer's flow; positioned in place, for the toggle's touch reach */
+    .map-legend {
+        /* In the footer's flow */
         position: relative;
         inset: auto;
         transform: none;

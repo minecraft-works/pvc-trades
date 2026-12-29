@@ -13,7 +13,7 @@ Feature: Results map
     And I open the results map
     Then the results map shows 2 shop dots
     And the results map explains the dot colours
-    And the results map offers no other world
+    And the results map offers the "Nether"
 
   @results-map @map
   Scenario: Where shops' dots would overlap the best deal shows stacked; its click zooms in enough to expand them all

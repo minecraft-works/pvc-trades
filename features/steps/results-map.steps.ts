@@ -237,7 +237,7 @@ When('I show the flip\'s shop {string} on the map', async ({ page }, shop: strin
 });
 
 Then('the results map offers the {string}', async ({ page }, world: string) => {
-    await expect(page.locator('#map-world-toggle')).toHaveText(new RegExp(`^${world} \\(\\d+\\) ›$`));
+    await expect(page.locator('#map-world-toggle')).toHaveText(new RegExp(`^${world}(?: \\(\\d+\\))? ›$`));
 });
 
 When(String.raw`I click the row of the shop at \({int}, {int}\) with the players online`, async ({ page, multiPlayerMock }, x: number, z: number) => {

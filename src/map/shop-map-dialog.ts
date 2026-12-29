@@ -32,7 +32,7 @@ import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
 import { addNearbyCircle, describePlacesTitle, describeResults, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
-import { deselect, looksAt, type MapDialogState, readLook, readView, restoreEntry, selectShop } from './shop-map-selection-view.js';
+import { deselect, looksAt, type MapDialogState, readLook, readView, restoreEntry, restoreRestingCoords, selectShop } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -150,11 +150,20 @@ function setupCloseButton(dialog: HTMLDialogElement, deps: Pick<ShopMapDialogDep
  * @param toggle - The toggle button (wired once per page to `onClick`)
  * @param content - What the map shows
  * @param worldId - World shown
+ * @param inPage - Whether the map is the in-page Map view (always offers switching between Overworld and Nether)
  * @param onClick - Called when the toggle is clicked
  * @returns The world the toggle offers, unless it offers none
  */
-function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, worldId: string, onClick: () => void): string | undefined {
-    const worlds = countShopsPerWorld(content.shops);
+function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, worldId: string, inPage: boolean, onClick: () => void): string | undefined {
+    const counted = countShopsPerWorld(content.shops);
+    const worlds = inPage
+        ? [
+            ...counted,
+            ...(['overworld', 'the_nether'] as const)
+                .filter(world => !counted.some(entry => entry.world === world))
+                .map(world => ({ world, count: 0 })),
+        ]
+        : counted;
     const next = worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
     const nextWorld = next && next.world !== worldId ? next.world : undefined;
     if (!toggle) { return nextWorld; }
@@ -164,8 +173,9 @@ function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, w
     }
     toggle.classList.toggle('hidden', !nextWorld);
     toggle.dataset['world'] = worldId;
-    toggle.textContent = next ? `${getWorldDisplayName(next.world)} (${String(next.count)}) ›` : '';
-    toggle.title = next ? `Show the results in the ${getWorldDisplayName(next.world)}` : '';
+    const countLabel = next && next.count > 0 ? ` (${String(next.count)})` : '';
+    toggle.textContent = next ? `${getWorldDisplayName(next.world)}${countLabel} ›` : '';
+    toggle.title = next ? `Show the ${getWorldDisplayName(next.world)}` : '';
     return nextWorld;
 }
 
@@ -347,7 +357,7 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      * @param at - Where the map looked before, to look there again
      */
     function showResultsWorld(elements: MapElements, content: MapContent, worldId: string, inPage: boolean, at: LookAgain = {}): void {
-        const next = offerNextWorld(elements.worldToggle, content, worldId, () => { state.showNextWorld?.(); });
+        const next = offerNextWorld(elements.worldToggle, content, worldId, inPage, () => { state.showNextWorld?.(); });
         state.showNextWorld = next === undefined ? undefined : () => { showResultsWorld(elements, content, next, inPage); };
         // The Map view's map of this world stays: only what it shows changes, on its own centre tile
         const live = inPage ? liveSession(state, worldId) : undefined;
@@ -635,36 +645,6 @@ function openPlaced(shop: ResultShop, inPage: boolean, deps: Pick<ShopMapDialogD
     }
     shop.open?.();
     return shop.open !== undefined;
-}
-
-/**
- * Restore the resting bottom coordinates label after the pointer leaves the map:
- * selected shop/player coordinates, modal places summary, or hidden on the Map view.
- * @param state - The dialog's state
- * @param elements - Map dialog elements
- */
-function restoreRestingCoords(state: MapDialogState, elements: MapElements): void {
-    const { selected, player, shown } = state;
-    if (selected) {
-        elements.coords.textContent = `${getWorldDisplayName(selected.world)}: ${selected.x}, ${selected.y}, ${selected.z}`;
-        elements.coords.classList.remove('hidden');
-        return;
-    }
-    if (player !== undefined) {
-        const current = state.session?.players.getPlayer(player);
-        if (current) {
-            elements.coords.textContent = `${getWorldDisplayName(current.world)}: ${Math.round(current.x)}, ${Math.round(current.y)}, ${Math.round(current.z)}`;
-            elements.coords.classList.remove('hidden');
-            return;
-        }
-    }
-    if (shown && !shown.inPage) {
-        elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
-        elements.coords.classList.remove('hidden');
-        return;
-    }
-    elements.coords.textContent = '';
-    elements.coords.classList.add('hidden');
 }
 
 /**

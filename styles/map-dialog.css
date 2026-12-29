@@ -34,12 +34,9 @@
 }
 
 #close-map {
-    position: absolute;
-    top: 8px;
-    right: 8px;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: 50%;
+    border-radius: 999px;
     color: var(--color-text-dimmed);
     font-size: 1.25rem;
     width: 32px;
@@ -49,7 +46,6 @@
     align-items: center;
     justify-content: center;
     line-height: 1;
-    z-index: 1003;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
 
@@ -503,12 +499,28 @@
     border-color: #fff;
 }
 
-/* Switches the results map to the other world, top left like the close button top right */
-.map-world-toggle {
+/* Top-right map controls stack: Layers + Fullscreen (or Close on modal) on row 1,
+   world toggle directly below, all sharing the same pill shape at every viewport size */
+.map-top-right {
     position: absolute;
     top: 8px;
-    left: 8px;
+    right: 8px;
     z-index: 1003;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.map-top-right-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Switches the results map to the other world, below the top-right controls */
+.map-world-toggle {
+    position: relative;
     height: 32px;
     padding: 0 12px;
     background: var(--color-bg-secondary);
@@ -516,6 +528,7 @@
     border-radius: 999px;
     color: var(--color-text);
     font-size: 0.8rem;
+    white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
@@ -551,18 +564,14 @@
     display: none;
 }
 
-/* The Map view's Layers menu (map/map-layers-view.ts, ADR-058 §2a): top right, where a modal map has
-   its ✕; the panel opens under its button, over the map */
+/* The Map view's Layers menu (map/map-layers-view.ts, ADR-058 §2a): sits in the top-right
+   controls row; its panel drops down over the map without shifting sibling buttons */
 .map-layers {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 1003;
+    position: relative;
+    z-index: 1004;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
-    max-height: calc(100% - 16px);
 }
 
 .map-layers[hidden],
@@ -573,6 +582,7 @@
 .map-layers-toggle {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     height: 32px;
     padding: 0 12px;
@@ -594,9 +604,14 @@
 .map-layers-panel {
     --dialog-control: 32px;
 
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 1005;
     display: grid;
     gap: 4px;
     min-width: 220px;
+    max-height: calc(100dvh - 140px);
     padding: 8px 10px;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -653,13 +668,9 @@
     border-color: var(--color-text-muted);
 }
 
-/* Fullscreen toggle: bottom right on desktop, clear of Layers, Close, and footer */
+/* Fullscreen toggle: always at top-right in the shared pill shape */
 .map-fullscreen-toggle {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    z-index: 1003;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 32px;
@@ -668,7 +679,7 @@
     color: var(--color-text);
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: 50%;
+    border-radius: 999px;
     cursor: pointer;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
@@ -697,11 +708,13 @@
 }
 
 @media (pointer: coarse) {
-    .map-layers-toggle {
+    .map-layers-toggle,
+    .map-world-toggle {
         height: 44px;
     }
 
-    .map-fullscreen-toggle {
+    .map-fullscreen-toggle,
+    #close-map {
         width: 44px;
         height: 44px;
     }

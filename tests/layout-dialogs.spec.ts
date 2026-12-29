@@ -174,7 +174,7 @@ test.describe('CSS Layout - Map Dialog', () => {
         const closeButton = page.locator('#close-map');
         await expect(closeButton).toBeVisible();
         
-        const position = await closeButton.evaluate(element => getComputedStyle(element).position);
+        const position = await page.locator('#map-dialog .map-top-right').evaluate(element => getComputedStyle(element).position);
         expect(position).toBe('absolute');
         
         const buttonBox = await closeButton.boundingBox();
