@@ -31,12 +31,14 @@ export interface MapLayers {
     readonly shops: boolean;
     /** The server's admin shops */
     readonly adminShops: boolean;
+    /** Personal bookmarks */
+    readonly bookmarks: boolean;
     /** By gallery view id; a gallery not listed is off */
     readonly galleries: Readonly<Record<string, GalleryLayer>>;
 }
 
-/** Players and shops, as the map always showed them; the galleries off until chosen */
-export const DEFAULT_MAP_LAYERS: MapLayers = { viewMode: 'single', players: true, shops: true, adminShops: true, galleries: {} };
+/** Players, shops and bookmarks, as the map shows them; the galleries off until chosen */
+export const DEFAULT_MAP_LAYERS: MapLayers = { viewMode: 'single', players: true, shops: true, adminShops: true, bookmarks: true, galleries: {} };
 
 /** A gallery's layer until chosen: off, showing all once turned on */
 const DEFAULT_GALLERY_LAYER: GalleryLayer = { on: false, show: 'all' };
@@ -48,6 +50,7 @@ const MapLayersSchema = v.object({
     players: v.optional(v.boolean(), true),
     shops: v.optional(v.boolean(), true),
     adminShops: v.optional(v.boolean(), true),
+    bookmarks: v.optional(v.boolean(), true),
     galleries: v.optional(v.record(v.string(), GalleryLayerSchema), {}),
 });
 

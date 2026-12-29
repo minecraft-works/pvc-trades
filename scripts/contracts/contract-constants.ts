@@ -7,7 +7,7 @@
  */
 
 import { COLLECTABLES_VERSION } from '../../src/contracts/collectables.js';
-import { MAP_ART_PACING, PRESENCE_TRAVEL_MODES, RATE_LIMITS, SYNC_LIMITS } from '../../src/contracts/limits.js';
+import { BOOKMARK_NEAR_DISTANCE, MAP_ART_PACING, PRESENCE_TRAVEL_MODES, RATE_LIMITS, SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { ARRIVAL_DISTANCE, ARRIVAL_DWELL_MS } from '../../src/contracts/route.js';
 import { SERVER_ITEM_RULES } from '../../src/contracts/server-items.js';
 import { SHOP_DEALS_VERSION } from '../../src/contracts/shop-deals.js';
@@ -29,6 +29,7 @@ export const CONTRACT_CONSTANTS = {
     PRESENCE_TRAVEL_MODES,
     SERVER_ITEM_RULES,
     COLLECTABLES_VERSION,
+    BOOKMARK_NEAR_DISTANCE,
 } as const;
 
 /** Where the file is, from the repository root */

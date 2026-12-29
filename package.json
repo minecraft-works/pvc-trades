@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "41.8 kB"
+      "limit": "42.3 kB"
     },
     {
       "name": "service worker",
@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "30 kB"
+      "limit": "30.5 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",

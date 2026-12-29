@@ -81,8 +81,7 @@ Feature: Collectables
     When I press where "Nerchius Poop" was seen
     Then the map shows "Nerchius Poop" at "812, 70, -1204"
     And the map draws "Nerchius Poop" as the game draws it
-    # From the item, the map leads back to it
-    When I click the placed "Nerchius Poop" on the map
+    When I go back in the browser
     Then the map dialog should be closed
     And the focus is on where "Nerchius Poop" was seen
 
@@ -129,29 +128,29 @@ Feature: Collectables
     Then the collectables are "Nerchius Poop"
 
   @collectables @back
-  Scenario: An item seen at several places shows them all on one map, and Back closes it
+  Scenario: An item seen at several places shows them all on the Map view, and Back closes it
     Given the game's textures can be read
     And players' game mods saw a "Dragon egg" placed at 3 places, 2 in the Overworld and 1 in the End
     And the app is open
     When I open the Collectables view
     Then the place button of "Dragon egg" counts 3 places
     When I press where "Dragon egg" was seen
-    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
-    And the map draws "Dragon egg" at 2 places
+    Then the map draws "Dragon egg" at 2 places
     And the results map offers the "The End"
-    And the map has no legend of deals: places have none
     When I go back in the browser
     Then the map dialog should be closed
     And the Collectables view shows
 
   @collectables @keyboard
-  Scenario: The keyboard opens everywhere an item was seen
+  Scenario: The keyboard opens everywhere an item was seen, and Back returns focus
     Given the game's textures can be read
     And players' game mods saw a "Dragon egg" placed at 3 places, 2 in the Overworld and 1 in the End
     And the app is open at "#collectables"
     When I press Enter on where "Dragon egg" was seen
-    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
+    Then the map draws "Dragon egg" at 2 places
     When I press "Escape"
+    Then the map dialog should remain open
+    When I go back in the browser
     Then the map dialog should be closed
     And the focus is on where "Dragon egg" was seen
 
@@ -163,7 +162,7 @@ Feature: Collectables
     And the app is open at "#collectables"
     Then the page's buttons are at least 44 pixels tall
     When I tap where "Dragon egg" was seen
-    Then the map is titled "Dragon egg: 3 places" and says "Overworld: 2 places"
+    Then the map draws "Dragon egg" at 2 places
 
   @collectables
   Scenario: Placeholder tiles stand where the collectables will be while they load

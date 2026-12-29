@@ -74,6 +74,7 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { r
         ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
         ${switchTemplate('Player shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
         ${switchTemplate('Admin shops', layers.adminShops, (on) => { set({ ...layers, adminShops: on }); })}
+        ${switchTemplate('Bookmarks', layers.bookmarks, (on) => { set({ ...layers, bookmarks: on }); })}
         ${deps.galleries().map(({ id, label }) => {
             const layer = galleryLayer(layers, id);
             return html`<div class="map-layer-gallery">

@@ -61,6 +61,7 @@ const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     { name: 'sync-value-hidden', title: 'Value of a hidden entry', source: SYNC_VALUES, schema: value('hidden', '') },
     { name: 'sync-value-prefs-player', title: 'Value of the prefs entry player', source: SYNC_VALUES, schema: value('prefs', 'player') },
     { name: 'sync-value-prefs-flip-alerts', title: 'Value of the prefs entry flipAlerts', source: SYNC_VALUES, schema: value('prefs', 'flipAlerts') },
+    { name: 'sync-value-bookmarks', title: 'Value of a bookmarks entry', source: SYNC_VALUES, schema: value('bookmarks', '') },
     { name: 'reported-shop', title: 'Body of POST /shops', source: 'src/contracts/reported-shops.ts', schema: ReportedShopSchema },
     { name: 'map-art-report', title: 'Body of POST /map-art', source: MAP_ART_REPORTS, schema: MapArtReportSchema },
     { name: 'map-art-piece', title: 'Body of POST /map-art/piece', source: MAP_ART_REPORTS, schema: MapArtPieceSchema },

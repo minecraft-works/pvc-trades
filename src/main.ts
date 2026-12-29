@@ -27,7 +27,7 @@ import type { App } from './app/app.js';
 import { createBulkTrade } from './app/bulk-trade.js';
 import { createCart, prefetchCartExtras, setupCartDialog } from './app/cart-setup.js';
 import { setupCartTabs, setupPlayerNameInput } from './app/cart-tabs.js';
-import { createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
+import { createBookmarks, createFavorites, createShopMap, setupDialogs } from './app/dialogs-setup.js';
 import { createExchangeRates } from './app/exchange-rates.js';
 import { loadHeaderMenu, setupHeaderMenus } from './app/header-menu-setup.js';
 import { setupHelp } from './app/help-setup.js';
@@ -110,6 +110,7 @@ document.addEventListener('DOMContentLoaded', () => {
         get search() { return search; },
         get quickSearch() { return quickSearch; },
         get renderer() { return renderer; },
+        get bookmarksUI() { return bookmarksUI; },
         get favoritesUI() { return favoritesUI; },
         get shopMapDialog() { return shopMapDialog; },
         get exchangeRates() { return exchangeRates; },
@@ -159,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Search first: the modules below depend on it
     const search = createSearch(app);
+    const bookmarksUI = createBookmarks(app);
     const favoritesUI = createFavorites(app);
     const shopMapDialog = createShopMap(app);
     const renderer = createRenderer(app);

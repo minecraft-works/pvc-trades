@@ -23,6 +23,7 @@ import { resolveShare } from '../cart/share-resolve.js';
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
 import { STORAGE_KEYS } from '../constants/storage-keys.js';
 import { CartValueSchema, ROUTE_KEY, RouteValueSchema, type SyncCollection, type SyncEntry } from '../contracts/sync-values.js';
+import { bookmarksStore } from '../stores/bookmarks-store.js';
 import { isFlipAlertOn, onFlipAlertChange, setFlipAlertOn } from '../stores/flip-alert-store.js';
 import type { HiddenShopsStore } from '../stores/hidden-shops-store.js';
 import { cartStore, favoritesStore, navigationStore } from '../stores/index.js';
@@ -32,6 +33,8 @@ import { routeProgressStore } from '../stores/route-progress-store.js';
 import { getTradeKey } from '../trade-key.js';
 import type { SyncAdapter, SyncClient } from './sync-client.js';
 import {
+    bookmarkEntries,
+    bookmarkItems,
     canonicalJson,
     cartEntries,
     cartQuantity,
@@ -204,6 +207,14 @@ function storeAdapters(deps: SyncStoresDeps, isCartReady: () => boolean): SyncAd
             write: (entries) => { hiddenShops.replaceAll(hiddenItems(entries)); },
         },
         {
+            collection: 'bookmarks',
+            read: () => { bookmarksStore.ensureLoaded(); return bookmarkEntries(bookmarksStore.getAll()); },
+            write: (entries) => {
+                bookmarksStore.replaceAll(bookmarkItems(entries));
+                app.bookmarksUI.updateBadge(bookmarksStore.getAll().length);
+            },
+        },
+        {
             collection: 'prefs',
             read: () => prefsEntries({ player: savedPlayerName(), flipAlerts: isFlipAlertOn() }),
             write: (entries) => {
@@ -275,6 +286,7 @@ export function createSyncStores(deps: SyncStoresDeps): SyncStores {
             const changed = (collection: SyncCollection) => (): void => { client()?.localChanged(collection); };
             favoritesStore.onChange(changed('watchlist'));
             hiddenShops.onChange(changed('hidden'));
+            bookmarksStore.onChange(changed('bookmarks'));
             cartStore.onChange(() => {
                 const current = client();
                 // A cart shown from the account is published by the device that changed it

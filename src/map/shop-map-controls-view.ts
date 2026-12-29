@@ -11,13 +11,14 @@
 import type * as L from 'leaflet';
 import { html, type TemplateResult } from 'lit-html';
 
+import type { BookmarkDraft } from '../bookmarks/bookmark-item.js';
 import { CONTEXT_MENU } from '../constants/thresholds.js';
 import { copyText } from '../dialogs/copy-dialog.js';
 import { createMenuPopup, type MenuPosition } from '../rendering/context-menu-popup.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
-import { buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
+import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
 import { fromLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
 import type { ShopMapPlayers } from './shop-map-players.js';
@@ -54,6 +55,8 @@ export interface MapControlsOptions {
     readonly restoreCoords: () => void;
     /** Called when a marker or ground is right-clicked / long-pressed */
     readonly onBeforeOpenMenu?: () => void;
+    /** Open the Bookmarks dialog prefilled with the right-clicked location */
+    readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
 }
 
 /** Public API returned by {@link bindMapControls} */
@@ -80,9 +83,17 @@ function actionIcon(name: MapCopyAction['icon']): TemplateResult {
  * @param container - Map container to restore focus to
  * @param target - What was right-clicked or long-pressed
  * @param position - Viewport coordinates where the menu opens
+ * @param onAddBookmark - Optional callback to open the Bookmarks dialog prefilled
  */
-function openMapContextMenu(dialog: HTMLDialogElement, container: HTMLElement, target: MapContextTarget, position: MenuPosition): void {
+function openMapContextMenu(
+    dialog: HTMLDialogElement,
+    container: HTMLElement,
+    target: MapContextTarget,
+    position: MenuPosition,
+    onAddBookmark?: (draft: BookmarkDraft) => void,
+): void {
     const actions = buildMapCopyActions(target);
+    const draft = onAddBookmark ? bookmarkDraftFromTarget(target) : undefined;
     mapMenuPopup.open({
         position,
         label: 'Map actions',
@@ -101,11 +112,19 @@ function openMapContextMenu(dialog: HTMLDialogElement, container: HTMLElement, t
                     void copy(action.text, what, event.currentTarget);
                 }
             };
+            const addBookmark = (): void => {
+                closeFirst();
+                if (draft && onAddBookmark) { onAddBookmark(draft); }
+            };
             return html`
                 <div class="context-menu-heading" aria-hidden="true">Copy</div>
                 <div class="context-menu-actions" role="none">
                     ${actions.map(action => html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${action.kind} title=${action.label} aria-label=${action.label} @click=${onCopy(action)}>${actionIcon(action.icon)}<span>${action.caption}</span></button>`)}
                 </div>
+                ${draft ? html`<div class="context-menu-heading" aria-hidden="true">Bookmark</div>
+                <div class="context-menu-actions" role="none">
+                    <button type="button" role="menuitem" class="context-menu-icon" data-action="add-bookmark" title="Add bookmark here" aria-label="Add bookmark here" @click=${addBookmark}>${icon('bookmark')}<span>Add</span></button>
+                </div>` : ''}
             `;
         },
     });
@@ -242,7 +261,7 @@ function setupContextMenu(options: MapControlsOptions): void {
     };
     const openAt = (target: EventTarget | null, position: MenuPosition): void => {
         options.onBeforeOpenMenu?.();
-        openMapContextMenu(dialog, container, resolveTarget(options, target, position), position);
+        openMapContextMenu(dialog, container, resolveTarget(options, target, position), position, options.onAddBookmark);
     };
 
     scope.addEventListener('contextmenu', (event) => {
@@ -311,7 +330,7 @@ export function bindMapControls(options: MapControlsOptions): MapControls {
     setupContextMenu(options);
     return {
         openForShop(shop, position) {
-            openMapContextMenu(options.dialog, options.container, targetFromResultShop(shop), position);
+            openMapContextMenu(options.dialog, options.container, targetFromResultShop(shop), position, options.onAddBookmark);
         },
         exitFullscreen,
     };

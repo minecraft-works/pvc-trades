@@ -16,6 +16,7 @@ const EXTRA_ICON_PATHS = {
     /** A cloud: the Sync button (index.html draws the same path) */
     sync: 'M4.5 12.5a3 3 0 0 1-.3-6A4 4 0 0 1 11.9 5.6 3.5 3.5 0 0 1 11.5 12.5z',
     pencil: 'M10.5 2.5l3 3-8 8h-3v-3zM9 4l3 3',
+    copy: 'M5.5 2.5h7v9h-7zM3.5 5v8.5h6.5',
     bell: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3',
     bellOff: 'M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14h3M2 2l12 12',
     chat: 'M2.5 3h11v7.5h-6l-3 2.5v-2.5h-2z',

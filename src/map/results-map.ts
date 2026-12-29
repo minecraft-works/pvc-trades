@@ -8,6 +8,7 @@
 
 import type * as L from 'leaflet';
 
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { RESULTS_MAP } from '../constants/thresholds.js';
 import { toViewCoords } from '../routing/route-optimizer.js';
@@ -54,6 +55,10 @@ export interface ResultsMapView {
     readonly playersOff?: true;
     /** The Map view in Double (side-by-side) mode: world toggle is hidden */
     readonly doubleView?: true;
+    /** Enabled personal bookmarks shown when the Bookmarks layer is on */
+    readonly bookmarks?: readonly BookmarkItem[];
+    /** Focused bookmark id to highlight with a clear selection ring */
+    readonly selectedBookmarkId?: string | undefined;
 }
 
 /**
@@ -276,7 +281,7 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     if (circle) { spots.push({ x: circle.x - circle.radius, z: circle.z - circle.radius }, { x: circle.x + circle.radius, z: circle.z + circle.radius }); }
     const opening = openingCenter(spots, widest, circle ?? SPAWN);
     const bounds = leaflet().latLngBounds(spots.map(spot => toLatLng(spot)));
-    const [newest] = spots;
+    const newest = view.placed?.find(spot => getWorldId(spot.world) === worldId) ?? spots[0];
     if (opening && view.places === true && newest) {
         // Places too far apart to show at once (a wall at spawn, another at the world border): the newest close up, the others a scroll away
         map.setView(toLatLng(newest), focusZoom(map), { animate: false });

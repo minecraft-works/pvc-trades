@@ -423,7 +423,8 @@ Then('the map is titled {string} and says {string}', async ({ page }, title: str
 });
 
 Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {
-    await expect(page.locator('#map-title')).toHaveText(name);
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    await expect(page.locator('#map-shop-info')).toContainText(name);
     await expect(page.locator('#map-coords')).toContainText(coordinates);
 });
 Then('{string} offers {int} trade(s)', async ({ page }, name: string, count: number) => {

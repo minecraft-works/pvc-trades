@@ -16,6 +16,7 @@ import type { ResultsMapView } from '../map/results-map.js';
 import type { ShopMapDialogDependencies } from '../map/shop-map-dialog.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import { describeRecentSearch } from '../search/recent-searches.js';
+import { bookmarksStore } from '../stores/bookmarks-store.js';
 import { searchScopeStore } from '../stores/index.js';
 import { mapLayersStore } from '../stores/map-layers-store.js';
 import type { Trade } from '../types.js';
@@ -173,6 +174,7 @@ function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
         ...(shopLayersOff(layers) && { shopsOff: true as const }),
         ...(!layers.players && { playersOff: true as const }),
         ...(layers.viewMode === 'double' && { doubleView: true as const }),
+        ...(layers.bookmarks && { bookmarks: bookmarksStore.getEnabled() }),
         nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius },
     };
 }

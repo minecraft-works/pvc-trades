@@ -94,15 +94,14 @@ Feature: Map art pictures
     Then the map shows "Chess" in the Nether
 
   @map-art
-  Scenario: A photo's pin counts where it hangs and shows those places on one map as the picture, which leads back to the photo
+  Scenario: A photo's pin counts where it hangs and shows those places on the Map view as the picture, and Back returns to the photo
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open at the Map Art page
     Then the photo "Chess" has a pin counting 2 places
     And the photo "Sunset" has no pin
     When I press the pin of the photo "Chess"
-    Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
-    And the map draws the picture "Chess"
-    When I click the placed "Chess" on the map
+    Then the map draws the picture "Chess"
+    When I go back in the browser
     Then the map dialog should be closed
     And the focus is on the pin of the photo "Chess"
 
@@ -119,17 +118,17 @@ Feature: Map art pictures
     Given players saw "Denied" near spawn, and earlier at the world border
     And the app is open at the Map Art page
     When I press the pin of the photo "Denied"
-    Then the map is titled "Denied: 2 places" and says "Overworld: 2 places"
-    And the map shows the newest place close up, not the whole world
+    Then the map shows the newest place close up, not the whole world
 
   @map-art
-  Scenario: A picture seen at several places shows them all on one map, in each world
+  Scenario: A picture seen at several places shows them all on the Map view, and Back returns to the viewer
     Given players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
     And the app is open at the Map Art page
     When I show all the places of "Chess" on the map
-    Then the map is titled "Chess: 2 places" and says "Overworld: 1 place"
-    And the results map offers the "Nether"
+    Then the results map offers the "Nether"
     When I press "Escape"
+    Then the map dialog should remain open
+    When I go back in the browser
     Then the map dialog should be closed
     And the viewer shows "Chess"
 

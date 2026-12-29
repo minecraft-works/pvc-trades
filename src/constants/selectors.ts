@@ -22,6 +22,7 @@ export const SELECTORS = {
 
 /** Dialog element IDs (without #) */
 export const DIALOG_IDS = {
+    BOOKMARKS: 'bookmarks-dialog',
     CART: 'cart-dialog',
     FLIPS: 'flips-dialog',
     HELP: 'help-dialog',

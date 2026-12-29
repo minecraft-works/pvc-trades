@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
 import type { CartItem } from '../cart/cart-item.js';
 import { SYNC_LIMITS } from '../contracts/limits.js';
 import type { FavoriteItem } from '../favorites/favorite-item.js';
 import type { Trade } from '../types.js';
 import { parseSnapshot, SyncEngine } from './sync-engine.js';
-import { canonicalJson, cartEntries, cartQuantity, hiddenEntries, hiddenItems, prefsEntries, prefsOf, progressEntries, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
+import { bookmarkEntries, bookmarkItems, canonicalJson, cartEntries, cartQuantity, hiddenEntries, hiddenItems, prefsEntries, prefsOf, progressEntries, sameEntries, watchlistEntries, watchlistItems } from './sync-entries.js';
 
 const TRADE = {
     x: 10, y: 64, z: -20, world: 'overworld',
@@ -53,6 +54,12 @@ describe('sync entries', () => {
 
         expect(prefsOf(prefsEntries({ player: ' Steve ', flipAlerts: true }))).toEqual({ player: 'Steve', flipAlerts: true });
         expect(prefsEntries({ player: '', flipAlerts: false }).size).toBe(0);
+
+        const bookmarks: BookmarkItem[] = [
+            { id: 'bm_1', x: 120, y: 64, z: -340, world: 'overworld', label: 'Iron farm', color: '#38f2a8', addedAt: 10 },
+            { id: 'bm_2', x: 0, y: 70, z: 0, world: 'the_nether', color: '#ff55aa', addedAt: 20, disabled: true },
+        ];
+        expect(bookmarkItems(bookmarkEntries(bookmarks))).toEqual(bookmarks);
     });
 
     test('compares values whatever the order of their keys', () => {

@@ -9,6 +9,7 @@
  * @module map/shop-map-selection-view
  */
 
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { extraIcon, type ExtraIconName } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
@@ -46,8 +47,21 @@ export interface MapDialogState {
     selected: ResultShop | undefined;
     /** The player selected on it instead, if any */
     player: string | undefined;
+    /** The bookmark selected on it instead, if any */
+    bookmark: BookmarkItem | undefined;
     /** Where the Map view's map looks, and the shop selected on it: now, or when it last showed */
     last: MapViewEntry;
+}
+
+/**
+ * Remove the selected highlight ring from every bookmark marker in the map dialog
+ * @param dialog - Map dialog element
+ */
+export function clearBookmarkHighlight(dialog?: HTMLElement | null): void {
+    if (!dialog) { return; }
+    for (const marker of dialog.querySelectorAll('.bookmark-map-marker--selected')) {
+        marker.classList.remove('bookmark-map-marker--selected');
+    }
 }
 
 /**
@@ -85,6 +99,8 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
     const { session } = state;
     state.selected = shop;
     state.player = undefined;
+    state.bookmark = undefined;
+    clearBookmarkHighlight(state.shown?.elements.dialog);
     session?.players.select(undefined);
     content.showShop(shop);
     if (!session) { return; }
@@ -93,7 +109,7 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
 }
 
 /**
- * Select no shop and no player: the map's summary shows again, and the card goes
+ * Select no shop, player, or bookmark: the map's summary shows again, and the card goes
  * (a click on the map's ground, or Back to an entry without a shop)
  * @param state - The dialog's state
  * @param shown - What the map shows
@@ -101,6 +117,8 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
 export function deselect(state: MapDialogState, shown: ShownMap): void {
     state.selected = undefined;
     state.player = undefined;
+    state.bookmark = undefined;
+    clearBookmarkHighlight(shown.elements.dialog);
     state.session?.players.select(undefined);
     state.session?.markers.deselect();
     if (shown.inPage) {
@@ -120,9 +138,14 @@ export function deselect(state: MapDialogState, shown: ShownMap): void {
  * @param elements - Map dialog elements
  */
 export function restoreRestingCoords(state: MapDialogState, elements: MapElements): void {
-    const { selected, player, shown } = state;
+    const { selected, player, bookmark, shown } = state;
     if (selected) {
         elements.coords.textContent = `${getWorldDisplayName(selected.world)}: ${selected.x}, ${selected.y}, ${selected.z}`;
+        elements.coords.classList.remove('hidden');
+        return;
+    }
+    if (bookmark) {
+        elements.coords.textContent = `${getWorldDisplayName(bookmark.world)}: ${String(bookmark.x)}, ${String(bookmark.y)}, ${String(bookmark.z)}`;
         elements.coords.classList.remove('hidden');
         return;
     }

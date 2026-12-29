@@ -8,8 +8,20 @@
 
 import * as v from 'valibot';
 
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
 import type { CartItem } from '../cart/cart-item.js';
-import { type CartValue, CartValueSchema, type HiddenValue, parseValue, type SyncCollection, type TradeSnapshot, type WatchlistValue, WatchlistValueSchema } from '../contracts/sync-values.js';
+import {
+    type BookmarkValue,
+    BookmarkValueSchema,
+    type CartValue,
+    CartValueSchema,
+    type HiddenValue,
+    parseValue,
+    type SyncCollection,
+    type TradeSnapshot,
+    type WatchlistValue,
+    WatchlistValueSchema,
+} from '../contracts/sync-values.js';
 import type { FavoriteItem } from '../favorites/favorite-item.js';
 import { getWorldId } from '../map/worlds.js';
 import { type HiddenShop, hiddenShopKey, parseHiddenShop } from '../search/hidden-shops.js';
@@ -190,4 +202,43 @@ export function prefsOf(entries: EntryMap): SyncedPrefs {
     const valid = validEntries('prefs', entries);
     const player = valid.get('player');
     return { player: typeof player === 'string' ? player : '', flipAlerts: valid.get('flipAlerts') === true };
+}
+
+/**
+ * Personal bookmarks as entries: bookmark id → position, world, label, colour, addedAt, disabled
+ * @param items - Bookmarks
+ * @returns Validated entries
+ */
+export function bookmarkEntries(items: readonly BookmarkItem[]): Map<string, unknown> {
+    return validEntries('bookmarks', new Map(items.map((item): [string, BookmarkValue] => [
+        item.id,
+        {
+            x: item.x,
+            y: item.y,
+            z: item.z,
+            world: item.world,
+            color: item.color,
+            addedAt: item.addedAt,
+            ...(item.label !== undefined && item.label.length > 0 && { label: item.label }),
+            ...(item.disabled === true && { disabled: true }),
+        },
+    ])));
+}
+
+/**
+ * Entries as personal bookmarks
+ * @param entries - Bookmark entries
+ * @returns Bookmarks; invalid entries are left out
+ */
+export function bookmarkItems(entries: EntryMap): BookmarkItem[] {
+    return [...entries].flatMap(([id, value]) => {
+        const parsed = v.safeParse(BookmarkValueSchema, value);
+        if (!parsed.success) { return []; }
+        const { x, y, z, world, label, color, addedAt, disabled } = parsed.output;
+        return [{
+            id, x, y, z, world, color, addedAt,
+            ...(label !== undefined && label.length > 0 && { label }),
+            ...(disabled === true && { disabled: true }),
+        }];
+    });
 }

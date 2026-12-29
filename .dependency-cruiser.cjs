@@ -28,6 +28,7 @@ const MIXED_FOLDERS = {
         ]
     },
     favorites: { pure: ['favorite-item'] },
+    bookmarks: { pure: ['bookmark-item'] },
     sync: { pure: ['sync-client', 'sync-engine', 'sync-entries', 'sync-protocol'] },
     search: { ui: ['index', 'search-sort'] }
 };

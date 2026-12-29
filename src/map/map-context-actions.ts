@@ -6,6 +6,7 @@
  * @module map/map-context-actions
  */
 
+import type { BookmarkDraft } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { describeLocation, formatAdvertisement, formatChatMessages, formatCoordinates } from '../trade-share.js';
 import { mapCoordsAcrossWorlds } from './dual-map-sync.js';
@@ -194,6 +195,34 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
                 ...counterpartCoordsActions(target.world, target.x, target.z),
                 { kind: 'player', icon: 'chat', caption: 'Player', label: 'Copy player', text: `${target.name} at ${describeLocation(rounded)}` },
             ];
+        }
+    }
+}
+
+/**
+ * Convert a right-clicked map target into a prefilled bookmark draft for the
+ * Bookmarks dialog (with `y` when the target has elevation, omitted for 2D ground)
+ * @param target - Right-clicked map target
+ * @returns Prefilled draft, or undefined when the world is unknown
+ */
+export function bookmarkDraftFromTarget(target: MapContextTarget): BookmarkDraft | undefined {
+    const rawWorld = target.kind === 'shop' ? target.shop.world : target.world;
+    const world = getWorldId(rawWorld);
+    switch (target.kind) {
+        case 'ground': {
+            return { world, x: Math.round(target.x), z: Math.round(target.z) };
+        }
+        case 'shop': {
+            const { shop } = target;
+            return { world, x: Math.round(shop.x), y: Math.round(shop.y), z: Math.round(shop.z), ...(shop.shopName !== undefined && { label: shop.shopName }) };
+        }
+        case 'art':
+        case 'collectable':
+        case 'place': {
+            return { world, x: Math.round(target.x), y: Math.round(target.y), z: Math.round(target.z), label: target.title };
+        }
+        case 'player': {
+            return { world, x: Math.round(target.x), y: Math.round(target.y), z: Math.round(target.z), label: target.name };
         }
     }
 }

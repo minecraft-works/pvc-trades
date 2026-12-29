@@ -8,6 +8,7 @@
 
 import type * as L from 'leaflet';
 
+import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import type { ShopFilter } from '../search/shop-filter.js';
@@ -21,7 +22,7 @@ import type { ResultShop } from './result-shops.js';
 import { addNearbyCircle, fitResults, getResultsCenter, readMapLook, type ResultsMapView } from './results-map.js';
 import type { ShopSelection } from './shop-map-groups.js';
 import { renderPlayerInfo } from './shop-map-info.js';
-import { deselect, type MapDialogState, restoreRestingCoords } from './shop-map-selection-view.js';
+import { clearBookmarkHighlight, deselect, type MapDialogState, restoreRestingCoords } from './shop-map-selection-view.js';
 import { type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -44,6 +45,8 @@ export interface DoubleMapSyncOptions {
     readonly onSelectShop: (shop: ResultShop, selection: ShopSelection) => void;
     readonly onGroundClick: () => void;
     readonly onPlayerClick: (name: string) => void;
+    readonly onBookmarkClick?: ((bookmark: BookmarkItem) => void) | undefined;
+    readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
     readonly restoreCoords: () => void;
 }
 
@@ -239,6 +242,8 @@ function buildNetherContent(options: DoubleMapSyncOptions, center: CenterTile): 
         selected: undefined,
         playersOverShops: false,
         players: view.playersOff !== true,
+        bookmarks: view.bookmarks,
+        selectedBookmarkId: view.selectedBookmarkId,
         setView: (map) => {
             if (hasNetherResults) {
                 fitResults(map, view, WORLDS.NETHER, center);
@@ -323,6 +328,8 @@ function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): vo
         onSelectShop: options.onSelectShop,
         onGroundClick: options.onGroundClick,
         onPlayerClick: options.onPlayerClick,
+        onBookmarkClick: options.onBookmarkClick,
+        onAddBookmark: options.onAddBookmark,
         restoreCoords: options.restoreCoords,
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
@@ -344,6 +351,8 @@ export interface DoubleMapDialogHost {
     readonly step: (entry: { readonly shop?: ReturnType<typeof placeOf> | undefined }) => void;
     readonly showShop: (shop: ResultShop) => void;
     readonly openPlaced: (shop: ResultShop) => boolean;
+    readonly onBookmarkClick?: ((bookmark: BookmarkItem) => void) | undefined;
+    readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
 }
 
 /**
@@ -376,25 +385,31 @@ export function syncDoublePane(
             state.session?.players.select(undefined);
             state.selected = shop;
             state.player = undefined;
+            state.bookmark = undefined;
+            clearBookmarkHighlight(elements.dialog);
             host.showShop(shop);
             doubleMap.selectShop(shop, pan);
             if (inPage) { host.step({ shop: placeOf(shop) }); }
         },
         onGroundClick: () => {
             const { shown } = state;
-            if (!shown || (state.selected === undefined && state.player === undefined)) { return; }
+            if (!shown || (state.selected === undefined && state.player === undefined && state.bookmark === undefined)) { return; }
             doubleMap.deselect();
             if (inPage) { host.step({}); }
             deselect(state, shown);
         },
         onPlayerClick: (name) => {
             state.selected = undefined;
+            state.bookmark = undefined;
             state.player = name;
+            clearBookmarkHighlight(elements.dialog);
             state.session?.markers.deselect();
             state.session?.players.select(undefined);
             if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, host.getOwnerSummary(name), host.showShopTrades); }
             doubleMap.selectPlayer(name);
         },
+        onBookmarkClick: host.onBookmarkClick,
+        onAddBookmark: host.onAddBookmark,
         restoreCoords: () => { restoreRestingCoords(state, elements); },
     });
 }

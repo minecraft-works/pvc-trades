@@ -10,10 +10,10 @@
 import * as v from 'valibot';
 
 import { SYNC_LIMITS } from './limits.js';
-import { Coordinate, Count, Integer, Name64, Name128 } from './primitives.js';
+import { BlockXZ, BlockY, Coordinate, Count, Integer, Name64, Name128, WORLD_IDS } from './primitives.js';
 
 /** The collections an account holds */
-export const SYNC_COLLECTIONS = ['cart', 'route', 'progress', 'watchlist', 'hidden', 'prefs'] as const;
+export const SYNC_COLLECTIONS = ['cart', 'route', 'progress', 'watchlist', 'hidden', 'prefs', 'bookmarks'] as const;
 
 /** A collection of an account */
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
@@ -26,6 +26,7 @@ export const COLLECTION_LIMITS: Readonly<Record<SyncCollection, number>> = {
     watchlist: 500,
     hidden: 500,
     prefs: 2,
+    bookmarks: 500,
 };
 
 /** The one key of the `route` collection */
@@ -75,10 +76,23 @@ const PlayerPrefSchema = v.pipe(v.string(), v.maxLength(32));
 /** Whether the flip alert is on */
 const FlipAlertsPrefSchema = v.boolean();
 
+/** A personal bookmark, keyed by an opaque id: position, world, optional label, emissive hex colour, time added, and optional disabled flag (web-managed) */
+export const BookmarkValueSchema = v.object({
+    x: BlockXZ,
+    y: BlockY,
+    z: BlockXZ,
+    world: v.picklist(WORLD_IDS),
+    label: v.optional(v.pipe(v.string(), v.maxLength(SYNC_LIMITS.MAX_BOOKMARK_LABEL_CHARS))),
+    color: v.pipe(v.string(), v.regex(/^#[0-9a-f]{6}$/u)),
+    addedAt: v.pipe(Integer, v.minValue(1)),
+    disabled: v.optional(v.boolean()),
+});
+
 export type TradeSnapshot = v.InferOutput<typeof TradeSnapshotSchema>;
 export type CartValue = v.InferOutput<typeof CartValueSchema>;
 export type WatchlistValue = v.InferOutput<typeof WatchlistValueSchema>;
 export type HiddenValue = v.InferOutput<typeof HiddenValueSchema>;
+export type BookmarkValue = v.InferOutput<typeof BookmarkValueSchema>;
 
 /**
  * The schema of an entry's value, or undefined for a key the collection doesn't have
@@ -93,6 +107,7 @@ export function valueSchema(collection: SyncCollection, key: string): v.GenericS
         case 'progress': { return ProgressValueSchema; }
         case 'watchlist': { return WatchlistValueSchema; }
         case 'hidden': { return HiddenValueSchema; }
+        case 'bookmarks': { return BookmarkValueSchema; }
         case 'prefs': {
             if (key === 'player') { return PlayerPrefSchema; }
             return key === 'flipAlerts' ? FlipAlertsPrefSchema : undefined;

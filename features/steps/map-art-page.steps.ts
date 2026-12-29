@@ -197,7 +197,8 @@ When('I show all the places of {string} on the map', async ({ page }, name: stri
 });
 
 Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
-    await expect(page.locator('#map-title')).toHaveText(name);
+    await expect(page.locator('#map-dialog')).toBeVisible();
+    await expect(page.locator('#map-shop-info')).toContainText(name);
     await expect(page.locator('#map-coords')).toContainText('13, 79, -96');
 });
 

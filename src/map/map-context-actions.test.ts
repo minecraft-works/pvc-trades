@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, targetFromResultShop } from './map-context-actions.js';
+import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, targetFromResultShop } from './map-context-actions.js';
 import type { ResultShop } from './result-shops.js';
 
 function makeTrade(overrides: Partial<Trade> = {}): Trade {
@@ -121,5 +121,19 @@ describe('buildMapCopyActions', () => {
         expect(actions[0]?.text).toBe('50 65 -12');
         expect(actions[1]?.text).toBe('6 -2');
         expect(actions[2]?.text).toBe('Alice at 50, 65, -12');
+    });
+});
+
+describe('bookmarkDraftFromTarget', () => {
+    test('extracts x, z, world without y for ground clicks', () => {
+        expect(bookmarkDraftFromTarget({ kind: 'ground', x: 120.4, z: -340.6, world: 'World_nether' }))
+            .toEqual({ x: 120, z: -341, world: 'the_nether' });
+    });
+
+    test('includes y and label for shops, places and players', () => {
+        expect(bookmarkDraftFromTarget({ kind: 'shop', shop: makeShop() }))
+            .toEqual({ x: 120, y: 64, z: -300, world: 'overworld', label: 'Diamond Palace' });
+        expect(bookmarkDraftFromTarget({ kind: 'player', name: 'Alice', x: 10.4, y: 70.6, z: -5.2, world: 'overworld' }))
+            .toEqual({ x: 10, y: 71, z: -5, world: 'overworld', label: 'Alice' });
     });
 });

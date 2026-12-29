@@ -32,34 +32,32 @@ Feature: Views over one search
     And the Map view shows 1 shop
 
   @views @map
-  Scenario: Clicking a row opens the shop map in a modal; its close button and Back return to the trades
+  Scenario: Clicking a row opens the shop in the in-page Map view, and Back returns to the trades
     Given the app is open
     When I search the Buying field for "diamond"
     And I click the first trade row
-    Then the map dialog shows the row's shop in a modal
-    When I close the map dialog
-    Then the trades show in the table
-    When I click the first trade row
-    Then the map dialog shows the row's shop in a modal
+    Then the Map view shows the row's shop in the page
     When I go back in the browser
     Then the trades show in the table
 
   @views @map @keyboard
-  Scenario: Enter on a row opens the shop map in a modal, and Escape returns to the trades
+  Scenario: Enter on a row opens the shop in the in-page Map view; Escape stays on the map and Back returns
     Given the app is open
     When I press "Enter" on the first trade row
-    Then the map dialog shows the row's shop in a modal
+    Then the Map view shows the row's shop in the page
     When I press "Escape"
+    Then the Map view shows the row's shop in the page
+    When I go back in the browser
     Then the trades show in the table
 
   @views @map @touch
-  Scenario: On a phone a tapped row opens the shop map in a modal, and its close button returns to the trades
+  Scenario: On a phone a tapped row opens the shop in the in-page Map view, and Back returns to the trades
     Given the screen is a phone's, 390 pixels wide
     And the app is open
     When I tap the first trade row
-    Then the map dialog shows the row's shop in a modal
+    Then the Map view shows the row's shop in the page
     And the Map view zooms out as far as a desktop's: its shorter side spans 100000 blocks
-    When I close the map dialog
+    When I go back in the browser
     Then the trades show in the table
 
   @views @error
@@ -176,7 +174,7 @@ Feature: Views over one search
     When I go forward in the browser
     Then a shop is selected on the Map view
     When I press "Escape"
-    Then the trades show in the table
+    Then the Map view shows the results map in the page, under the search
 
   @views @map
   Scenario: The Map view stays where it looks when the shop data refreshes or when searching while it is open

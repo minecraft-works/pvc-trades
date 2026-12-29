@@ -407,6 +407,8 @@ export default tseslint.config(
             'src/cart/**/*.ts',
             'src/dialogs/**/*.ts',
             'src/favorites/**/*.ts',
+            'src/bookmarks/bookmarks-ui-view.ts',
+            'src/bookmarks/bookmarks-dialog.ts',
             'src/map/**/*.ts',
             'src/navigation/**/*.ts',
             'src/rendering/**/*.ts',

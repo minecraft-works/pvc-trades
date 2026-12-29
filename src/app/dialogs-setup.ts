@@ -5,17 +5,32 @@
  * @module app/dialogs-setup
  */
 
+import { type BookmarksUIHandler, createBookmarksUIHandler } from '../bookmarks/bookmarks-ui-view.js';
 import { DIALOG_IDS, SELECTORS } from '../constants/selectors.js';
+import { giveWay } from '../dialogs/dialog-utilities.js';
 import { setupDialogBackdropClose } from '../dialogs/index.js';
 import type { FavoritesUIHandler } from '../favorites/index.js';
 import { createFavoritesUIHandler } from '../favorites/index.js';
+import type { MapFocusTarget } from '../map/shop-map-bookmarks-view.js';
 import { toastLoadFailure } from '../rendering/toast.js';
 import { favoritesStore, getConfig } from '../stores/index.js';
 import type { App, ShopMap } from './app.js';
 import { openCartDialog } from './cart-setup.js';
 import { getElement } from './dom.js';
 import { loadOnceKeeping } from './load-once.js';
-import type { ModalMapHistory } from './modal-map-history.js';
+
+/**
+ * Load personal bookmarks and create their UI
+ * @param app - The app's handlers
+ * @returns The bookmarks UI handler
+ */
+export function createBookmarks(app: App): BookmarksUIHandler {
+    const bookmarksUI = createBookmarksUIHandler({
+        showOnMap: (bookmark) => { app.shopMapDialog.openBookmark(bookmark); },
+    });
+    bookmarksUI.setup();
+    return bookmarksUI;
+}
 
 /**
  * Load the watchlist and create its UI
@@ -42,14 +57,10 @@ export function createFavorites(app: App): FavoritesUIHandler {
  * @returns The shop map dialog
  */
 export function createShopMap(app: App): ShopMap {
-    // The modal map is a history entry: Back and its ✕ close it (wired with the map's code)
-    let modal: ModalMapHistory | undefined;
-    const closeModal = (): void => {
-        if (modal) { modal.close(); } else { document.querySelector<HTMLDialogElement>(SELECTORS.MAP_DIALOG)?.close(); }
-    };
+    const closeModal = (): void => { app.views.back(); };
     const handler = loadOnceKeeping(async () => {
-        const { createModalMapHistory, createShopMapDialogHandler, resultsMapDependencies, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
-        const shopMap = createShopMapDialogHandler({
+        const { createShopMapDialogHandler, resultsMapDependencies, summarizeOwner, summarizeShopAt } = await import('./maps-lazy.js');
+        return createShopMapDialogHandler({
             onCloseFromCart: () => { openCartDialog(app, false); },
             isOpenedFromCart: () => app.mapOpenedFromCart,
             clearOpenedFromCart: () => { app.mapOpenedFromCart = false; },
@@ -63,17 +74,45 @@ export function createShopMap(app: App): ShopMap {
             step: (shown) => { app.views.step(shown); },
             note: (shown) => { app.views.note(shown); },
             closeModal,
+            onAddBookmark: (draft) => { app.bookmarksUI.open(draft); },
+            onEditBookmark: (bookmark) => { app.bookmarksUI.edit(bookmark.id); },
+            onDisableBookmark: (bookmark) => {
+                void import('../stores/bookmarks-store.js').then(({ bookmarksStore }) => {
+                    bookmarksStore.update(bookmark.id, { disabled: true });
+                });
+            },
         });
-        modal = createModalMapHistory(app, (places, draw) => { shopMap.openPlaces(places, draw); });
-        return shopMap;
     });
-    const use = (open: (shopMap: Awaited<ReturnType<typeof handler.load>>) => void): void => {
-        handler.use(open, toastLoadFailure('the map'));
+    const openInMap = (target: MapFocusTarget, returnToBookmarkId?: string): void => {
+        let returnTo: { readonly dialogId: string; readonly bookmarkId?: string | undefined } | undefined;
+        if (app.mapOpenedFromCart) {
+            app.mapOpenedFromCart = false;
+            returnTo = { dialogId: DIALOG_IDS.CART };
+        } else if (returnToBookmarkId === undefined) {
+            const openModal = document.querySelector<HTMLDialogElement>('dialog[open]:modal');
+            if (openModal && openModal.id !== '') {
+                giveWay(openModal);
+                returnTo = { dialogId: openModal.id };
+            }
+        } else {
+            const bmDialog = document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.BOOKMARKS}`);
+            if (bmDialog?.open === true) { giveWay(bmDialog); }
+            returnTo = { dialogId: DIALOG_IDS.BOOKMARKS, bookmarkId: returnToBookmarkId };
+        }
+        void import('./map-view-setup.js').then(({ openInMapView }) => { openInMapView(app, target, returnTo); });
     };
     return {
         load: handler.load,
-        openShop: (x, y, z, world, title) => { use(() => { modal?.open([{ x, y, z, world, title }]); }); },
-        openPlaces: (places, draw) => { use(() => { modal?.open(places, draw); }); },
+        openShop: (x, y, z, world) => { openInMap({ kind: 'shop', shop: { x, y, z, world } }); },
+        openBookmark: (bookmark) => { openInMap({ kind: 'bookmark', bookmark }, bookmark.id); },
+        openPlaces: (places, draw) => {
+            const [only] = places;
+            if (only && places.length === 1 && !draw && only.tradeKey !== undefined) {
+                openInMap({ kind: 'shop', shop: only });
+                return;
+            }
+            openInMap({ kind: 'places', places, draw });
+        },
         showResultsView: (request) => {
             const failed = toastLoadFailure('the map');
             handler.use((shopMap) => { shopMap.showResultsView(request); }, (error) => {

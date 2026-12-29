@@ -8,10 +8,11 @@
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
+import { bookmarkDisplayLabel, type BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { RESULTS_MAP } from '../constants/thresholds.js';
 import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
-import { renderTemplate } from '../rendering/render.js';
+import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { isAdminShop, type ShopFilter } from '../search/shop-filter.js';
@@ -135,6 +136,11 @@ export function renderResultShopInfo(
     summary: ShopSummary | undefined,
     actions: { readonly onShowTrades: (filter: ShopFilter) => void; readonly getDeviation: (trade: Trade) => DeviationResult | undefined },
 ): void {
+    if (shop.kind === 'place' && shop.shopName !== undefined) {
+        element.classList.remove('hidden');
+        replaceContent(element, html`<strong class="map-shop-name">${shop.shopName}</strong>`);
+        return;
+    }
     renderShopInfo(element, summary, actions.onShowTrades);
     // A shop opened from elsewhere (the cart, a flip) may have none of the results
     if (shop.results.length === 0) { return; }
@@ -146,4 +152,31 @@ export function renderResultShopInfo(
     const moreItem = more > 0 ? html`<li class="map-result-more">and ${more} more</li>` : nothing;
     renderTemplate(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
     element.append(list);
+}
+
+/**
+ * Show a selected bookmark over the map with quick Edit and Hide actions
+ * @param element - Overlay element
+ * @param bookmark - Selected bookmark
+ * @param actions - Edit and hide callbacks
+ * @param actions.onEdit - Open the bookmark in the edit dialog
+ * @param actions.onDisable - Hide the bookmark from map and in-game
+ */
+export function renderBookmarkInfo(
+    element: HTMLElement,
+    bookmark: BookmarkItem,
+    actions: { readonly onEdit: (bookmark: BookmarkItem) => void; readonly onDisable: (bookmark: BookmarkItem) => void },
+): void {
+    element.classList.remove('hidden');
+    const title = bookmarkDisplayLabel(bookmark);
+    replaceContent(element, html`
+        <div class="bookmark-info-header">
+            <span class="bookmark-swatch" style=${`--bm-color: ${bookmark.color}`} aria-hidden="true"></span>
+            <strong class="map-shop-name">${title}</strong>
+        </div>
+        <div class="bookmark-info-actions">
+            <button type="button" class="map-shop-trades-btn touch-reach" @click=${() => { actions.onEdit(bookmark); }}>Edit</button>
+            <button type="button" class="map-shop-trades-btn touch-reach" @click=${() => { actions.onDisable(bookmark); }}>Hide</button>
+        </div>
+    `);
 }

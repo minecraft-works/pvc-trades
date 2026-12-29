@@ -50,6 +50,9 @@
             <button id="open-rates" type="button" class="touch-reach" title="Exchange rates: every currency in one unit" aria-label="Exchange rates"><span data-icon="scale"></span></button>
             <button id="open-flips" type="button" class="touch-reach" title="Opportunities: bargains and flips" aria-label="Opportunities: bargains and flips"><span data-icon="trend"></span></button>
             <span class="search-actions-divider" aria-hidden="true"></span>
+            <button id="open-bookmarks" type="button" class="touch-reach" title="Bookmarks: your saved places" aria-label="Open bookmarks">
+                <span data-icon="bookmark"></span><span id="bookmarks-badge" class="favorites-badge hidden"></span>
+            </button>
             <button id="open-watchlist" type="button" class="touch-reach" title="Watchlist: price drop alerts for the items you watch" aria-label="Open watchlist">
                 <span data-icon="star"></span><span id="favorites-badge" class="favorites-badge hidden"></span>
             </button>
@@ -206,6 +209,14 @@
             <button id="close-trade-details" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
         </header>
         <div id="trade-details-content" class="dialog-body trade-details-content" tabindex="-1" autofocus></div>
+    </dialog>
+
+    <dialog id="bookmarks-dialog" class="app-dialog app-dialog--tall" aria-labelledby="bookmarks-title">
+        <header class="dialog-header">
+            <h2 id="bookmarks-title" class="dialog-title">Bookmarks</h2>
+            <button id="close-bookmarks" type="button" class="dialog-close" aria-label="Close"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </header>
+        <div id="bookmarks-content" class="dialog-body bookmarks-content" tabindex="-1" autofocus></div>
     </dialog>
 
     <dialog id="favorites-dialog" class="app-dialog app-dialog--tall" aria-labelledby="favorites-title">

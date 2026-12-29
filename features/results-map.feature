@@ -73,7 +73,7 @@ Feature: Results map
     Then the cart badge should show 1
 
   @results-map @map @players
-  Scenario: Clicking a row opens the shop map in a modal with its trade item
+  Scenario: Clicking a row opens the in-page Map view focused on its shop and trade item
     Given the app is loaded with elytra shops at spawn and one far away
     And there is a player "Alice" in the overworld at (50, 50)
     And there is a player "FarAwayPlayer" in the overworld at (50000, 50000)
@@ -82,18 +82,13 @@ Feature: Results map
     Then the map should show the shop "East Elytras" by "East Elytras Owner"
     And the results map is centred on the selected shop
     And the results map shows the trade item "Elytra" instead of the blue pin
-    And the results map is titled "East Elytras by East Elytras Owner"
-    And the results map shows 1 shop dot
-    And the results map offers no other world
-    And the map should show no player markers
 
   @results-map @map
-  Scenario: A Nether row opens its shop map in a modal in the Nether
+  Scenario: A Nether row opens the in-page Map view in the Nether
     Given the app is loaded with mock shop data
     When I click on the distance cell of a nether shop
     Then the results map is centred on the selected shop
     And the map coordinates should start with "Nether: "
-    And the results map offers no other world
 
   @results-map @map
   Scenario: Every shop of the search is on the Map view across worlds
@@ -108,27 +103,21 @@ Feature: Results map
     Then the results map offers the "Nether"
 
   @results-map @map @route
-  Scenario: A route stop shows its shop alone, in its world, whatever the search
+  Scenario: A route stop opens the in-page Map view in its world, whatever the search
     Given the app is loaded with mock shop data
     And I add a nether shop at (100, 50) to my cart
     When I search for "diamond" in the want field
     And I show the route stop "Blaze" on the map
     Then the results map is centred on the selected shop
     And the map coordinates should read "Nether: 100, 64, 50"
-    And the results map is titled "Nether Coords Shop by NetherCoordsOwner"
-    And the results map shows 1 shop dot
-    And the results map offers no other world
 
   @results-map @map @flips
-  Scenario: A flip's shop shows alone on the map, without the results around it
+  Scenario: A flip's shop opens the in-page Map view and Back returns to Opportunities
     Given the app is loaded with a profitable flip between two players
     When I open the Round trips tab of the Opportunities dialog
     And I show the flip's shop "Iron Mine" on the map
     Then the map should show the shop "Iron Mine" by "Ann"
     And the results map is centred on the selected shop
-    And the results map is titled "Iron Mine by Ann"
-    And the results map shows 1 shop dot
-    And the results map offers no other world
 
   @results-map @map @nearby
   Scenario: With Nearby on, the results map draws its circle and switches worlds

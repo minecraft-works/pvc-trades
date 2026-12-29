@@ -106,7 +106,7 @@ const CLICKS: HelpGroup = {
         { sample: { mouse: 'Click', touch: 'Tap' }, caption: 'Shop on the map', more: 'Show the shop on the map' },
         {
             sample: { mouse: 'Right-click', touch: 'Long press' }, caption: 'Row menu',
-            more: 'Long press on a phone. On a row: copy location, chat or advert, open the wiki, or search an item. On the map: copy the location or details of the ground, shop, art, collectable or player.',
+            more: 'Long press on a phone. On a row: copy location, chat or advert, open the wiki, or search an item. On the map: copy the location or details of the ground, shop, art, collectable or player, or add a bookmark there.',
         },
         { sample: 'Ctrl-click', caption: 'Select rows', mouseOnly: true, more: 'Select several rows; the menu then acts on all' },
         { sample: 'Shift-click', caption: 'Select a range', mouseOnly: true, more: 'Select a range of rows' },
@@ -211,7 +211,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Layers'), caption: 'What the Map tab shows',
-            more: 'The Layers button on the Map tab turns Players, Player shops, Admin shops, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). Choosing layers leaves the map where it is; Show all zooms it out to everything it shows. The map remembers your layers.',
+            more: 'The Layers button on the Map tab turns Players, Player shops, Admin shops, Bookmarks, Collectables and Art on or off, each on its own. Collectables and Art show what your search has, In shops (at the shops that trade it), Placed (where players placed it) or All, each drawn as itself: press one to see it in its tab (Back returns to the map). Choosing layers leaves the map where it is; Show all zooms it out to everything it shows. The map remembers your layers.',
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
@@ -243,7 +243,11 @@ const BUTTONS: HelpGroup = {
         },
         {
             sample: muted(extraIcon('sync')), name: 'Cloud button', caption: 'Sync devices',
-            more: 'Keep your cart, route, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one: it works once, for five minutes, and Sync says when the device was added (New code makes another once it expired). No account or password.',
+            more: 'Keep your cart, route, bookmarks, watchlist and hidden shops the same in every browser and in the game mod. Turn it on, then Add a device shows a code to enter on the other one: it works once, for five minutes, and Sync says when the device was added (New code makes another once it expired). No account or password.',
+        },
+        {
+            sample: muted(icon('bookmark')), name: 'Bookmark button', caption: 'Bookmarks',
+            more: 'Your personal saved places, synced to your account and shown in the game mod. Add from the game (/pvctrades bookmark add), by right-clicking the map, or in this dialog; disable a bookmark to keep it saved while hiding it from the map and game.',
         },
         {
             sample: muted(icon('star')), name: 'Star button', caption: 'Watchlist',

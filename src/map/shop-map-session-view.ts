@@ -9,6 +9,7 @@
 
 import type * as L from 'leaflet';
 
+import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { SELECTORS } from '../constants/selectors.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { leaflet, removeMap } from './leaflet.js';
@@ -16,6 +17,7 @@ import { moveAsApp } from './map-camera.js';
 import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
+import { addBookmarkMarkers } from './shop-map-bookmarks-view.js';
 import { bindMapControls } from './shop-map-controls-view.js';
 import type { ShopSelection } from './shop-map-groups.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
@@ -63,6 +65,10 @@ export interface SessionContent {
     readonly players: boolean;
     /** Configured maximum zoom-out span in blocks for this world */
     readonly maxSpanBlocks?: number | undefined;
+    /** Enabled personal bookmarks shown on this map */
+    readonly bookmarks?: readonly BookmarkItem[] | undefined;
+    /** Focused bookmark id to highlight with a clear selection ring */
+    readonly selectedBookmarkId?: string | undefined;
 }
 
 /** One opening of the map, from `open()` until the dialog closes */
@@ -87,6 +93,10 @@ export interface MapSessionOptions {
     readonly onGroundClick: () => void;
     /** A player was clicked */
     readonly onPlayerClick: (name: string) => void;
+    /** A bookmark marker was clicked */
+    readonly onBookmarkClick?: ((bookmark: BookmarkItem) => void) | undefined;
+    /** Open the Bookmarks dialog prefilled from a map right-click */
+    readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
     /** Restore the resting coordinates label after mouseout */
     readonly restoreCoords: () => void;
     /** Called after fullscreen toggles so a secondary pane can invalidate its size */
@@ -175,6 +185,29 @@ export function followMinZoom(map: L.Map, maxSpanBlocks?: number): void {
 }
 
 /**
+ * Create the bookmark markers layer when the session content includes bookmarks
+ * @param map - Leaflet map
+ * @param shown - Session content
+ * @param onBookmarkClick - Click callback
+ * @returns LayerGroup, or undefined when there are no bookmarks
+ */
+function createBookmarkLayer(map: L.Map, shown: SessionContent, onBookmarkClick?: (bookmark: BookmarkItem) => void): L.LayerGroup | undefined {
+    if (!shown.bookmarks || shown.bookmarks.length === 0) { return undefined; }
+    return addBookmarkMarkers(map, { worldId: shown.worldId, center: shown.center, bookmarks: shown.bookmarks, selectedBookmarkId: shown.selectedBookmarkId, onBookmarkClick: (bookmark) => { onBookmarkClick?.(bookmark); } });
+}
+
+function createSessionMarkers(map: L.Map, container: HTMLElement, shown: SessionContent, onSelectShop: MapSessionOptions['onSelectShop'], drawn?: ReadonlyMap<string, HTMLElement>): ShopMapMarkers<ResultShop> {
+    return createShopMapMarkers(map, {
+        worldId: shown.worldId, center: shown.center, selected: shown.selected, shops: shown.shops,
+        dotModifier: shop => shop.kind, placedDraw: shop => shop.draw, placedKey: shop => shop.key,
+        selectedDraw: shop => shop.selectedDraw, selectedLabel: shop => shop.selectedLabel,
+        // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
+        dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
+        drawn, container, onSelectShop,
+    });
+}
+
+/**
  * Start a map session: the map, its tiles, shop dots and players. Leaflet
  * must be loaded. The map and its tiles last as long as the session; what
  * it shows (dots, placed things, the Nearby circle, players) can change
@@ -194,30 +227,16 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     const map = leaflet().map(container, createMapConfig());
     followMinZoom(map, content.maxSpanBlocks);
     const tiles = createShopMapTiles(map, { worldId, center });
-    const addMarkers = (shown: SessionContent, drawn?: ReadonlyMap<string, HTMLElement>): ShopMapMarkers<ResultShop> => createShopMapMarkers(map, {
-        worldId,
-        center,
-        drawn,
-        container,
-        selected: shown.selected,
-        shops: shown.shops,
-        dotModifier: shop => shop.kind,
-        placedDraw: shop => shop.draw,
-        placedKey: shop => shop.key,
-        selectedDraw: shop => shop.selectedDraw,
-        selectedLabel: shop => shop.selectedLabel,
-        // Where dots would overlap the best deal shows: the lowest Deal %, a shop not judged last
-        dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
-        onSelectShop: options.onSelectShop,
-    });
     const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, pane, signal, options }, shown) : NO_PLAYERS);
-    let markers = addMarkers(content);
+    let markers = createSessionMarkers(map, container, content, options.onSelectShop);
+    let bookmarkLayer: L.LayerGroup | undefined;
     let overlay: L.Layer | undefined;
 
     map.invalidateSize();
     content.setView(map);
     // Start players after setView so synchronous feed replays create markers whose DOM elements already exist
     let players = startPlayers(content);
+    bookmarkLayer = createBookmarkLayer(map, content, options.onBookmarkClick);
     overlay = content.overlay(map);
     markers.refresh();
     tiles.loadVisible();
@@ -237,11 +256,13 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         getPlayers: () => players,
         getMarkerShop: element => markers.shopOf(element),
         restoreCoords: options.restoreCoords,
+        onAddBookmark: options.onAddBookmark,
     });
     // Exposed for E2E tests (primary map only)
     if (!isSecondary) { globalThis.__leafletMap = map; }
 
     signal.addEventListener('abort', () => {
+        bookmarkLayer?.remove();
         players.dispose();
         tiles.dispose();
         removeMap(map);
@@ -256,12 +277,14 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
             // Placed things already drawn move onto the new markers: no picture is fetched or painted again
             const drawn = markers.drawn();
             markers.remove();
-            markers = addMarkers(shown, drawn);
+            markers = createSessionMarkers(map, container, shown, options.onSelectShop, drawn);
             // Players stay as they are (moving, selected) unless their layer was turned on or off
             if (shown.players !== (players !== NO_PLAYERS)) {
                 players.dispose();
                 players = startPlayers(shown);
             }
+            bookmarkLayer?.remove();
+            bookmarkLayer = createBookmarkLayer(map, shown, options.onBookmarkClick);
             overlay?.remove();
             overlay = shown.overlay(map);
             markers.refresh();

@@ -8,6 +8,8 @@
 export const STORAGE_KEYS = {
     CART: 'shop-trades-cart',
     FAVORITES: 'shop-trades-favorites',
+    /** Personal bookmarks (stores/bookmarks-store.ts), synced when paired */
+    BOOKMARKS: 'shop-trades-bookmarks',
     NAV_PROGRESS: 'shop-trades-nav-progress',
     NAV_PLAYER: 'shop-trades-nav-player',
     NAV_TAB: 'shop-trades-nav-tab',

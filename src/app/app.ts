@@ -6,6 +6,8 @@
  * @module app/app
  */
 
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
+import type { BookmarksUIHandler } from '../bookmarks/bookmarks-ui-view.js';
 import type { CartDialogHandler } from '../cart/index.js';
 import type { DataLoaderHandler } from '../data-loader/index.js';
 import type { OpportunityTab } from '../dialogs/rates-flips-dialogs.js';
@@ -79,6 +81,8 @@ export interface ShopMap {
     readonly load: () => Promise<unknown>;
     /** Open the map on one shop alone, selected (a route stop, a flip), loading the code first if needed; `title` names a place that isn't a shop (map art) */
     readonly openShop: (x: number, y: number, z: number, world: string, title?: string) => void;
+    /** Open the map on one personal bookmark alone, drawn with its coloured bookmark icon */
+    readonly openBookmark: (bookmark: BookmarkItem) => void;
     /** Open the map on several titled places at once (everywhere an item was seen), loading the code first if needed; drawn as the item when `draw` is given */
     readonly openPlaces: (places: readonly MapPlace[], draw?: PlacedMark['draw']) => void;
     /** Show the map of the current results in the Map view, not as a modal (ADR-058), loading the code first if needed; with a shop (a row's), on it, selected; kept: looking where it looks (or looked), its shop selected, read when it is drawn (`ResultsViewRequest`) */
@@ -163,6 +167,7 @@ export interface App {
     readonly search: SearchSortHandler;
     readonly quickSearch: QuickSearch;
     readonly renderer: TradeRendererHandler;
+    readonly bookmarksUI: BookmarksUIHandler;
     readonly favoritesUI: FavoritesUIHandler;
     readonly shopMapDialog: ShopMap;
     readonly exchangeRates: ExchangeRates;

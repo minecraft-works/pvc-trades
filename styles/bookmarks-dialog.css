@@ -1,0 +1,249 @@
+/* ============================================================================
+   Personal Bookmarks dialog and map markers.
+   Frame, header, rows and controls come from dialog.css; this file adds the
+   Add/Edit form, emissive swatches, disabled row state, and glowing map pins.
+   ============================================================================ */
+
+.bookmark-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.bookmark-form-grid {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.bookmark-label-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 110px;
+    min-width: 90px;
+}
+
+.bookmark-label-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bookmark-coords-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+
+.bookmark-world-toggle {
+    flex-shrink: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+}
+
+.bookmark-coord-input {
+    width: 82px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.bookmark-coord-y {
+    width: 62px;
+}
+
+.bookmark-submit-group {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+@media (width <= 640px) {
+    .bookmark-form-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        gap: 6px;
+        align-items: stretch;
+    }
+
+    .bookmark-label-group {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+    }
+
+    .bookmark-coords-group {
+        grid-column: 1;
+        grid-row: 2;
+        min-width: 0;
+    }
+
+    .bookmark-coord-input {
+        flex: 1 1 0;
+        width: auto;
+        min-width: 0;
+    }
+
+    .bookmark-coord-y {
+        flex: 0.78 1 0;
+        width: auto;
+    }
+
+    .bookmark-submit-group {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        flex-direction: column;
+    }
+
+    .bookmark-submit-btn {
+        flex: 1 1 auto;
+        height: 100%;
+    }
+}
+
+.bookmark-form-error {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--color-danger, #ff6b6b);
+}
+
+.bookmarks-empty {
+    padding: 16px 8px 8px;
+    text-align: center;
+    color: var(--color-text-muted);
+}
+
+.bookmarks-hint {
+    margin-top: 6px;
+    font-size: 0.75rem;
+}
+
+.bookmark-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.bookmark-row--disabled {
+    opacity: 0.48;
+}
+
+.bookmark-row--editing {
+    outline: 1px solid var(--color-accent);
+    border-radius: 4px;
+}
+
+.bookmark-enabled-toggle {
+    flex-shrink: 0;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+}
+
+.bookmark-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--bm-color);
+    box-shadow: 0 0 8px var(--bm-color), 0 0 2px #fff;
+}
+
+.bookmark-row-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.bookmark-row-label {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bookmark-row-coords {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.bookmark-row-coords .icon {
+    width: 12px;
+    height: 12px;
+}
+
+.bookmark-row-actions {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.bookmark-delete-btn:hover {
+    color: var(--color-danger, #ff6b6b);
+}
+
+/* Emissive bookmark marker on the Leaflet map */
+.bookmark-map-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.bookmark-map-pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    color: #fff;
+    filter: drop-shadow(0 0 6px var(--bm-color)) drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+    transition: transform 0.12s ease-out;
+}
+
+.bookmark-map-pin .icon {
+    width: 18px;
+    height: 18px;
+    fill: var(--bm-color);
+    stroke: #fff;
+    stroke-width: 1.4;
+}
+
+.bookmark-map-marker:hover .bookmark-map-pin {
+    transform: scale(1.2);
+}
+
+.bookmark-map-marker--selected .bookmark-map-pin {
+    transform: scale(1.35);
+    filter: drop-shadow(0 0 10px var(--bm-color)) drop-shadow(0 0 4px #fff);
+}
+
+.bookmark-map-marker--selected .bookmark-map-pin::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px var(--bm-color);
+    pointer-events: none;
+}
+
+.bookmark-info-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.bookmark-info-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}

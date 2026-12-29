@@ -70,7 +70,12 @@ export const SYNC_LIMITS = {
     MAX_PLACES_PER_COLLECTABLE: 10,
     /** Most collectables `GET /collectables` lists: the newest seen */
     MAX_COLLECTABLES: 5000,
+    /** Longest label of a personal bookmark */
+    MAX_BOOKMARK_LABEL_CHARS: 80,
 } as const;
+
+/** Within this distance (blocks), a bookmark appears at its projected 3D position in-game; beyond it, on the top bar */
+export const BOOKMARK_NEAR_DISTANCE = 128;
 
 /**
  * How a player moves, as `presence` says it (`travel`), first match: flying
