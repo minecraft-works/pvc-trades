@@ -73,6 +73,22 @@ When('I close the map layers menu', async ({ page }) => {
     await expect(page.locator('#map-layers-panel')).toBeHidden();
 });
 
+Then('the Overworld pane should show the shadow cursor', async ({ page }) => {
+    await expect(page.locator('#map-pane-primary .map-shadow-cursor')).toBeVisible();
+});
+
+Then('the Nether pane should show the shadow cursor', async ({ page }) => {
+    await expect(page.locator('#map-pane-secondary .map-shadow-cursor')).toBeVisible();
+});
+
+When('I zoom the Overworld pane', async ({ page }) => {
+    const { x, y } = await centerOf(page.locator(PRIMARY_PANE));
+    const before = await page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom());
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, -120);
+    await expect.poll(() => page.evaluate(() => (globalThis as unknown as { __leafletMap?: { getZoom: () => number } }).__leafletMap?.getZoom())).not.toBe(before);
+});
+
 When('I hover over the center of the Overworld pane', async ({ page }) => {
     const { x, y } = await centerOf(page.locator(PRIMARY_PANE));
     await page.mouse.move(x, y);

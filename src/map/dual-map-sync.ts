@@ -26,6 +26,31 @@ export interface ZoomRange {
 const NETHER_ZOOM_OFFSET = Math.log2(WORLDS.NETHER_RATIO);
 
 /**
+ * Convert Minecraft block coordinates `(x, z)` between Overworld and Nether (8:1 ratio).
+ * @param x - Source block X
+ * @param z - Source block Z
+ * @param fromWorld - Source world id
+ * @param toWorld - Target world id
+ * @returns Matching `{ x, z }` in `toWorld`
+ */
+export function mapCoordsAcrossWorlds(
+    x: number,
+    z: number,
+    fromWorld: string,
+    toWorld: string,
+): { readonly x: number; readonly z: number } {
+    const fromNether = isNether(fromWorld);
+    const toNether = isNether(toWorld);
+    if (fromNether && !toNether) {
+        return { x: x * WORLDS.NETHER_RATIO, z: z * WORLDS.NETHER_RATIO };
+    }
+    if (!fromNether && toNether) {
+        return { x: x / WORLDS.NETHER_RATIO, z: z / WORLDS.NETHER_RATIO };
+    }
+    return { x, z };
+}
+
+/**
  * Convert a camera centre and zoom from one world to another, clamping the
  * resulting zoom to the target map's allowed range.
  * @param look - Source world's centre in blocks and Leaflet zoom
@@ -40,16 +65,13 @@ export function syncCameraAcrossWorlds(
     toWorld: string,
     targetZoom: ZoomRange,
 ): CameraLook {
+    const { x, z } = mapCoordsAcrossWorlds(look.x, look.z, fromWorld, toWorld);
     const fromNether = isNether(fromWorld);
     const toNether = isNether(toWorld);
-    let { x, z, zoom } = look;
+    let { zoom } = look;
     if (fromNether && !toNether) {
-        x *= WORLDS.NETHER_RATIO;
-        z *= WORLDS.NETHER_RATIO;
         zoom -= NETHER_ZOOM_OFFSET;
     } else if (!fromNether && toNether) {
-        x /= WORLDS.NETHER_RATIO;
-        z /= WORLDS.NETHER_RATIO;
         zoom += NETHER_ZOOM_OFFSET;
     }
     return {

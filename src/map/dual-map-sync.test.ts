@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { syncCameraAcrossWorlds } from './dual-map-sync.js';
+import { mapCoordsAcrossWorlds, syncCameraAcrossWorlds } from './dual-map-sync.js';
+
+describe('mapCoordsAcrossWorlds', () => {
+    test('scales coordinates 1:8 from Overworld to Nether and 8:1 back', () => {
+        expect(mapCoordsAcrossWorlds(800, -400, 'overworld', 'the_nether')).toEqual({ x: 100, z: -50 });
+        expect(mapCoordsAcrossWorlds(100, -50, 'the_nether', 'overworld')).toEqual({ x: 800, z: -400 });
+        expect(mapCoordsAcrossWorlds(100, -50, 'overworld', 'overworld')).toEqual({ x: 100, z: -50 });
+    });
+});
 
 describe('syncCameraAcrossWorlds', () => {
     test('converts Overworld to Nether at 1:8 blocks and +3 zoom', () => {

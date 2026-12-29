@@ -23,10 +23,14 @@ Feature: Double map view and world-dependent max zoom-out
     Given the app is loaded with mock shop data
     When I open the results map
     And I choose "Double" for the map view mode
+    And I close the map layers menu
+    And I zoom the Overworld pane
     And I hover over the center of the Overworld pane
     Then the map bottom coords should show coordinates for "Overworld"
+    And the Nether pane should show the shadow cursor
     When I hover over the center of the Nether pane
     Then the map bottom coords should show coordinates for "Nether"
+    And the Overworld pane should show the shadow cursor
     When I right-click the center of the Nether pane
     Then the context menu should be visible
     And the context menu should offer "Copy location"

@@ -6,12 +6,15 @@
  * @module map/shop-map-double-view
  */
 
+import type * as L from 'leaflet';
+
 import { WORLDS } from '../constants/game.js';
+import { shouldDisableAnimations } from '../rendering/animations.js';
 import type { ShopFilter } from '../search/shop-filter.js';
 import type { ShopSummary } from '../search/shop-summary.js';
-import { syncCameraAcrossWorlds } from './dual-map-sync.js';
+import { mapCoordsAcrossWorlds, syncCameraAcrossWorlds } from './dual-map-sync.js';
 import { moveAsApp, onUserMove, setViewAsApp } from './map-camera.js';
-import { getWorldMaxSpan, toLeafletCoordsRelative } from './map-math.js';
+import { fromLeafletCoordsRelative, getWorldMaxSpan, toLeafletCoordsRelative } from './map-math.js';
 import { placeOf } from './map-view-entry.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
@@ -65,6 +68,7 @@ export interface DoubleMapController {
 /** One side of the 8:1 camera link */
 interface LinkedPane {
     readonly session: MapSession;
+    readonly pane: HTMLElement;
     readonly worldId: string;
     readonly center: CenterTile;
 }
@@ -94,33 +98,123 @@ function mirrorCamera(source: LinkedPane, target: LinkedPane): void {
 }
 
 /**
+ * Mirror a zoom animation's logical target pose once from `source` to `target`,
+ * letting both Leaflet views run their native CSS zoom animation in parallel
+ * without updating the camera model on every animation frame.
+ * @param source - Pane starting a user zoom animation
+ * @param target - Pane to animate in parallel
+ * @param event - Leaflet `zoomanim` target center and zoom
+ */
+function mirrorZoomAnimation(source: LinkedPane, target: LinkedPane, event: L.ZoomAnimEvent): void {
+    const { x, z } = fromLeafletCoordsRelative(event.center.lat, event.center.lng, source.center.tileX, source.center.tileZ, TILE_CONFIG.tileSize);
+    const synced = syncCameraAcrossWorlds({ x, z, zoom: event.zoom }, source.worldId, target.worldId, {
+        min: target.session.map.getMinZoom(),
+        max: target.session.map.getMaxZoom(),
+    });
+    const latLng = toLeafletCoordsRelative(synced.x, synced.z, target.center.tileX, target.center.tileZ, TILE_CONFIG.tileSize);
+    const animate = !shouldDisableAnimations();
+    moveAsApp(target.session.map, () => target.session.map.setView(latLng, synced.zoom, { animate }));
+}
+
+/**
  * Bind bidirectional 8:1 camera sync between two panes until `signal` aborts.
+ * Pans track frame-by-frame; zooms pass the single target pose on `zoomanim` so
+ * both views animate smoothly in parallel.
  * @param primary - Overworld pane
  * @param secondary - Nether pane
  * @param signal - Stops syncing when aborted
  */
 function bindCameraSync(primary: LinkedPane, secondary: LinkedPane, signal: AbortSignal): void {
     let driver: LinkedPane | undefined;
+    let zoomAnimating = false;
     const wire = (source: LinkedPane, target: LinkedPane): (() => void) => {
         const stopUser = onUserMove(source.session.map, () => { driver = source; });
+        const onZoomAnim = (event: L.ZoomAnimEvent): void => {
+            if (driver !== source) { return; }
+            zoomAnimating = true;
+            mirrorZoomAnimation(source, target, event);
+        };
+        const onZoomEnd = (): void => {
+            if (driver === source) { zoomAnimating = false; }
+        };
         const onMove = (): void => {
-            if (driver === source) { mirrorCamera(source, target); }
+            if (driver === source && !zoomAnimating) { mirrorCamera(source, target); }
         };
         const onEnd = (): void => {
             if (driver !== source) { return; }
-            mirrorCamera(source, target);
+            if (!zoomAnimating) { mirrorCamera(source, target); }
             driver = undefined;
+            zoomAnimating = false;
         };
+        source.session.map.on('zoomanim', onZoomAnim);
+        source.session.map.on('zoomend', onZoomEnd);
         source.session.map.on('move', onMove);
         source.session.map.on('moveend', onEnd);
         return () => {
             stopUser();
+            source.session.map.off('zoomanim', onZoomAnim);
+            source.session.map.off('zoomend', onZoomEnd);
             source.session.map.off('move', onMove);
             source.session.map.off('moveend', onEnd);
         };
     };
     const unwirePrimary = wire(primary, secondary);
     const unwireSecondary = wire(secondary, primary);
+    signal.addEventListener('abort', () => {
+        unwirePrimary();
+        unwireSecondary();
+    }, { once: true });
+}
+
+/**
+ * Create a hidden shadow cursor element inside a map pane.
+ * @param pane - Host map pane
+ * @returns The created cursor element
+ */
+function createShadowCursor(pane: HTMLElement): HTMLElement {
+    const element = document.createElement('div');
+    element.className = 'map-shadow-cursor';
+    element.setAttribute('aria-hidden', 'true');
+    element.hidden = true;
+    pane.append(element);
+    return element;
+}
+
+/**
+ * Show a shadow cursor in the opposite pane at the 8:1 corresponding coordinate
+ * whenever the pointer moves over either pane.
+ * @param primary - Overworld pane
+ * @param secondary - Nether pane
+ * @param signal - Removes cursors and listeners when aborted
+ */
+function bindShadowCursors(primary: LinkedPane, secondary: LinkedPane, signal: AbortSignal): void {
+    const primaryCursor = createShadowCursor(primary.pane);
+    const secondaryCursor = createShadowCursor(secondary.pane);
+    const wire = (source: LinkedPane, target: LinkedPane, targetCursor: HTMLElement): (() => void) => {
+        const onMove = (event: L.LeafletMouseEvent): void => {
+            const world = fromLeafletCoordsRelative(event.latlng.lat, event.latlng.lng, source.center.tileX, source.center.tileZ, TILE_CONFIG.tileSize);
+            const mapped = mapCoordsAcrossWorlds(world.x, world.z, source.worldId, target.worldId);
+            const point = target.session.map.latLngToContainerPoint(
+                toLeafletCoordsRelative(mapped.x, mapped.z, target.center.tileX, target.center.tileZ, TILE_CONFIG.tileSize),
+            );
+            const size = target.session.map.getSize();
+            const inView = point.x >= 0 && point.x <= size.x && point.y >= 0 && point.y <= size.y;
+            targetCursor.hidden = !inView;
+            if (inView) { targetCursor.style.transform = `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0)`; }
+        };
+        const hide = (): void => { targetCursor.hidden = true; };
+        source.session.map.on('mousemove', onMove);
+        source.session.map.on('mouseout', hide);
+        target.session.map.on('zoomstart', hide);
+        return () => {
+            source.session.map.off('mousemove', onMove);
+            source.session.map.off('mouseout', hide);
+            target.session.map.off('zoomstart', hide);
+            targetCursor.remove();
+        };
+    };
+    const unwirePrimary = wire(primary, secondary, secondaryCursor);
+    const unwireSecondary = wire(secondary, primary, primaryCursor);
     signal.addEventListener('abort', () => {
         unwirePrimary();
         unwireSecondary();
@@ -181,15 +275,26 @@ function disposeSecondary(state: DoubleMapState, elements: MapElements | undefin
 }
 
 /**
+ * Whether Double view is active and has the DOM elements and player feed needed to run
+ * @param options - Sync options
+ * @returns The secondary pane, container and feed, or undefined when Double view is inactive
+ */
+function activeDoubleTarget(options: DoubleMapSyncOptions): { readonly pane: HTMLElement; readonly container: HTMLElement; readonly feed: PlayerFeed } | undefined {
+    const { elements, view, inPage, feed } = options;
+    if (!inPage || view.doubleView !== true || !elements.secondaryPane || !elements.secondaryContainer || !feed) { return undefined; }
+    return { pane: elements.secondaryPane, container: elements.secondaryContainer, feed };
+}
+
+/**
  * Sync the secondary Nether pane to match `options.view.doubleView`.
  * @param state - Mutable double-map state
  * @param options - Sync options
  */
 function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): void {
-    const { elements, view, inPage, feed, primarySession, primaryCenter } = options;
-    const { secondaryPane, secondaryContainer } = elements;
+    const { elements, view, primarySession, primaryCenter } = options;
     state.lastElements = elements;
-    if (!inPage || view.doubleView !== true || !secondaryPane || !secondaryContainer || !feed) {
+    const active = activeDoubleTarget(options);
+    if (!active) {
         const wasDouble = elements.dialog.classList.contains(DOUBLE_VIEW_CLASS);
         disposeSecondary(state, elements);
         if (wasDouble) { primarySession.map.invalidateSize({ animate: false }); }
@@ -197,7 +302,7 @@ function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): vo
     }
     const enteringDouble = !elements.dialog.classList.contains(DOUBLE_VIEW_CLASS);
     elements.dialog.classList.add(DOUBLE_VIEW_CLASS);
-    secondaryPane.hidden = false;
+    active.pane.hidden = false;
     if (enteringDouble) { primarySession.map.invalidateSize({ animate: false }); }
 
     const targetCenter = state.center ?? getResultsCenter(view, WORLDS.NETHER);
@@ -213,8 +318,8 @@ function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): vo
     const { signal } = controller;
     const session = startMapSession(elements, content, {
         signal,
-        feed,
-        target: { container: secondaryContainer, pane: secondaryPane },
+        feed: active.feed,
+        target: { container: active.container, pane: active.pane },
         onSelectShop: options.onSelectShop,
         onGroundClick: options.onGroundClick,
         onPlayerClick: options.onPlayerClick,
@@ -222,11 +327,10 @@ function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): vo
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
     state.session = session;
-    bindCameraSync(
-        { session: primarySession, worldId: WORLDS.OVERWORLD, center: primaryCenter },
-        { session, worldId: WORLDS.NETHER, center: targetCenter },
-        signal,
-    );
+    const primaryPane: LinkedPane = { session: primarySession, pane: elements.primaryPane ?? elements.dialog, worldId: WORLDS.OVERWORLD, center: primaryCenter };
+    const secondaryLinked: LinkedPane = { session, pane: active.pane, worldId: WORLDS.NETHER, center: targetCenter };
+    bindCameraSync(primaryPane, secondaryLinked, signal);
+    bindShadowCursors(primaryPane, secondaryLinked, signal);
 }
 
 /** Dependencies from the shop map dialog needed to wire secondary-pane interactions */
