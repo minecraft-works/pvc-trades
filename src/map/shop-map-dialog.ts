@@ -17,6 +17,7 @@
 import type * as L from 'leaflet';
 
 import { loadOnceKeeping } from '../app/load-once.js';
+import { WORLDS } from '../constants/game.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import { openDialog, showInPage } from '../dialogs/dialog-utilities.js';
 import { toastLoadFailure } from '../rendering/toast.js';
@@ -27,12 +28,15 @@ import type { MapPlace } from '../views/map-entry.js';
 import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
 import type { LayersMenuDependencies } from './map-layers-view.js';
+import { getWorldMaxSpan } from './map-math.js';
 import { type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
+import type { PlayerFeed } from './player-feed.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
 import { addNearbyCircle, describePlacesTitle, describeResults, describeShopTitle, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf, viewOfPlaces, viewOfShop } from './results-map.js';
+import { createDoubleMapController, type DoubleMapController, syncDoublePane } from './shop-map-double-view.js';
 import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
-import { deselect, looksAt, type MapDialogState, readLook, readView, restoreEntry, restoreRestingCoords, selectShop } from './shop-map-selection-view.js';
+import { deselect, looksAt, type MapDialogState, offerNextWorld, readLook, readView, restoreEntry, restoreRestingCoords, selectShop, setupCloseButton } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -46,8 +50,8 @@ export interface ShopMapDialogDependencies {
     isOpenedFromCart: () => boolean;
     /** Reset the opened-from-cart flag */
     clearOpenedFromCart: () => void;
-    /** Get app config (specifically squaremap.playerRefreshMs) */
-    getConfig: () => { squaremap: { playerRefreshMs: number } };
+    /** Get app config (squaremap refresh interval and per-world max zoom-out span) */
+    getConfig: () => { squaremap: { playerRefreshMs: number; worldMaxSpan?: Readonly<Record<string, number | undefined>> | undefined } };
     /** Shop name, owner and trade count at a location */
     getShopSummary: (x: number, y: number, z: number, world: string) => ShopSummary | undefined;
     /** Shops of a player, if they have any */
@@ -131,55 +135,6 @@ interface MapContent {
 }
 
 /**
- * Make the close button close the modal map (once per page); the Map view has none: its tabs, Escape and Back leave it
- * @param dialog - Map dialog
- * @param deps - Close the modal
- */
-function setupCloseButton(dialog: HTMLDialogElement, deps: Pick<ShopMapDialogDependencies, 'closeModal'>): void {
-    const closeButton = dialog.querySelector<HTMLElement>('#close-map');
-    if (closeButton && !Object.hasOwn(closeButton.dataset, 'initialized')) {
-        closeButton.dataset['initialized'] = 'true';
-        closeButton.addEventListener('click', () => {
-            if (dialog.matches(':modal')) { deps.closeModal(); }
-        });
-    }
-}
-
-/**
- * Show the world toggle, offering the world after this one
- * @param toggle - The toggle button (wired once per page to `onClick`)
- * @param content - What the map shows
- * @param worldId - World shown
- * @param inPage - Whether the map is the in-page Map view (always offers switching between Overworld and Nether)
- * @param onClick - Called when the toggle is clicked
- * @returns The world the toggle offers, unless it offers none
- */
-function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, worldId: string, inPage: boolean, onClick: () => void): string | undefined {
-    const counted = countShopsPerWorld(content.shops);
-    const worlds = inPage && content.view.doubleView !== true
-        ? [
-            ...counted,
-            ...(['overworld', 'the_nether'] as const)
-                .filter(world => !counted.some(entry => entry.world === world))
-                .map(world => ({ world, count: 0 })),
-        ]
-        : counted;
-    const next = content.view.doubleView === true ? undefined : worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
-    const nextWorld = next && next.world !== worldId ? next.world : undefined;
-    if (!toggle) { return nextWorld; }
-    if (!Object.hasOwn(toggle.dataset, 'initialized')) {
-        toggle.dataset['initialized'] = 'true';
-        toggle.addEventListener('click', onClick);
-    }
-    toggle.classList.toggle('hidden', !nextWorld);
-    toggle.dataset['world'] = worldId;
-    const countLabel = next && next.count > 0 ? ` (${String(next.count)})` : '';
-    toggle.textContent = next ? `${getWorldDisplayName(next.world)}${countLabel} ›` : '';
-    toggle.title = next ? `Show the ${getWorldDisplayName(next.world)}` : '';
-    return nextWorld;
-}
-
-/**
  * Show a shop of the results map: its coordinates, and its pill with its matching trades
  * @param elements - Map dialog elements
  * @param deps - The dialog's dependencies
@@ -233,6 +188,7 @@ function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, conte
         shops: content.shops,
         playersOverShops: content.playersOverShops === true,
         players: view.playersOff !== true,
+        maxSpanBlocks: getWorldMaxSpan(worldId, deps.getConfig().squaremap.worldMaxSpan),
         center: { tileX: center.tileX, tileZ: center.tileZ },
         showShop: (shop) => { showResultShop(elements, deps, view, shop); },
         setView: (map) => {
@@ -346,6 +302,8 @@ function allResults(deps: ShopMapDialogDependencies): { content: MapContent; wor
  */
 export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): ShopMapDialogHandler {
     const state: MapDialogState = { session: undefined, sessionController: undefined, showNextWorld: undefined, shown: undefined, selected: undefined, player: undefined, last: { look: undefined, shop: undefined } };
+    const doubleMap = createDoubleMapController();
+    let activeFeed: PlayerFeed | undefined;
     let pendingLayers: Promise<void> = Promise.resolve();
 
     /**
@@ -357,30 +315,35 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
      * @param at - Where the map looked before, to look there again
      */
     function showResultsWorld(elements: MapElements, content: MapContent, worldId: string, inPage: boolean, at: LookAgain = {}): void {
-        const next = offerNextWorld(elements.worldToggle, content, worldId, inPage, () => { state.showNextWorld?.(); });
+        const shownWorldId = inPage && content.view.doubleView === true ? WORLDS.OVERWORLD : worldId;
+        const next = offerNextWorld(elements.worldToggle, content.shops, shownWorldId, { inPage, doubleView: content.view.doubleView === true }, () => { state.showNextWorld?.(); });
         state.showNextWorld = next === undefined ? undefined : () => { showResultsWorld(elements, content, next, inPage); };
-        // The Map view's map of this world stays: only what it shows changes, on its own centre tile
-        const live = inPage ? liveSession(state, worldId) : undefined;
-        const sessionContent = showWorld(elements, deps, content, worldId, { ...at, center: live && state.shown?.content.center, inPage });
-        // The Map view's map keeps where it looked, before another takes its place
+        const live = inPage ? liveSession(state, shownWorldId) : undefined;
+        const sessionContent = showWorld(elements, deps, content, shownWorldId, { ...at, center: live && state.shown?.content.center, inPage });
         readLook(state);
         state.shown = { content: sessionContent, view: content.view, elements, inPage };
-        // The layers show in place, where the map looks
         placeLayersMenu(elements.layers, inPage && {
             galleries: deps.galleryLayers,
             redraw: () => { showInPage(() => ({ shop: state.selected, at: { look: readLook(state) } })); },
             fit: () => {
                 void pendingLayers.then(() => {
                     const { shown, session } = state;
-                    if (shown?.inPage && session) { fitResults(session.map, shown.view, shown.content.worldId, shown.content.center); }
+                    if (shown?.inPage && session) {
+                        fitResults(session.map, shown.view, shown.content.worldId, shown.content.center);
+                        doubleMap.fit(shown.view);
+                    }
                 });
             },
             shows: () => state.shown?.inPage === true,
         });
+        const sync = (feed: PlayerFeed | undefined, session: MapSession): void => {
+            syncDoubleForDialog({ state, deps, doubleMap, feed }, { elements, content, inPage, session, center: sessionContent.center });
+        };
         if (live) {
             showInSession({ state, deps, elements }, live, sessionContent, at.look);
+            sync(activeFeed, live);
         } else {
-            openSession({ state, deps, elements, inPage, content: sessionContent });
+            openSession({ state, deps, elements, inPage, doubleMap, content: sessionContent, onStarted: (feed, session) => { activeFeed = feed; sync(feed, session); } });
         }
     }
 
@@ -457,9 +420,10 @@ function placeAgain(kept: MapViewEntry | undefined, shop: ShopPosition | undefin
  * @param context - The dialog's state and dependencies, its elements, what the map shows, and whether in the page (the Map view), not as a modal
  */
 function openSession(context: SessionContext): void {
-    const { state, deps, elements, inPage } = context;
+    const { state, deps, elements, inPage, doubleMap } = context;
     const { dialog } = elements;
     // A map that is still open (or still loading) ends before the new one starts
+    doubleMap.dispose(elements);
     state.sessionController?.abort();
     // The Map view's map gives way to a modal one (a route stop from the cart), and the other way round
     if (dialog.open && dialog.matches(':modal') === inPage) { dialog.close(); }
@@ -467,11 +431,12 @@ function openSession(context: SessionContext): void {
     state.sessionController = controller;
     const { signal } = controller;
 
-    setupCloseButton(dialog, deps);
+    setupCloseButton(dialog, deps.closeModal);
     dialog.addEventListener('close', () => {
         // The close of a map that gave way to this one comes later, when this one is already open
         if (dialog.open) { return; }
         readLook(state);
+        doubleMap.dispose(elements);
         controller.abort();
         if (deps.isOpenedFromCart()) {
             deps.clearOpenedFromCart();
@@ -579,6 +544,8 @@ interface SessionContext {
     readonly elements: MapElements;
     readonly content: SessionContent;
     readonly inPage: boolean;
+    readonly doubleMap: DoubleMapController;
+    readonly onStarted: (feed: PlayerFeed, session: MapSession) => void;
 }
 
 /**
@@ -591,7 +558,7 @@ interface SessionContext {
  * @param run.feed - The player feed
  */
 function startSession(context: SessionContext, run: Pick<Parameters<typeof startMapSession>[2], 'signal' | 'feed'>): void {
-    const { state, deps, elements, content, inPage } = context;
+    const { state, deps, elements, content, inPage, doubleMap, onStarted } = context;
     state.selected = content.selected;
     state.player = undefined;
     // Keeps where the map looks in its entry now, before a step makes the next one
@@ -600,7 +567,7 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
         keepNow?.();
         deps.step(entry);
     };
-    state.session = startMapSession(elements, content, {
+    const session = startMapSession(elements, content, {
         ...run,
         // Made before the map pans or flies in on the shops behind the dot; zooming and moving are no steps
         onSelectShop: (shop, { pan }) => {
@@ -613,19 +580,30 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
                 if (openPlaced(shop, inPage, deps)) { return; }
             }
             if (inPage) { step({ shop: placeOf(shop) }); }
+            doubleMap.deselect();
             // What the map shows now: it changes in place (the layers, a refresh)
             selectShop(state, shop, state.shown?.content ?? content, pan);
         },
         onGroundClick: () => {
             const { shown } = state;
             if (!shown || (state.selected === undefined && state.player === undefined)) { return; }
+            doubleMap.deselect();
             if (inPage) { step({}); }
             deselect(state, shown);
         },
-        onPlayerClick: (name) => { selectPlayer({ state, deps, elements }, name); },
+        onPlayerClick: (name) => {
+            doubleMap.deselect();
+            selectPlayer({ state, deps, elements }, name);
+        },
         restoreCoords: () => { restoreRestingCoords(state, elements); },
-        onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
+        onFullscreenChange: () => { doubleMap.invalidate(); },
+        onEnd: (map) => {
+            doubleMap.dispose(elements);
+            if (state.session?.map === map) { state.session = undefined; }
+        },
     });
+    state.session = session;
+    onStarted(run.feed, session);
     if (inPage) { keepNow = keepLookInEntry(state, deps.note); }
 }
 
@@ -645,6 +623,37 @@ function openPlaced(shop: ResultShop, inPage: boolean, deps: Pick<ShopMapDialogD
     }
     shop.open?.();
     return shop.open !== undefined;
+}
+
+/**
+ * Forward dialog callbacks to {@link syncDoublePane}
+ * @param dialog - Dialog state, dependencies, double-map controller and player feed
+ * @param dialog.state - Dialog state
+ * @param dialog.deps - Dialog dependencies
+ * @param dialog.doubleMap - Secondary pane controller
+ * @param dialog.feed - Shared player feed
+ * @param target - Current primary elements, content, session and centre tile
+ * @param target.elements - Map dialog elements
+ * @param target.content - What the map shows
+ * @param target.inPage - Whether the map is in-page
+ * @param target.session - Primary map session
+ * @param target.center - Primary centre tile
+ */
+function syncDoubleForDialog(
+    dialog: { readonly state: MapDialogState; readonly deps: ShopMapDialogDependencies; readonly doubleMap: DoubleMapController; readonly feed: PlayerFeed | undefined },
+    target: { readonly elements: MapElements; readonly content: MapContent; readonly inPage: boolean; readonly session: MapSession; readonly center: CenterTile },
+): void {
+    const { state, deps, doubleMap, feed } = dialog;
+    const { elements, content, inPage, session, center } = target;
+    syncDoublePane({
+        state, doubleMap, feed,
+        worldMaxSpan: deps.getConfig().squaremap.worldMaxSpan,
+        getOwnerSummary: deps.getOwnerSummary,
+        showShopTrades: deps.showShopTrades,
+        step: deps.step,
+        showShop: (shop) => { showResultShop(elements, deps, content.view, shop); },
+        openPlaced: (shop) => openPlaced(shop, inPage, deps),
+    }, { elements, inPage, session, center, view: content.view, shops: content.shops });
 }
 
 /**

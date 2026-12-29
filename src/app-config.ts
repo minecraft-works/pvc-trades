@@ -8,10 +8,18 @@
 
 import * as g from './guards.js';
 
+const WorldMaxSpanGuard = g.object({
+    overworld: g.optional(g.positiveInteger),
+    the_nether: g.optional(g.positiveInteger),
+    the_end: g.optional(g.positiveInteger),
+});
+
 const SquaremapConfigGuard = g.object({
     /** Map server base URL; tiles live at `{baseUrl}/tiles/...` */
     baseUrl: g.url,
-    playerRefreshMs: g.positiveInteger
+    playerRefreshMs: g.positiveInteger,
+    /** Maximum zoom-out span in blocks per world (optional: defaults to built-in per-world spans) */
+    worldMaxSpan: g.optional(WorldMaxSpanGuard),
 });
 
 const AnalysisConfigGuard = g.object({

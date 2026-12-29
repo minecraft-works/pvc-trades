@@ -31,6 +31,10 @@ const EXTRA_ICON_PATHS = {
     // Fullscreen map toggle
     expand: 'M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10',
     compress: 'M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5',
+    // World switcher on the map: globe for Overworld, flame for Nether, eye for The End
+    worldOverworld: 'M8 2a6 6 0 1 0 0 12a6 6 0 1 0 0-12M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12',
+    worldNether: 'M8.5 2c.5 2.5-1.5 3.5-1.5 5.5c0 1 .7 1.7 1.5 1.7c.9 0 1.5-.8 1.5-2c1.5 1.3 2.5 3 2.5 4.8a4.5 4.5 0 0 1-9 0c0-2.8 2-4.8 3.5-7c.6-.9 1.2-1.8 1.5-3z',
+    worldEnd: 'M1.5 8C3 5 5.3 3.5 8 3.5S13 5 14.5 8C13 11 10.7 12.5 8 12.5S3 11 1.5 8zM6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
     // How a player travels, as the game mod says it (navigation/nav-game-extras.ts, the help): walking and swimming are arrows
     walk: 'M8 2l4.5 11L8 10.5 3.5 13z',
     swim: 'M8 1.5l3.5 8L8 8 4.5 9.5zM2 12.5c1.5-1.3 2.5-1.3 4 0s2.5 1.3 4 0 2.5-1.3 4 0',

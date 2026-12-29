@@ -4,7 +4,7 @@
 const MIXED_FOLDERS = {
     map: {
         pure: [
-            'dot-groups', 'gesture-math', 'level-switcher', 'map-camera', 'map-context-actions', 'map-layers', 'map-math', 'map-view-entry', 'placed-expand', 'player-labels', 'player-presence',
+            'dot-groups', 'dual-map-sync', 'gesture-math', 'level-switcher', 'map-camera', 'map-context-actions', 'map-layers', 'map-math', 'map-view-entry', 'placed-expand', 'player-labels', 'player-presence',
             'player-schema', 'result-shops', 'tile-layout', 'tile-pyramid', 'tile-types', 'worlds'
         ]
     },

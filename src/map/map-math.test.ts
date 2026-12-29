@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     calculateFitZoom, clampToCircle, fromLeafletCoordsRelative, getEdgeMarkerSize, getFlightSeconds,
-    getMarkerScale, getMinZoom, getTileOffset, toLeafletCoords, toLeafletCoordsRelative,
+    getMarkerScale, getMinZoom, getTileOffset, getWorldMaxSpan, toLeafletCoords, toLeafletCoordsRelative,
 } from './map-math.js';
 
 describe('getMarkerScale', () => {
@@ -50,6 +50,16 @@ describe('getMinZoom', () => {
         expect(getMinZoom(370, 600)).toBe(-6);
         expect(getMinZoom(600, 300)).toBe(-6);
         expect(getMinZoom(0, 0)).toBe(-5);
+    });
+
+    test('fits a configured world span into the shorter edge (Overworld zooms out further than Nether)', () => {
+        const overworld = getMinZoom(1200, 650, getWorldMaxSpan('overworld'));
+        const nether = getMinZoom(1200, 650, getWorldMaxSpan('the_nether'));
+        expect(overworld).toBeLessThan(-7);
+        expect(nether).toBeGreaterThan(-5);
+        expect(nether - overworld).toBeCloseTo(3, 5);
+        expect(getWorldMaxSpan('overworld', { overworld: 60_000 })).toBe(60_000);
+        expect(getWorldMaxSpan('the_nether', { overworld: 60_000 })).toBe(12_500);
     });
 });
 

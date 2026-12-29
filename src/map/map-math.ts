@@ -56,25 +56,50 @@ export function calculateFitZoom(containerSize: number, contentSize: number): nu
     return Math.log2(containerSize / contentSize);
 }
 
-/** Blocks the map's longer side spans zoomed out all the way: a desktop map's 1200 px at zoom -5 */
+/** Default maximum zoom-out span in blocks per world (8:1 Overworld to Nether) */
+const DEFAULT_WORLD_MAX_SPAN: Readonly<Record<string, number>> = {
+    overworld: 100_000,
+    the_nether: 12_500,
+    the_end: 25_000,
+};
+
+/** Blocks the map's longer side spans zoomed out all the way when no world span is given */
 const FAR_SPAN_BLOCKS = 38_400;
 /** The zoom-out limit of a map at least that large (32 blocks a pixel) */
 const LARGE_MAP_MIN_ZOOM = -5;
 
 /**
- * How far a map may zoom out: until its longer side spans as many blocks as a
- * desktop's does, so a phone sees as much of the world (and asks the map
- * server for about as many overview tiles), never less far than zoom -5
+ * Resolve the maximum zoom-out span (in blocks) for a world
+ * @param worldId - Normalized world id (`overworld`, `the_nether`, `the_end`)
+ * @param configured - Optional per-world overrides from `config.json`
+ * @returns Maximum span in blocks
+ */
+export function getWorldMaxSpan(worldId: string | undefined, configured?: Readonly<Record<string, number | undefined>>): number {
+    if (worldId === undefined) { return FAR_SPAN_BLOCKS; }
+    return configured?.[worldId] ?? DEFAULT_WORLD_MAX_SPAN[worldId] ?? FAR_SPAN_BLOCKS;
+}
+
+/**
+ * How far a map may zoom out:
+ * - When `maxSpanBlocks` is given (world-dependent): fits `maxSpanBlocks` inside the
+ *   shorter map edge so the whole configured world fits without clipping.
+ * - Without `maxSpanBlocks`: fits `FAR_SPAN_BLOCKS` across the longer edge, capped at -5.
  *
  * @param width - Map width in pixels
  * @param height - Map height in pixels
+ * @param maxSpanBlocks - Optional configured world span in blocks
  * @returns Leaflet's minZoom
  *
  * @example
  * getMinZoom(1200, 650) // -5
  * getMinZoom(370, 600)  // -6
  */
-export function getMinZoom(width: number, height: number): number {
+export function getMinZoom(width: number, height: number, maxSpanBlocks?: number): number {
+    if (maxSpanBlocks !== undefined && maxSpanBlocks > 0) {
+        const shortSide = Math.min(width, height);
+        if (shortSide <= 0) { return LARGE_MAP_MIN_ZOOM; }
+        return calculateFitZoom(shortSide, maxSpanBlocks);
+    }
     const side = Math.max(width, height);
     if (side <= 0) { return LARGE_MAP_MIN_ZOOM; }
     return Math.min(LARGE_MAP_MIN_ZOOM, calculateFitZoom(side, FAR_SPAN_BLOCKS));

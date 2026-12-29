@@ -20,6 +20,11 @@ describe('config.json file validation', () => {
         expect(config).toBeDefined();
         expect(config?.dataUrl).toMatch(/^https?:\/\//);
         expect(config?.dataUrl).not.toMatch(/^\.[\\/]/);
+        expect(config?.squaremap.worldMaxSpan).toEqual({
+            overworld: 100_000,
+            the_nether: 12_500,
+            the_end: 25_000,
+        });
     });
 
     test('trims the URLs, defaults the refresh interval and drops unknown keys', () => {

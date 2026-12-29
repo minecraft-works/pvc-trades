@@ -9,9 +9,13 @@
  * @module map/shop-map-selection-view
  */
 
+import { WORLDS } from '../constants/game.js';
+import { extraIcon, type ExtraIconName } from '../rendering/icons-extra.js';
+import { replaceContent } from '../rendering/render.js';
+import { moveAsApp } from './map-camera.js';
 import { toLeafletCoordsRelative } from './map-math.js';
 import { isAtPlace, type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
-import type { ResultShop } from './result-shops.js';
+import { countShopsPerWorld, type ResultShop } from './result-shops.js';
 import { describeResults, readMapLook, type ResultsMapView } from './results-map.js';
 import { flyMapTo } from './shop-map-groups.js';
 import type { MapElements, MapSession, SessionContent } from './shop-map-session-view.js';
@@ -85,7 +89,7 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
     content.showShop(shop);
     if (!session) { return; }
     session.markers.select(shop);
-    if (pan) { session.map.panTo(session.markers.pin.getLatLng()); }
+    if (pan) { moveAsApp(session.map, () => session.map.panTo(session.markers.pin.getLatLng())); }
 }
 
 /**
@@ -175,4 +179,78 @@ export function restoreEntry(state: MapDialogState, raw: unknown): boolean {
     session.map.once('moveend', apply);
     flyMapTo(session.map, toLeafletCoordsRelative(look.x, look.z, content.center.tileX, content.center.tileZ, TILE_CONFIG.tileSize), look.zoom);
     return true;
+}
+
+/**
+ * Icon for the world offered by the map's world switcher button
+ * @param worldId - Target world id
+ * @returns Icon name
+ */
+function worldToggleIcon(worldId: string): ExtraIconName {
+    if (worldId === WORLDS.NETHER) { return 'worldNether'; }
+    if (worldId === WORLDS.END) { return 'worldEnd'; }
+    return 'worldOverworld';
+}
+
+/**
+ * Show the world toggle, offering the world after this one
+ * @param toggle - The toggle button (wired once per page to `onClick`)
+ * @param shops - Shops shown on the map
+ * @param worldId - World shown
+ * @param mode - In-page and double-view flags
+ * @param mode.inPage - Whether the map is the in-page Map view (always offers switching between Overworld and Nether)
+ * @param mode.doubleView - Whether Double view is active (hides the world toggle)
+ * @param onClick - Called when the toggle is clicked
+ * @returns The world the toggle offers, unless it offers none
+ */
+export function offerNextWorld(
+    toggle: HTMLButtonElement | null,
+    shops: readonly ResultShop[],
+    worldId: string,
+    mode: { readonly inPage: boolean; readonly doubleView: boolean },
+    onClick: () => void,
+): string | undefined {
+    const counted = countShopsPerWorld(shops);
+    const worlds = mode.inPage && !mode.doubleView
+        ? [
+            ...counted,
+            ...(['overworld', 'the_nether'] as const)
+                .filter(world => !counted.some(entry => entry.world === world))
+                .map(world => ({ world, count: 0 })),
+        ]
+        : counted;
+    const next = mode.doubleView ? undefined : worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
+    const nextWorld = next && next.world !== worldId ? next.world : undefined;
+    if (!toggle) { return nextWorld; }
+    if (!Object.hasOwn(toggle.dataset, 'initialized')) {
+        toggle.dataset['initialized'] = 'true';
+        toggle.addEventListener('click', onClick);
+    }
+    toggle.classList.toggle('hidden', !nextWorld);
+    toggle.dataset['world'] = worldId;
+    const countLabel = next && next.count > 0 ? ` (${String(next.count)})` : '';
+    const label = next ? `Show the ${getWorldDisplayName(next.world)}${countLabel}` : '';
+    toggle.setAttribute('aria-label', label);
+    toggle.title = label;
+    if (next) {
+        replaceContent(toggle, extraIcon(worldToggleIcon(next.world)));
+    } else {
+        toggle.textContent = '';
+    }
+    return nextWorld;
+}
+
+/**
+ * Make the close button close the modal map (once per page); the Map view has none: its tabs, Escape and Back leave it
+ * @param dialog - Map dialog
+ * @param closeModal - Close the modal
+ */
+export function setupCloseButton(dialog: HTMLDialogElement, closeModal: () => void): void {
+    const closeButton = dialog.querySelector<HTMLElement>('#close-map');
+    if (closeButton && !Object.hasOwn(closeButton.dataset, 'initialized')) {
+        closeButton.dataset['initialized'] = 'true';
+        closeButton.addEventListener('click', () => {
+            if (dialog.matches(':modal')) { closeModal(); }
+        });
+    }
 }

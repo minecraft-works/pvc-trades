@@ -24,13 +24,65 @@
     touch-action: none;
 }
 
-#map-container {
+.map-panes {
+    display: grid;
+    grid-template-columns: 1fr;
     width: 100%;
     height: 100%;
     border-radius: var(--border-radius);
     overflow: hidden;
-    background: #1a1a2e;
+    background: var(--color-border);
     box-shadow: 0 0 0 1px var(--color-border), 0 8px 32px rgb(0 0 0 / 50%);
+}
+
+#map-dialog.map-dialog--double .map-panes {
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+}
+
+.map-pane {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.map-pane[hidden] {
+    display: none;
+}
+
+.map-pane-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1002;
+    display: none;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-overworld);
+    background: rgb(16 18 22 / 88%);
+    border: 1px solid rgb(255 255 255 / 16%);
+    border-radius: 999px;
+    pointer-events: none;
+}
+
+.map-pane-badge--nether {
+    color: var(--color-nether);
+}
+
+#map-dialog.map-dialog--double .map-pane-badge {
+    display: inline-block;
+}
+
+#map-container,
+#map-container-secondary {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #1a1a2e;
 }
 
 #close-map {
@@ -85,17 +137,21 @@
 /* Arrow cursor instead of Leaflet's open hand: the arrow clicks at its tip, like
    the pointing hand shown over a shop dot, so the cursor doesn't jump when it
    switches. A closed hand while dragging. */
-#map-container.leaflet-grab {
+#map-container.leaflet-grab,
+#map-container-secondary.leaflet-grab {
     cursor: default;
 }
 
-.leaflet-dragging #map-container.leaflet-grab {
+.leaflet-dragging #map-container.leaflet-grab,
+.leaflet-dragging #map-container-secondary.leaflet-grab {
     cursor: grabbing;
 }
 
 /* Leaflet tile rendering - pixelated for Minecraft map tiles */
 #map-container .leaflet-tile,
-#map-container .leaflet-image-layer {
+#map-container .leaflet-image-layer,
+#map-container-secondary .leaflet-tile,
+#map-container-secondary .leaflet-image-layer {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
 
@@ -107,18 +163,22 @@
 
 /* When zoomed out, use smooth rendering to avoid moiré */
 #map-container.zoomed-out .leaflet-tile,
-#map-container.zoomed-out .leaflet-image-layer {
+#map-container.zoomed-out .leaflet-image-layer,
+#map-container-secondary.zoomed-out .leaflet-tile,
+#map-container-secondary.zoomed-out .leaflet-image-layer {
     image-rendering: auto;
 }
 
 /* Prevent tile container sub-pixel positioning */
-#map-container .leaflet-tile-container {
+#map-container .leaflet-tile-container,
+#map-container-secondary .leaflet-tile-container {
     will-change: transform;
     transform: translateZ(0);
 }
 
 /* Reduce pane jitter */
-#map-container .leaflet-map-pane {
+#map-container .leaflet-map-pane,
+#map-container-secondary .leaflet-map-pane {
     transform: translate3d(0, 0, 0);
 }
 
@@ -515,14 +575,16 @@
 /* Switches the results map to the other world, below the top-right controls */
 .map-world-toggle {
     position: relative;
-    height: 32px;
-    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: 50%;
     color: var(--color-text);
-    font-size: 0.8rem;
-    white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
@@ -577,14 +639,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 12px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: 50%;
     color: var(--color-text);
-    font-size: 0.8rem;
     cursor: pointer;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
@@ -677,20 +738,18 @@
     border-color: var(--color-text-muted);
 }
 
-/* Fullscreen toggle: stacked at top-right in the same pill shape as Layers and World */
+/* Fullscreen toggle: stacked at top-right as an icon-only circle matching Layers and World */
 .map-fullscreen-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 12px;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     color: var(--color-text);
-    font-size: 0.8rem;
-    white-space: nowrap;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
-    border-radius: 999px;
+    border-radius: 50%;
     cursor: pointer;
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
@@ -713,7 +772,9 @@
     margin: 0;
 }
 
-#map-dialog.map-dialog--fullscreen #map-container {
+#map-dialog.map-dialog--fullscreen .map-panes,
+#map-dialog.map-dialog--fullscreen #map-container,
+#map-dialog.map-dialog--fullscreen #map-container-secondary {
     border-radius: 0;
     box-shadow: none;
 }
@@ -722,6 +783,7 @@
     .map-layers-toggle,
     .map-fullscreen-toggle,
     .map-world-toggle {
+        width: 44px;
         height: 44px;
     }
 

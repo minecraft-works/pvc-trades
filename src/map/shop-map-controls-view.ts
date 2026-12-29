@@ -36,9 +36,13 @@ const mapMenuPopup = createMenuPopup();
 export interface MapControlsOptions {
     readonly map: L.Map;
     readonly dialog: HTMLDialogElement;
+    /** Pane holding the map container and its player edge markers (defaults to `dialog`) */
+    readonly pane?: HTMLElement | undefined;
     readonly container: HTMLElement;
     readonly coords: HTMLElement;
-    readonly fullscreenButton: HTMLButtonElement | null;
+    readonly fullscreenButton: HTMLButtonElement | null | undefined;
+    /** Called after fullscreen toggles so a secondary pane can invalidate its size */
+    readonly onFullscreenChange?: (() => void) | undefined;
     readonly worldId: string;
     readonly center: CenterTile;
     readonly signal: AbortSignal;
@@ -112,26 +116,26 @@ function openMapContextMenu(dialog: HTMLDialogElement, container: HTMLElement, t
  * @param options - Map, dialog, button and abort signal
  * @returns Function to exit fullscreen
  */
-function setupFullscreen(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'fullscreenButton' | 'signal'>): () => void {
-    const { map, dialog, fullscreenButton, signal } = options;
+function setupFullscreen(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'fullscreenButton' | 'onFullscreenChange' | 'signal'>): () => void {
+    const { map, dialog, fullscreenButton, onFullscreenChange, signal } = options;
+    if (!fullscreenButton) { return () => { /* secondary pane shares the primary fullscreen button */ }; }
     let isFullscreen = dialog.classList.contains(FULLSCREEN_CLASS);
 
     const apply = (active: boolean): void => {
         isFullscreen = active;
         dialog.classList.toggle(FULLSCREEN_CLASS, active);
         dialog.toggleAttribute('data-locks-page', active && !dialog.matches(':modal'));
-        if (fullscreenButton) {
-            fullscreenButton.setAttribute('aria-pressed', active ? 'true' : 'false');
-            const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
-            fullscreenButton.setAttribute('aria-label', label);
-            fullscreenButton.title = label;
-            replaceContent(fullscreenButton, html`${extraIcon(active ? 'compress' : 'expand')}<span class="map-fullscreen-label">${active ? 'Exit' : 'Fullscreen'}</span>`);
-        }
+        fullscreenButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+        const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
+        fullscreenButton.setAttribute('aria-label', label);
+        fullscreenButton.title = label;
+        replaceContent(fullscreenButton, extraIcon(active ? 'compress' : 'expand'));
         map.invalidateSize({ animate: false });
+        onFullscreenChange?.();
     };
 
     apply(isFullscreen);
-    fullscreenButton?.addEventListener('click', () => { apply(!isFullscreen); }, { signal });
+    fullscreenButton.addEventListener('click', () => { apply(!isFullscreen); }, { signal });
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || !isFullscreen) { return; }
         event.preventDefault();
@@ -165,7 +169,9 @@ function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'coords' | 
         coords.classList.remove('hidden');
     };
     map.on('mousemove', (event: L.LeafletMouseEvent) => { showAt(event.latlng); });
-    map.on('mouseout', () => { restoreCoords(); });
+    map.on('mouseout', () => {
+        if (!globalThis.matchMedia('(pointer: coarse)').matches) { restoreCoords(); }
+    });
     map.on('click', (event: L.LeafletMouseEvent) => {
         // Touch counterpart for hover: tapping the map ground shows that spot's coordinates
         const isTouch = globalThis.matchMedia('(pointer: coarse)').matches;
@@ -205,6 +211,7 @@ function resolveTarget(options: MapControlsOptions, target: EventTarget | null, 
  */
 function setupContextMenu(options: MapControlsOptions): void {
     const { map, dialog, container, signal } = options;
+    const scope = options.pane ?? dialog;
     let longPressTimer: ReturnType<typeof setTimeout> | undefined;
     let start: MenuPosition = { x: 0, y: 0 };
     let longPressed = false;
@@ -218,7 +225,7 @@ function setupContextMenu(options: MapControlsOptions): void {
         openMapContextMenu(dialog, container, resolveTarget(options, target, position), position);
     };
 
-    dialog.addEventListener('contextmenu', (event) => {
+    scope.addEventListener('contextmenu', (event) => {
         if (event.defaultPrevented) { return; }
         const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
         if (!inMap) { return; }
@@ -228,7 +235,7 @@ function setupContextMenu(options: MapControlsOptions): void {
         openAt(event.target, { x: event.clientX, y: event.clientY });
     }, { signal });
 
-    dialog.addEventListener('pointerdown', (event) => {
+    scope.addEventListener('pointerdown', (event) => {
         longPressed = false;
         if (event.pointerType !== 'touch') { return; }
         const inMap = event.target instanceof Node && (container.contains(event.target) || event.target instanceof Element && event.target.closest('[data-player]') !== null);
@@ -241,14 +248,14 @@ function setupContextMenu(options: MapControlsOptions): void {
         }, CONTEXT_MENU.LONG_PRESS_MS);
     }, { capture: true, signal });
 
-    dialog.addEventListener('pointermove', (event) => {
+    scope.addEventListener('pointermove', (event) => {
         if (longPressTimer && Math.hypot(event.clientX - start.x, event.clientY - start.y) > CONTEXT_MENU.LONG_PRESS_TOLERANCE_PX) {
             cancelLongPress();
         }
     }, { capture: true, signal });
 
     for (const type of ['pointerup', 'pointercancel']) {
-        dialog.addEventListener(type, cancelLongPress, { capture: true, signal });
+        scope.addEventListener(type, cancelLongPress, { capture: true, signal });
     }
     map.on('movestart zoomstart', cancelLongPress);
 }

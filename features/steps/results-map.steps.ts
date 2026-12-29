@@ -237,7 +237,7 @@ When('I show the flip\'s shop {string} on the map', async ({ page }, shop: strin
 });
 
 Then('the results map offers the {string}', async ({ page }, world: string) => {
-    await expect(page.locator('#map-world-toggle')).toHaveText(new RegExp(`^${world}(?: \\(\\d+\\))? ›$`));
+    await expect(page.locator('#map-world-toggle')).toHaveAttribute('aria-label', new RegExp(`^Show the ${world}(?: \\(\\d+\\))?$`));
 });
 
 When(String.raw`I click the row of the shop at \({int}, {int}\) with the players online`, async ({ page, multiPlayerMock }, x: number, z: number) => {
@@ -306,7 +306,7 @@ Then('the results map draws the Nearby circle', async ({ page }) => {
 
 When('I switch the results map to {string}', async ({ page }, label: string) => {
     const map = await page.evaluateHandle(() => (globalThis as unknown as { __leafletMap?: unknown }).__leafletMap);
-    await page.locator('#map-world-toggle', { hasText: label }).click();
+    await page.locator(`#map-world-toggle[aria-label*="${label}"]`).click();
     // A new map session starts for the other world
     await expect.poll(() => page.evaluate(previous => {
         const current = (globalThis as unknown as { __leafletMap?: unknown }).__leafletMap;

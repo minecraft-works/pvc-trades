@@ -28,8 +28,8 @@ const FLIGHT_UNDERLAY_PADDING = 0.5;
 /** Options for {@link createShopMapPlayers} */
 export interface ShopMapPlayersOptions {
     readonly map: L.Map;
-    /** Map dialog: holds the rim markers and receives the clicks */
-    readonly dialog: HTMLDialogElement;
+    /** Map pane or dialog: holds the rim markers and receives the clicks */
+    readonly dialog: HTMLElement;
     /** Label that shows the selected player's coordinates */
     readonly coordsElement: HTMLElement;
     readonly worldId: string;
@@ -81,7 +81,7 @@ function pushSamples(players: readonly Player[]): void {
  * @param onPlayerClick - Called with the clicked player's name
  * @param signal - Removes the listeners when aborted
  */
-function listenForPlayerClicks(dialog: HTMLDialogElement, onPlayerClick: (name: string) => void, signal: AbortSignal): void {
+function listenForPlayerClicks(dialog: HTMLElement, onPlayerClick: (name: string) => void, signal: AbortSignal): void {
     let pressed: { name: string; x: number; y: number } | undefined;
     dialog.addEventListener('pointerdown', event => {
         if (event.button !== 0) { pressed = undefined; return; }

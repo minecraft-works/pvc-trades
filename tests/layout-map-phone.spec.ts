@@ -72,7 +72,7 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             // Open the Map view, switch to Overworld, and select its shop (three results, and shops in two other worlds for the toggle)
             await page.locator('#view-tab-map').click();
             await waitForShopMap(page);
-            await page.locator('#map-world-toggle', { hasText: 'Overworld' }).click();
+            await page.locator('#map-world-toggle[aria-label*="Overworld"]').click();
             await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first().click();
             await expect(page.locator('.map-shop-results li')).toHaveCount(3);
             await expect(page.locator('#map-world-toggle')).toBeVisible();

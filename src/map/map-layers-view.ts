@@ -120,7 +120,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
         focusToggle(host);
     };
     renderTemplate(html`<button type="button" class="map-layers-toggle" aria-expanded=${open ? 'true' : 'false'} aria-controls="map-layers-panel"
-            aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}<span class="map-layers-label">Layers</span></button>
+            aria-label="Layers" title="Choose what the map shows" @click=${toggle} @keydown=${onKey}>${extraIcon('layers')}</button>
         <div id="map-layers-panel" class="map-layers-panel" role="group" aria-label="What the map shows" ?hidden=${!open} @keydown=${onKey}>
             ${open ? panelTemplate(mapLayersStore.get(), deps, { set, fit }) : ''}
         </div>`, host);

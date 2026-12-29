@@ -27,6 +27,9 @@ import type { CenterTile } from './tile-pyramid.js';
 export interface MapElements {
     readonly dialog: HTMLDialogElement;
     readonly container: HTMLElement;
+    readonly primaryPane: HTMLElement | null;
+    readonly secondaryPane: HTMLElement | null;
+    readonly secondaryContainer: HTMLElement | null;
     readonly coords: HTMLElement;
     readonly shopInfo: HTMLElement | null;
     /** Switches the results map to another world */
@@ -58,6 +61,8 @@ export interface SessionContent {
     readonly playersOverShops: boolean;
     /** Whether the players show (the Map view's Players layer) */
     readonly players: boolean;
+    /** Configured maximum zoom-out span in blocks for this world */
+    readonly maxSpanBlocks?: number | undefined;
 }
 
 /** One opening of the map, from `open()` until the dialog closes */
@@ -84,6 +89,10 @@ export interface MapSessionOptions {
     readonly onPlayerClick: (name: string) => void;
     /** Restore the resting coordinates label after mouseout */
     readonly restoreCoords: () => void;
+    /** Called after fullscreen toggles so a secondary pane can invalidate its size */
+    readonly onFullscreenChange?: (() => void) | undefined;
+    /** Override container/pane for a secondary map (Double view) */
+    readonly target?: { readonly container: HTMLElement; readonly pane: HTMLElement } | undefined;
     /** The session ended and its map is gone */
     readonly onEnd: (map: L.Map) => void;
 }
@@ -117,6 +126,9 @@ export function findMapElements(): MapElements | undefined {
     if (!dialog || !(container instanceof HTMLElement) || !(coords instanceof HTMLElement)) { return undefined; }
     return {
         dialog, container, coords,
+        primaryPane: document.querySelector<HTMLElement>('#map-pane-primary'),
+        secondaryPane: document.querySelector<HTMLElement>('#map-pane-secondary'),
+        secondaryContainer: document.querySelector<HTMLElement>('#map-container-secondary'),
         shopInfo: document.querySelector<HTMLElement>('#map-shop-info'),
         worldToggle: document.querySelector<HTMLButtonElement>('#map-world-toggle'),
         title: document.querySelector<HTMLElement>('#map-title'),
@@ -148,14 +160,15 @@ function createMapConfig(): L.MapOptions {
 }
 
 /**
- * Let the map zoom out as far as its size allows ({@link getMinZoom}), now and whenever it is resized
+ * Let the map zoom out as far as its size and world span allow ({@link getMinZoom}), now and whenever it is resized
  * @param map - The map
+ * @param maxSpanBlocks - Optional configured world span in blocks
  */
-export function followMinZoom(map: L.Map): void {
+export function followMinZoom(map: L.Map, maxSpanBlocks?: number): void {
     const limit = (): void => {
         const size = map.getSize();
         // Zooming in to the new limit is the app's move, not the user's
-        moveAsApp(map, () => map.setMinZoom(getMinZoom(size.x, size.y)));
+        moveAsApp(map, () => map.setMinZoom(getMinZoom(size.x, size.y, maxSpanBlocks)));
     };
     limit();
     map.on('resize', limit);
@@ -175,14 +188,17 @@ export function followMinZoom(map: L.Map): void {
 export function startMapSession(elements: MapElements, content: SessionContent, options: MapSessionOptions): MapSession {
     const { worldId, center } = content;
     const { signal } = options;
-    const map = leaflet().map(elements.container, createMapConfig());
-    followMinZoom(map);
+    const isSecondary = options.target !== undefined;
+    const container = options.target?.container ?? elements.container;
+    const pane = options.target?.pane ?? elements.primaryPane ?? elements.dialog;
+    const map = leaflet().map(container, createMapConfig());
+    followMinZoom(map, content.maxSpanBlocks);
     const tiles = createShopMapTiles(map, { worldId, center });
     const addMarkers = (shown: SessionContent, drawn?: ReadonlyMap<string, HTMLElement>): ShopMapMarkers<ResultShop> => createShopMapMarkers(map, {
         worldId,
         center,
         drawn,
-        container: elements.container,
+        container,
         selected: shown.selected,
         shops: shown.shops,
         dotModifier: shop => shop.kind,
@@ -194,13 +210,14 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         dotPriority: shop => shop.best?.percent ?? Number.POSITIVE_INFINITY,
         onSelectShop: options.onSelectShop,
     });
-    const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, signal, options }, shown) : NO_PLAYERS);
+    const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, pane, signal, options }, shown) : NO_PLAYERS);
     let markers = addMarkers(content);
-    let players = startPlayers(content);
     let overlay: L.Layer | undefined;
 
     map.invalidateSize();
     content.setView(map);
+    // Start players after setView so synchronous feed replays create markers whose DOM elements already exist
+    let players = startPlayers(content);
     overlay = content.overlay(map);
     markers.refresh();
     tiles.loadVisible();
@@ -211,22 +228,24 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
         worldId,
         center,
         signal,
+        pane,
+        container,
         dialog: elements.dialog,
-        container: elements.container,
         coords: elements.coords,
-        fullscreenButton: elements.fullscreenButton,
+        fullscreenButton: isSecondary ? undefined : elements.fullscreenButton,
+        onFullscreenChange: options.onFullscreenChange,
         getPlayers: () => players,
         getMarkerShop: element => markers.shopOf(element),
         restoreCoords: options.restoreCoords,
     });
-    // Exposed for E2E tests
-    globalThis.__leafletMap = map;
+    // Exposed for E2E tests (primary map only)
+    if (!isSecondary) { globalThis.__leafletMap = map; }
 
     signal.addEventListener('abort', () => {
         players.dispose();
         tiles.dispose();
         removeMap(map);
-        if (globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
+        if (!isSecondary && globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
         options.onEnd(map);
     }, { once: true });
     return {
@@ -257,16 +276,17 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
  * @param session.map - The map
  * @param session.tiles - Its tiles
  * @param session.elements - The map dialog's elements
+ * @param session.pane - The pane element hosting the map and edge markers
  * @param session.signal - Ends the session
  * @param session.options - The player feed and what a click on a player does
  * @param content - What the map shows: the world, the centre tile, the players' stacking
  * @returns The players
  */
 function followPlayers(
-    session: { readonly map: L.Map; readonly tiles: ShopMapTiles; readonly elements: MapElements; readonly signal: AbortSignal; readonly options: MapSessionOptions },
+    session: { readonly map: L.Map; readonly tiles: ShopMapTiles; readonly elements: MapElements; readonly pane: HTMLElement; readonly signal: AbortSignal; readonly options: MapSessionOptions },
     content: SessionContent,
 ): ShopMapPlayers {
-    const { map, tiles, elements, signal, options } = session;
+    const { map, tiles, elements, pane, signal, options } = session;
     // Their own listeners end with them, so turning the layer on again doesn't listen twice
     const own = new AbortController();
     const end = (): void => { own.abort(); };
@@ -278,7 +298,7 @@ function followPlayers(
         center: content.center,
         signal: own.signal,
         feed: options.feed,
-        dialog: elements.dialog,
+        dialog: pane,
         coordsElement: elements.coords,
         // The results map is about its shops: players go beneath them. One shop alone (a route stop, a flip):
         // a player standing at it goes over its dot, so pressing the player selects the player

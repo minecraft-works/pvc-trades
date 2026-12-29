@@ -18,11 +18,13 @@ import { CSS_CLASSES } from '../constants/selectors.js';
 import { debugMap } from '../debug.js';
 import { leaflet } from '../map/leaflet.js';
 import { moveAsApp, onUserMove } from '../map/map-camera.js';
+import { getWorldMaxSpan } from '../map/map-math.js';
 import { followMinZoom } from '../map/shop-map-session-view.js';
 import type { TileRange } from '../map/tile-types.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { replaceContent } from '../rendering/render.js';
 import type { RouteStop } from '../routing/route-stop.js';
+import { configStore } from '../stores/config-store.js';
 import { getRouteTileRange, loadNavMapTilesInView } from './nav-map-tiles.js';
 import { completedSignature, destroyNavMap, type NavState } from './nav-state.js';
 import { isStopCompleted, syncStopMarkers } from './nav-stop-markers.js';
@@ -79,10 +81,11 @@ export function addRouteLine(map: L.Map, points: L.LatLngExpression[]): L.Polyli
 /**
  * Create a Leaflet map configured for navigation
  * @param container - DOM element to mount the Leaflet map into
+ * @param worldId - World id for per-world max zoom-out
  * @param handleUserMove - Callback fired when the user starts moving or zooming the map
  * @returns Configured Leaflet map instance
  */
-function createNavLeafletMap(container: HTMLElement, handleUserMove: () => void): L.Map {
+function createNavLeafletMap(container: HTMLElement, worldId: string, handleUserMove: () => void): L.Map {
     const animationOptions = shouldDisableAnimations() ? {
         fadeAnimation: false,
         zoomAnimation: false,
@@ -98,7 +101,7 @@ function createNavLeafletMap(container: HTMLElement, handleUserMove: () => void)
         ...animationOptions,
     });
 
-    followMinZoom(map);
+    followMinZoom(map, getWorldMaxSpan(worldId, configStore.get().squaremap.worldMaxSpan));
     map.createPane('tilesOverview').style.zIndex = '350';
     map.createPane('tilesDetail').style.zIndex = '360';
 
@@ -240,7 +243,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
         state.centerTileX = tileRange.centerTileX;
         state.centerTileZ = tileRange.centerTileZ;
 
-        const map = createNavLeafletMap(container, () => { deps.onUserMove(); });
+        const map = createNavLeafletMap(container, worldToShow, () => { deps.onUserMove(); });
         state.map = map;
         exposeNavTestGlobals(state, tileRange);
 

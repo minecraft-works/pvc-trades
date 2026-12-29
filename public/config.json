@@ -6,7 +6,12 @@
   "dataRefreshMs": 60000,
   "squaremap": {
     "baseUrl": "https://web.peacefulvanilla.club/maps",
-    "playerRefreshMs": 1000
+    "playerRefreshMs": 1000,
+    "worldMaxSpan": {
+      "overworld": 100000,
+      "the_nether": 12500,
+      "the_end": 25000
+    }
   },
   "analysis": {
     "shopClusterDistance": 16,

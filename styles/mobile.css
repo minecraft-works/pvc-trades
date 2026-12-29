@@ -276,6 +276,12 @@
         height: max(320px, calc(100dvh - var(--view-top, 200px) - 10px));
     }
 
+    /* Double view stacks Overworld and Nether vertically on a phone */
+    #map-dialog.map-dialog--double .map-panes {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+    }
+
     /* Clear of the top-right controls stack (Layers, Fullscreen, World toggle); more trades scroll */
     #map-dialog .map-shop-info {
         top: 156px;
@@ -284,28 +290,6 @@
         padding-top: 12px;
         overflow-y: auto;
         overscroll-behavior: contain;
-    }
-
-    /* Layers and Fullscreen are icon-only circles of the exact same size on a phone */
-    .map-layers-toggle,
-    .map-fullscreen-toggle {
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        justify-content: center;
-    }
-
-    @media (pointer: coarse) {
-        .map-layers-toggle,
-        .map-fullscreen-toggle {
-            width: 44px;
-            height: 44px;
-        }
-    }
-
-    .map-layers-label,
-    .map-fullscreen-label {
-        display: none;
     }
 
     /* Label and legend in one column at the map's foot: a label
