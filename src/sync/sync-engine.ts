@@ -39,6 +39,8 @@ const SnapshotSchema = v.object({
         id: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
         ops: v.array(v.object({ c: v.picklist(SYNC_COLLECTIONS), k: v.string(), v: v.optional(v.unknown()) })),
     })),
+    /** Collections included in the last full snapshot: a newly added collection triggers one full snapshot */
+    collections: v.optional(v.array(v.picklist(SYNC_COLLECTIONS))),
 });
 
 /** The engine's saved state */
@@ -119,6 +121,7 @@ export class SyncEngine {
     readonly #known: Map<SyncCollection, Map<string, string>>;
     readonly #baseline: Map<SyncCollection, Map<string, string>>;
     #pending: PendingMessage[];
+    readonly #collections: Set<SyncCollection>;
 
     /**
      * Restore the engine from its saved state
@@ -129,6 +132,7 @@ export class SyncEngine {
         this.#known = toMaps(snapshot.known);
         this.#baseline = toMaps(snapshot.baseline);
         this.#pending = snapshot.pending.map(message => ({ id: message.id, ops: [...message.ops] }));
+        this.#collections = new Set(snapshot.collections);
     }
 
     /**
@@ -139,7 +143,7 @@ export class SyncEngine {
      */
     static start(mode: 'create' | 'join'): SyncEngine {
         const baseline = mode === 'create' ? Object.fromEntries(SYNC_COLLECTIONS.map(collection => [collection, {}])) : {};
-        return new SyncEngine({ baseline, known: {}, pending: [] });
+        return new SyncEngine({ baseline, known: {}, pending: [], ...(mode === 'create' && { collections: [...SYNC_COLLECTIONS] }) });
     }
 
     /**
@@ -148,6 +152,15 @@ export class SyncEngine {
      */
     get revision(): number | undefined {
         return this.#rev;
+    }
+
+    /**
+     * The revision to send as `since` in `hello`: undefined when a new collection was added since the last full
+     * snapshot so the server sends a full snapshot once and catches this device up on it
+     * @returns Revision, or undefined to request a full snapshot
+     */
+    get sinceRevision(): number | undefined {
+        return SYNC_COLLECTIONS.every(collection => this.#collections.has(collection)) ? this.#rev : undefined;
     }
 
     /**
@@ -235,7 +248,10 @@ export class SyncEngine {
         switch (message.type) {
             case 'welcome': {
                 const before = message.full ? new Set(this.#known.keys()) : new Set<SyncCollection>();
-                if (message.full) { this.#known.clear(); }
+                if (message.full) {
+                    this.#known.clear();
+                    for (const collection of SYNC_COLLECTIONS) { this.#collections.add(collection); }
+                }
                 this.#rev = message.rev;
                 // Applied before the connection dropped: sending them again could undo newer changes of other devices
                 const applied = new Set(message.applied);
@@ -275,6 +291,7 @@ export class SyncEngine {
             known: toRecord(this.#known),
             baseline: toRecord(this.#baseline),
             pending: this.#pending.map(message => ({ id: message.id, ops: [...message.ops] })),
+            ...(this.#collections.size > 0 && { collections: [...this.#collections] }),
         };
     }
 

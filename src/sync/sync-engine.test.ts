@@ -120,4 +120,14 @@ describe('saved state', () => {
         expect(parseSnapshot({ known: {}, baseline: {} })).toBeUndefined();
         expect(parseSnapshot({ known: { notes: {} }, baseline: {}, pending: [] })).toBeUndefined();
     });
+
+    test('a snapshot from before a new collection existed requests a full snapshot once, then resumes incremental since', () => {
+        const legacy = new SyncEngine({ rev: 49, known: {}, baseline: { watchlist: {} }, pending: [] });
+        expect(legacy.revision).toBe(49);
+        expect(legacy.sinceRevision).toBeUndefined();
+
+        legacy.receive(welcome([{ c: 'bookmarks', k: 'bm_1', v: { x: 1, y: 64, z: 2, world: 'overworld', color: '#38f2a8', addedAt: 1 } }]));
+        expect(legacy.sinceRevision).toBe(1);
+        expect(legacy.desired('bookmarks').has('bm_1')).toBe(true);
+    });
 });
