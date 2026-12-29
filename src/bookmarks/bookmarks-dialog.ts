@@ -30,7 +30,6 @@ import {
     freshAddForm,
     type InlineEditHandlers,
     inlineEditRowTemplate,
-    linkPickerTemplate,
     nextWorld,
     validateCoords,
     withAutoColor,
@@ -79,40 +78,83 @@ interface ListViewState {
     readonly actions: RowActions;
 }
 
+interface LinkMode {
+    readonly source: BookmarkItem;
+    readonly candidateIds: ReadonlySet<string>;
+}
+
 const dialogElement = (): HTMLDialogElement | null => document.querySelector<HTMLDialogElement>(`#${DIALOG_IDS.BOOKMARKS}`);
 const bodyElement = (): HTMLElement | null => document.querySelector<HTMLElement>('#bookmarks-content');
 
+function activeLinkMode(linkingId: string | undefined, items: readonly BookmarkItem[]): LinkMode | undefined {
+    if (linkingId === undefined) { return undefined; }
+    const source = items.find(item => item.id === linkingId);
+    if (!source) { return undefined; }
+    const candidates = linkableBookmarksFor(source, items);
+    if (candidates.length === 0) { return undefined; }
+    return { source, candidateIds: new Set(candidates.map(candidate => candidate.id)) };
+}
+
 /**
- * Render the Link or Unlink action button for a bookmark row
+ * Render the Link or Unlink action button for a bookmark row.
+ * When linking mode is active, only the source's button (to cancel) and
+ * selectable opposite-world candidates' Link buttons stay enabled.
  * @param item - Bookmark item
- * @param candidates - Unlinked opposite-world bookmarks
+ * @param hasCandidates - Whether this item has opposite-world candidates
+ * @param linkMode - Active link selection state, if any
  * @param actions - Row action callbacks
  * @returns Button template or empty string
  */
-function linkActionButton(item: BookmarkItem, candidates: readonly BookmarkItem[], actions: RowActions): TemplateResult | string {
+function linkActionButton(
+    item: BookmarkItem,
+    hasCandidates: boolean,
+    linkMode: LinkMode | undefined,
+    actions: RowActions,
+): TemplateResult | string {
     const title = bookmarkDisplayLabel(item);
     if (item.linked !== undefined) {
         const unlinkLabel = `Unlink ${title}`;
-        return html`<button type="button" class="icon-button bookmark-unlink-btn" title="Unlink Overworld and Nether bookmarks"
-            aria-label=${unlinkLabel} @click=${() => { actions.onUnlink(item); }}>${extraIcon('unlink')}</button>`;
+        return html`<button type="button" class="icon-button bookmark-unlink-btn" ?disabled=${linkMode !== undefined}
+            title="Unlink Overworld and Nether bookmarks" aria-label=${unlinkLabel}
+            @click=${() => { actions.onUnlink(item); }}>${extraIcon('unlink')}</button>`;
+    }
+    if (linkMode !== undefined) {
+        if (item.id === linkMode.source.id) {
+            return html`<button type="button" class="icon-button bookmark-link-btn bookmark-link-btn--active"
+                aria-pressed="true" title="Cancel linking" aria-label="Cancel linking"
+                @click=${actions.onCancelLink}>${extraIcon('link')}</button>`;
+        }
+        if (linkMode.candidateIds.has(item.id)) {
+            const sourceLabel = bookmarkDisplayLabel(linkMode.source);
+            const targetTitle = `Link with ${sourceLabel}`;
+            const targetLabel = `Link ${title} with ${sourceLabel}`;
+            return html`<button type="button" class="icon-button bookmark-link-btn bookmark-link-btn--target"
+                title=${targetTitle} aria-label=${targetLabel}
+                @click=${() => { actions.onPickLink(linkMode.source.id, item.id); }}>${extraIcon('link')}</button>`;
+        }
+        if (!hasCandidates) { return ''; }
+        const disabledLabel = `Link ${title}`;
+        return html`<button type="button" class="icon-button bookmark-link-btn" disabled aria-label=${disabledLabel}>${extraIcon('link')}</button>`;
     }
     const opposite = linkedWorldFor(item.world);
-    if (!opposite || candidates.length === 0) { return ''; }
+    if (!opposite || !hasCandidates) { return ''; }
     const oppositeName = getWorldDisplayName(opposite);
     const linkTitle = `Link with ${oppositeName} bookmark`;
     const linkLabel = `Link ${title} with ${oppositeName} bookmark`;
     return html`<button type="button" class="icon-button bookmark-link-btn" title=${linkTitle}
-        aria-label=${linkLabel} @click=${() => { actions.onStartLink(item); }}>${extraIcon('link')}</button>`;
+        aria-label=${linkLabel}
+        @click=${() => { actions.onStartLink(item); }}>${extraIcon('link')}</button>`;
 }
 
 /**
- * Render one bookmark row (normal, inline-editing, or with inline link picker)
+ * Render one bookmark row (normal or inline-editing)
  * @param item - Bookmark item
  * @param state - List view state
+ * @param linkMode - Active link selection state, if any
  * @returns Template
  */
-function rowTemplate(item: BookmarkItem, state: ListViewState): TemplateResult {
-    const { items, editing, linkingId, editHandlers, actions } = state;
+function rowTemplate(item: BookmarkItem, state: ListViewState, linkMode: LinkMode | undefined): TemplateResult {
+    const { items, editing, editHandlers, actions } = state;
     if (editing?.id === item.id) {
         return inlineEditRowTemplate(item.id, editing.form, editHandlers);
     }
@@ -120,37 +162,35 @@ function rowTemplate(item: BookmarkItem, state: ListViewState): TemplateResult {
     const title = bookmarkDisplayLabel(item);
     const coords = `${String(item.x)}, ${String(item.y)}, ${String(item.z)}`;
     const linked = item.linked;
-    const candidates = linkableBookmarksFor(item, items);
-    const isLinking = linkingId === item.id && candidates.length > 0;
+    const hasCandidates = linkableBookmarksFor(item, items).length > 0;
+    const isSource = linkMode?.source.id === item.id;
+    const locked = linkMode !== undefined;
     const swatchStyle = `--bm-color: ${item.color}`;
     return html`
-        <div class="dialog-row bookmark-row ${enabled ? '' : 'bookmark-row--disabled'} ${isLinking ? 'bookmark-row--linking' : ''}" data-bookmark-id=${item.id}>
-            <div class="bookmark-row-main">
-                <input type="checkbox" class="bookmark-enabled-toggle" .checked=${enabled}
-                    aria-label=${enabled ? `Hide ${title} on map and in-game` : `Show ${title} on map and in-game`}
-                    title=${enabled ? 'Shown on map and in-game (click to hide)' : 'Hidden from map and in-game (click to show)'}
-                    @change=${() => { actions.onToggleEnabled(item); }}>
-                <span class="bookmark-swatch" style=${swatchStyle} aria-hidden="true"></span>
-                <div class="bookmark-row-info">
-                    <span class="bookmark-row-label">${title}</span>
-                    <span class="bookmark-row-coords" title=${getWorldDisplayName(item.world)}>
-                        ${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span>
-                        ${linked ? html`<span class="bookmark-row-linked-sep" aria-hidden="true">·</span>${extraIcon(WORLD_ICONS[linked.world])}<span>${String(linked.x)}, ${String(linked.y)}, ${String(linked.z)}</span>` : ''}
-                    </span>
-                </div>
-                <div class="bookmark-row-actions">
-                    <button type="button" class="icon-button" title="Show on map" aria-label=${`Show ${title} on map`}
-                        @click=${() => { actions.onShowOnMap(item); }}>${icon('pin')}</button>
-                    ${linkActionButton(item, candidates, actions)}
-                    <button type="button" class="icon-button" title="Edit bookmark" aria-label=${`Edit ${title}`}
-                        @click=${() => { actions.onEdit(item); }}>${extraIcon('pencil')}</button>
-                    <button type="button" class="icon-button" title="Copy coordinates" aria-label=${`Copy ${title} coordinates`}
-                        @click=${() => { actions.onCopy(item); }}>${extraIcon('copy')}</button>
-                    <button type="button" class="icon-button bookmark-delete-btn" title="Delete bookmark" aria-label=${`Delete ${title}`}
-                        @click=${() => { actions.onDelete(item); }}>${icon('trash')}</button>
-                </div>
+        <div class="dialog-row bookmark-row ${enabled ? '' : 'bookmark-row--disabled'} ${isSource ? 'bookmark-row--linking' : ''}" data-bookmark-id=${item.id}>
+            <input type="checkbox" class="bookmark-enabled-toggle" .checked=${enabled} ?disabled=${locked}
+                aria-label=${enabled ? `Hide ${title} on map and in-game` : `Show ${title} on map and in-game`}
+                title=${enabled ? 'Shown on map and in-game (click to hide)' : 'Hidden from map and in-game (click to show)'}
+                @change=${() => { actions.onToggleEnabled(item); }}>
+            <span class="bookmark-swatch" style=${swatchStyle} aria-hidden="true"></span>
+            <div class="bookmark-row-info">
+                <span class="bookmark-row-label">${title}</span>
+                <span class="bookmark-row-coords" title=${getWorldDisplayName(item.world)}>
+                    ${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span>
+                    ${linked ? html`<span class="bookmark-row-linked-sep" aria-hidden="true">·</span>${extraIcon(WORLD_ICONS[linked.world])}<span>${String(linked.x)}, ${String(linked.y)}, ${String(linked.z)}</span>` : ''}
+                </span>
             </div>
-            ${isLinking ? linkPickerTemplate(item, candidates, targetId => { actions.onPickLink(item.id, targetId); }, actions.onCancelLink) : ''}
+            <div class="bookmark-row-actions">
+                <button type="button" class="icon-button" ?disabled=${locked} title="Show on map" aria-label=${`Show ${title} on map`}
+                    @click=${() => { actions.onShowOnMap(item); }}>${icon('pin')}</button>
+                ${linkActionButton(item, hasCandidates, linkMode, actions)}
+                <button type="button" class="icon-button" ?disabled=${locked} title="Edit bookmark" aria-label=${`Edit ${title}`}
+                    @click=${() => { actions.onEdit(item); }}>${extraIcon('pencil')}</button>
+                <button type="button" class="icon-button" ?disabled=${locked} title="Copy coordinates" aria-label=${`Copy ${title} coordinates`}
+                    @click=${() => { actions.onCopy(item); }}>${extraIcon('copy')}</button>
+                <button type="button" class="icon-button bookmark-delete-btn" ?disabled=${locked} title="Delete bookmark" aria-label=${`Delete ${title}`}
+                    @click=${() => { actions.onDelete(item); }}>${icon('trash')}</button>
+            </div>
         </div>
     `;
 }
@@ -167,7 +207,11 @@ function listTemplate(state: ListViewState): TemplateResult {
             <p class="bookmarks-hint">Use <code>/pvctrades bookmark add</code> in-game, right-click the map, or add one above.</p>
         </div>`;
     }
-    return html`<div class="dialog-rows bookmarks-list">${state.items.map(item => rowTemplate(item, state))}</div>`;
+    const linkMode = activeLinkMode(state.linkingId, state.items);
+    return html`<div class="dialog-rows bookmarks-list"
+        @keydown=${(event: KeyboardEvent) => { if (linkMode && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); state.actions.onCancelLink(); } }}>
+        ${state.items.map(item => rowTemplate(item, state, linkMode))}
+    </div>`;
 }
 
 /**
@@ -274,10 +318,12 @@ export function createBookmarksDialog(deps: BookmarksDialogDeps): BookmarksDialo
         const host = bodyElement();
         if (!host) { return; }
         dialogElement()?.classList.toggle('app-dialog--tall', !state.addForm.fromMap);
+        const items = bookmarksStore.getAll();
+        const locked = !state.addForm.fromMap && activeLinkMode(state.linkingId, items) !== undefined;
         const list = state.addForm.fromMap
             ? ''
-            : listTemplate({ editHandlers, items: bookmarksStore.getAll(), editing: state.editing, linkingId: state.linkingId, actions: rowActions });
-        renderTemplate(html`${addFormTemplate(state.addForm, addHandlers)}${list}`, host);
+            : listTemplate({ editHandlers, items, editing: state.editing, linkingId: state.linkingId, actions: rowActions });
+        renderTemplate(html`${addFormTemplate(state.addForm, addHandlers, locked)}${list}`, host);
     }
 
     function startEdit(item: BookmarkItem): void {

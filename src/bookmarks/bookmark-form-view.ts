@@ -1,8 +1,7 @@
 /**
- * Forms and inline pickers for the Personal Bookmarks dialog:
+ * Forms for the Personal Bookmarks dialog:
  * - Top Add form (only for adding new bookmarks, optional label, Y=128 default)
  * - In-place row edit form (edits a bookmark directly inside its row)
- * - Inline link picker (links an Overworld bookmark with a Nether bookmark)
  *
  * @module bookmarks/bookmark-form-view
  */
@@ -13,11 +12,9 @@ import type { WorldId } from '../contracts/primitives.js';
 import { getWorldDisplayName } from '../map/worlds.js';
 import { extraIcon, type ExtraIconName } from '../rendering/icons-extra.js';
 import {
-    bookmarkDisplayLabel,
     type BookmarkDraft,
     type BookmarkItem,
     colorForCoords,
-    linkedWorldFor,
 } from './bookmark-item.js';
 
 const WORLD_CYCLE: readonly WorldId[] = ['overworld', 'the_nether', 'the_end'];
@@ -155,9 +152,10 @@ export function withAutoColor(form: BookmarkFieldsState): BookmarkFieldsState {
  * Render the top Add bookmark form (never reused for editing)
  * @param form - Current add form state
  * @param handlers - Add form event handlers
+ * @param locked - Disable buttons while linking another row
  * @returns Template
  */
-export function addFormTemplate(form: Readonly<BookmarkFieldsState>, handlers: AddFormHandlers): TemplateResult {
+export function addFormTemplate(form: Readonly<BookmarkFieldsState>, handlers: AddFormHandlers, locked = false): TemplateResult {
     const worldName = getWorldDisplayName(form.world);
     const nextName = getWorldDisplayName(nextWorld(form.world));
     const worldTitle = `${worldName} — click to switch to ${nextName}`;
@@ -172,7 +170,7 @@ export function addFormTemplate(form: Readonly<BookmarkFieldsState>, handlers: A
                         .value=${form.label} @input=${(event: Event) => { handlers.onInput('label', inputValue(event)); }}>
                 </div>
                 <div class="bookmark-coords-group">
-                    <button id="bookmark-world-toggle" type="button" class="icon-button bookmark-world-toggle"
+                    <button id="bookmark-world-toggle" type="button" class="icon-button bookmark-world-toggle" ?disabled=${locked}
                         data-world=${form.world} title=${worldTitle} aria-label=${worldTitle}
                         @click=${handlers.onToggleWorld}>${extraIcon(WORLD_ICONS[form.world])}</button>
                     <input id="bookmark-x-input" type="number" step="1" class="dialog-input bookmark-coord-input" required
@@ -183,7 +181,7 @@ export function addFormTemplate(form: Readonly<BookmarkFieldsState>, handlers: A
                         placeholder="Z" aria-label="Z coordinate" .value=${form.z} @input=${(event: Event) => { handlers.onInput('z', inputValue(event)); }}>
                 </div>
                 <div class="bookmark-submit-group">
-                    <button type="submit" class="dialog-button dialog-button--primary bookmark-submit-btn" aria-label="Add bookmark">Add</button>
+                    <button type="submit" class="dialog-button dialog-button--primary bookmark-submit-btn" ?disabled=${locked} aria-label="Add bookmark">Add</button>
                 </div>
             </div>
             ${form.error ? html`<p class="bookmark-form-error" role="alert">${form.error}</p>` : ''}
@@ -231,41 +229,5 @@ export function inlineEditRowTemplate(id: string, form: Readonly<BookmarkFieldsS
             </div>
             ${form.error ? html`<p class="bookmark-form-error" role="alert">${form.error}</p>` : ''}
         </form>
-    `;
-}
-
-/**
- * Render an inline picker for linking an unlinked Overworld/Nether bookmark
- * with an existing bookmark in the opposite dimension
- * @param source - Bookmark being linked
- * @param candidates - Unlinked opposite-world bookmarks (closest first)
- * @param onPick - Called with chosen target bookmark id
- * @param onClose - Cancel linking
- * @returns Template
- */
-export function linkPickerTemplate(
-    source: BookmarkItem,
-    candidates: readonly BookmarkItem[],
-    onPick: (targetId: string) => void,
-    onClose: () => void,
-): TemplateResult {
-    const targetWorld = linkedWorldFor(source.world);
-    const worldName = targetWorld ? getWorldDisplayName(targetWorld) : '';
-    return html`
-        <div class="bookmark-link-picker" role="region" aria-label=${`Link with ${worldName} bookmark`}>
-            <div class="bookmark-link-picker-header">
-                <span>Link with ${worldName} bookmark:</span>
-                <button type="button" class="icon-button" title="Cancel linking" aria-label="Cancel linking" @click=${onClose}>×</button>
-            </div>
-            <div class="bookmark-link-candidates">
-                ${candidates.map(candidate => html`
-                    <button type="button" class="bookmark-link-option" data-target-id=${candidate.id} @click=${() => { onPick(candidate.id); }}>
-                        <span class="bookmark-swatch" style=${`--bm-color: ${candidate.color}`} aria-hidden="true"></span>
-                        <span class="bookmark-link-option-label">${bookmarkDisplayLabel(candidate)}</span>
-                        <span class="bookmark-link-option-coords">${extraIcon(WORLD_ICONS[candidate.world])}<span>${String(candidate.x)}, ${String(candidate.y)}, ${String(candidate.z)}</span></span>
-                    </button>
-                `)}
-            </div>
-        </div>
     `;
 }

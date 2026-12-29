@@ -114,9 +114,15 @@ test.describe('Personal bookmarks', () => {
         await page.click('.bookmark-form button[type="submit"]');
         await expect(page.locator('.bookmark-row')).toHaveCount(2);
 
-        // Link Overworld bookmark with Nether bookmark via inline picker
-        await page.locator('.bookmark-row', { hasText: 'Portal Base' }).locator('.bookmark-link-btn').click();
-        await page.locator('.bookmark-link-option', { hasText: 'Hub' }).click();
+        // Link Overworld bookmark with Nether bookmark directly in the list:
+        // other buttons are disabled while selectable opposite-world link buttons stay enabled
+        const owRow = page.locator('.bookmark-row', { hasText: 'Portal Base' });
+        const netherRow = page.locator('.bookmark-row', { hasText: 'Hub' });
+        await owRow.locator('.bookmark-link-btn').click();
+        await expect(owRow.locator('button[title="Edit bookmark"]')).toBeDisabled();
+        await expect(netherRow.locator('button[title="Edit bookmark"]')).toBeDisabled();
+        await expect(netherRow.locator('.bookmark-link-btn')).toBeEnabled();
+        await netherRow.locator('.bookmark-link-btn').click();
 
         // Merged into 1 bookmark with combined label and both coordinates
         await expect(page.locator('.bookmark-row')).toHaveCount(1);
