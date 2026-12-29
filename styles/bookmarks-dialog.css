@@ -198,17 +198,38 @@
 }
 
 .bookmark-row-coords {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 2px 6px;
     font-size: 0.75rem;
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
 }
 
+.bookmark-coord-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
 .bookmark-row-coords .icon {
     width: 12px;
     height: 12px;
+    flex-shrink: 0;
+}
+
+@media (width <= 640px) {
+    .bookmark-row-coords {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .bookmark-row-linked-sep {
+        display: none;
+    }
 }
 
 .bookmark-row-actions {

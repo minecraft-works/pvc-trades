@@ -176,8 +176,8 @@ function rowTemplate(item: BookmarkItem, state: ListViewState, linkMode: LinkMod
             <div class="bookmark-row-info">
                 <span class="bookmark-row-label">${title}</span>
                 <span class="bookmark-row-coords" title=${getWorldDisplayName(item.world)}>
-                    ${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span>
-                    ${linked ? html`<span class="bookmark-row-linked-sep" aria-hidden="true">·</span>${extraIcon(WORLD_ICONS[linked.world])}<span>${String(linked.x)}, ${String(linked.y)}, ${String(linked.z)}</span>` : ''}
+                    <span class="bookmark-coord-pair">${extraIcon(WORLD_ICONS[item.world])}<span>${coords}</span></span>
+                    ${linked ? html`<span class="bookmark-row-linked-sep" aria-hidden="true">·</span><span class="bookmark-coord-pair">${extraIcon(WORLD_ICONS[linked.world])}<span>${String(linked.x)}, ${String(linked.y)}, ${String(linked.z)}</span></span>` : ''}
                 </span>
             </div>
             <div class="bookmark-row-actions">
