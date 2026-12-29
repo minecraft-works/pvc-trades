@@ -20,8 +20,12 @@ export interface GalleryLayer {
     readonly show: ViewShow;
 }
 
+/** Map view layout mode: one world at a time, or Overworld and Nether side-by-side */
+export type MapViewMode = 'single' | 'double';
+
 /** What the Map view shows, each on its own */
 export interface MapLayers {
+    readonly viewMode: MapViewMode;
     readonly players: boolean;
     /** The players' shops (stored as `shops`, from before admin shops were a layer of their own) */
     readonly shops: boolean;
@@ -32,7 +36,7 @@ export interface MapLayers {
 }
 
 /** Players and shops, as the map always showed them; the galleries off until chosen */
-export const DEFAULT_MAP_LAYERS: MapLayers = { players: true, shops: true, adminShops: true, galleries: {} };
+export const DEFAULT_MAP_LAYERS: MapLayers = { viewMode: 'single', players: true, shops: true, adminShops: true, galleries: {} };
 
 /** A gallery's layer until chosen: off, showing all once turned on */
 const DEFAULT_GALLERY_LAYER: GalleryLayer = { on: false, show: 'all' };
@@ -40,6 +44,7 @@ const DEFAULT_GALLERY_LAYER: GalleryLayer = { on: false, show: 'all' };
 const GalleryLayerSchema = v.object({ on: v.boolean(), show: v.picklist(['shops', 'placed', 'all']) });
 
 const MapLayersSchema = v.object({
+    viewMode: v.optional(v.picklist(['single', 'double']), 'single'),
     players: v.optional(v.boolean(), true),
     shops: v.optional(v.boolean(), true),
     adminShops: v.optional(v.boolean(), true),

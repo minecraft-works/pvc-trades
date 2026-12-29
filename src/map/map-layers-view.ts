@@ -17,7 +17,13 @@ import { renderTemplate } from '../rendering/render.js';
 import { segmentedTemplate } from '../rendering/segmented-view.js';
 import { mapLayersStore } from '../stores/map-layers-store.js';
 import { SHOW_OPTIONS } from '../views/gallery-filter.js';
-import { galleryLayer, type MapLayers, withGalleryLayer } from './map-layers.js';
+import { galleryLayer, type MapLayers, type MapViewMode, withGalleryLayer } from './map-layers.js';
+
+/** Single vs Double (side-by-side) view mode choices shown in the Layers panel */
+const VIEW_MODE_OPTIONS: readonly { readonly value: MapViewMode; readonly label: string }[] = [
+    { value: 'single', label: 'Single' },
+    { value: 'double', label: 'Double' },
+];
 
 /** What the Layers menu needs from the app */
 export interface LayersMenuDependencies {
@@ -61,6 +67,10 @@ function switchTemplate(label: string, on: boolean, turn: (on: boolean) => void)
 function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { readonly set: (layers: MapLayers) => void; readonly fit: () => void }): TemplateResult {
     const { set } = act;
     return html`
+        <div class="map-layer-view">
+            <span class="map-layer-heading">View</span>
+            ${segmentedTemplate({ label: 'Map view mode', options: VIEW_MODE_OPTIONS, current: layers.viewMode, choose: (viewMode) => { set({ ...layers, viewMode }); } })}
+        </div>
         ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
         ${switchTemplate('Player shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
         ${switchTemplate('Admin shops', layers.adminShops, (on) => { set({ ...layers, adminShops: on }); })}

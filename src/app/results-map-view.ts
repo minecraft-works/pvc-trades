@@ -172,6 +172,7 @@ function getResultsMapView(app: App, focus?: ShopPosition): ResultsMapView {
         placed: layerItems,
         ...(shopLayersOff(layers) && { shopsOff: true as const }),
         ...(!layers.players && { playersOff: true as const }),
+        ...(layers.viewMode === 'double' && { doubleView: true as const }),
         nearby: nearby && { origin: getDistanceOrigin(), radius: nearby.radius },
     };
 }

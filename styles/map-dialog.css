@@ -499,8 +499,8 @@
     border-color: #fff;
 }
 
-/* Top-right map controls stack: Layers + Fullscreen (or Close on modal) on row 1,
-   world toggle directly below, all sharing the same pill shape at every viewport size */
+/* Top-right map controls stack: Layers (or Close on modal), Fullscreen, and
+   world toggle stacked vertically in one column, all sharing the same pill shape */
 .map-top-right {
     position: absolute;
     top: 8px;
@@ -509,12 +509,6 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
-}
-
-.map-top-right-row {
-    display: flex;
-    align-items: center;
     gap: 6px;
 }
 
@@ -623,6 +617,21 @@
     box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
 }
 
+/* Single vs Double map view mode selector at the top of the Layers panel */
+.map-layer-view {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.map-layer-heading {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
 .map-layer {
     display: flex;
     align-items: center;
@@ -668,15 +677,17 @@
     border-color: var(--color-text-muted);
 }
 
-/* Fullscreen toggle: always at top-right in the shared pill shape */
+/* Fullscreen toggle: stacked at top-right in the same pill shape as Layers and World */
 .map-fullscreen-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
+    gap: 6px;
     height: 32px;
-    padding: 0;
+    padding: 0 12px;
     color: var(--color-text);
+    font-size: 0.8rem;
+    white-space: nowrap;
     background: var(--color-bg-secondary);
     border: 1px solid var(--color-border);
     border-radius: 999px;
@@ -709,11 +720,11 @@
 
 @media (pointer: coarse) {
     .map-layers-toggle,
+    .map-fullscreen-toggle,
     .map-world-toggle {
         height: 44px;
     }
 
-    .map-fullscreen-toggle,
     #close-map {
         width: 44px;
         height: 44px;

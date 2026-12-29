@@ -5,7 +5,8 @@ import { DEFAULT_MAP_LAYERS, galleriesOn, galleryLayer, parseMapLayers, shopLaye
 describe('parseMapLayers', () => {
     test('keeps stored layers, and fills what an older copy lacks', () => {
         expect(parseMapLayers({ players: false, galleries: { art: { on: true, show: 'placed' } } }))
-            .toEqual({ players: false, shops: true, adminShops: true, galleries: { art: { on: true, show: 'placed' } } });
+            .toEqual({ viewMode: 'single', players: false, shops: true, adminShops: true, galleries: { art: { on: true, show: 'placed' } } });
+        expect(parseMapLayers({ viewMode: 'double' }).viewMode).toBe('double');
     });
 
     test('falls back to players and shops for anything else', () => {

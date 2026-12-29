@@ -156,7 +156,7 @@ function setupCloseButton(dialog: HTMLDialogElement, deps: Pick<ShopMapDialogDep
  */
 function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, worldId: string, inPage: boolean, onClick: () => void): string | undefined {
     const counted = countShopsPerWorld(content.shops);
-    const worlds = inPage
+    const worlds = inPage && content.view.doubleView !== true
         ? [
             ...counted,
             ...(['overworld', 'the_nether'] as const)
@@ -164,7 +164,7 @@ function offerNextWorld(toggle: HTMLButtonElement | null, content: MapContent, w
                 .map(world => ({ world, count: 0 })),
         ]
         : counted;
-    const next = worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
+    const next = content.view.doubleView === true ? undefined : worlds[(worlds.findIndex(entry => entry.world === worldId) + 1) % worlds.length];
     const nextWorld = next && next.world !== worldId ? next.world : undefined;
     if (!toggle) { return nextWorld; }
     if (!Object.hasOwn(toggle.dataset, 'initialized')) {

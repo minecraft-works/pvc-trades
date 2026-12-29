@@ -276,18 +276,19 @@
         height: max(320px, calc(100dvh - var(--view-top, 200px) - 10px));
     }
 
-    /* Clear of the top-right controls stack (Layers/Fullscreen + World toggle); more trades scroll */
+    /* Clear of the top-right controls stack (Layers, Fullscreen, World toggle); more trades scroll */
     #map-dialog .map-shop-info {
-        top: 106px;
+        top: 156px;
         max-width: calc(100% - 16px);
-        max-height: 40%;
+        max-height: 35%;
         padding-top: 12px;
         overflow-y: auto;
         overscroll-behavior: contain;
     }
 
-    /* The Map view's Layers button is its icon alone on a phone, matching Fullscreen's exact shape */
-    .map-layers-toggle {
+    /* Layers and Fullscreen are icon-only circles of the exact same size on a phone */
+    .map-layers-toggle,
+    .map-fullscreen-toggle {
         width: 32px;
         height: 32px;
         padding: 0;
@@ -295,13 +296,15 @@
     }
 
     @media (pointer: coarse) {
-        .map-layers-toggle {
+        .map-layers-toggle,
+        .map-fullscreen-toggle {
             width: 44px;
             height: 44px;
         }
     }
 
-    .map-layers-label {
+    .map-layers-label,
+    .map-fullscreen-label {
         display: none;
     }
 

@@ -203,3 +203,15 @@ Feature: Map players, fullscreen, coordinates and context menu
     And I choose "Copy location" from the context menu
     Then the context menu should be closed
     And the copy dialog should show 2D map coordinates, selected
+
+  @map @layers
+  Scenario: Single and Double view modes are selectable in Layers and the world toggle only shows in Single view
+    Given the app is loaded with mock shop data
+    When I open the results map
+    Then the results map offers the "Nether"
+    When I choose "Double" for the map view mode
+    Then the map view mode should be "Double"
+    And the results map offers no other world
+    When I choose "Single" for the map view mode
+    Then the map view mode should be "Single"
+    And the results map offers the "Nether"

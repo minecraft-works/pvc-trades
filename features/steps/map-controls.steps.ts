@@ -243,3 +243,16 @@ Then('the copy dialog should show 2D map coordinates, selected', async ({ page }
     await expect.poll(() => field.evaluate((element: HTMLTextAreaElement) =>
         element.selectionStart === 0 && element.selectionEnd === element.value.length)).toBe(true);
 });
+
+When('I choose {string} for the map view mode', async ({ page }, mode: string) => {
+    const toggle = page.locator('#map-layers .map-layers-toggle');
+    if (await toggle.getAttribute('aria-expanded') !== 'true') { await toggle.click(); }
+    const panel = page.locator('#map-layers-panel');
+    await expect(panel).toBeVisible();
+    await panel.locator('[role="radiogroup"][aria-label="Map view mode"] [role="radio"]', { hasText: new RegExp(`^${mode}$`, 'u') }).click();
+});
+
+Then('the map view mode should be {string}', async ({ page }, mode: string) => {
+    const option = page.locator('#map-layers-panel [role="radiogroup"][aria-label="Map view mode"] [role="radio"]', { hasText: new RegExp(`^${mode}$`, 'u') });
+    await expect(option).toHaveAttribute('aria-checked', 'true');
+});

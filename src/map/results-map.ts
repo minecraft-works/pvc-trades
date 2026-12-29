@@ -24,8 +24,10 @@ import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
 import { getWorldDisplayName, getWorldId, isNether } from './worlds.js';
 
-/** Room kept free around the fitted shops: for the title, the label and the players on the map's edge */
+/** Room kept free around the fitted shops: for the label, legend and the players on the map's edge */
 const FIT_PADDING_PX = 56;
+/** Extra room on the right edge so fitted markers stay clear of the stacked top-right map controls */
+const FIT_PADDING_RIGHT_PX = 112;
 /** Tiles that fit across the map when it opens on one shop */
 const FOCUS_VISIBLE_TILES = 3;
 
@@ -50,6 +52,8 @@ export interface ResultsMapView {
     readonly shopsOff?: true;
     /** The Map view with its Players layer off */
     readonly playersOff?: true;
+    /** The Map view in Double (side-by-side) mode: world toggle is hidden */
+    readonly doubleView?: true;
 }
 
 /**
@@ -278,7 +282,12 @@ export function fitResults(map: L.Map, view: ResultsMapView, worldId: string, ce
     } else if (opening) {
         map.setView(toLatLng(opening), map.getMinZoom(), { animate: false });
     } else if (bounds.isValid()) {
-        map.fitBounds(bounds, { padding: [FIT_PADDING_PX, FIT_PADDING_PX], maxZoom: RESULTS_MAP.MAX_FIT_ZOOM, animate: false });
+        map.fitBounds(bounds, {
+            paddingTopLeft: [FIT_PADDING_PX, FIT_PADDING_PX],
+            paddingBottomRight: [FIT_PADDING_RIGHT_PX, FIT_PADDING_PX],
+            maxZoom: RESULTS_MAP.MAX_FIT_ZOOM,
+            animate: false,
+        });
     } else {
         map.setView([0, 0], 0);
     }

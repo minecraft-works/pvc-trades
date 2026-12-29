@@ -125,7 +125,7 @@ function setupFullscreen(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'f
             const label = active ? 'Exit fullscreen' : 'Enter fullscreen';
             fullscreenButton.setAttribute('aria-label', label);
             fullscreenButton.title = label;
-            replaceContent(fullscreenButton, extraIcon(active ? 'compress' : 'expand'));
+            replaceContent(fullscreenButton, html`${extraIcon(active ? 'compress' : 'expand')}<span class="map-fullscreen-label">${active ? 'Exit' : 'Fullscreen'}</span>`);
         }
         map.invalidateSize({ animate: false });
     };

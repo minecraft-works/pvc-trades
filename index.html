@@ -103,12 +103,10 @@
         <div id="map-shop-info" class="map-shop-info hidden"></div>
         <p id="map-title"></p>
         <div class="map-top-right">
-            <div class="map-top-right-row">
-                <!-- The Map view's Layers menu: map/map-layers-view.ts -->
-                <div id="map-layers" class="map-layers" hidden></div>
-                <button id="map-fullscreen" type="button" class="map-fullscreen-toggle" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
-                <button id="close-map" aria-label="Close">&times;</button>
-            </div>
+            <!-- The Map view's Layers menu: map/map-layers-view.ts -->
+            <div id="map-layers" class="map-layers" hidden></div>
+            <button id="close-map" aria-label="Close">&times;</button>
+            <button id="map-fullscreen" type="button" class="map-fullscreen-toggle" aria-pressed="false" aria-label="Enter fullscreen" title="Enter fullscreen"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg><span class="map-fullscreen-label">Fullscreen</span></button>
             <button id="map-world-toggle" type="button" class="map-world-toggle touch-reach hidden"></button>
         </div>
         <!-- Each placed on the map on a desktop; stacked under the map on a phone -->
