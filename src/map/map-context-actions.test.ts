@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { createTrade } from '../test-fixtures.js';
 import type { Trade } from '../types.js';
-import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, targetFromResultShop } from './map-context-actions.js';
+import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, isWithinHitRadius, SELECTED_HIT_RADIUS_PX, targetFromResultShop } from './map-context-actions.js';
 import type { ResultShop } from './result-shops.js';
 
 function makeTrade(overrides: Partial<Trade> = {}): Trade {
@@ -122,6 +122,16 @@ describe('buildMapCopyActions', () => {
         expect(actions[1]?.text).toBe('6 -2');
         expect(actions[2]?.text).toBe('Alice at 50, 65, -12');
     });
+
+    test('offers bookmark location and counterpart world coordinates', () => {
+        const actions = buildMapCopyActions({
+            kind: 'bookmark',
+            bookmark: { id: 'b1', x: 800, y: 64, z: -160, color: '#ff00ff', world: 'overworld', label: 'Base', addedAt: 0 },
+        });
+        expect(actions.map(action => action.label)).toEqual(['Copy bookmark location', 'Copy Nether location']);
+        expect(actions[0]?.text).toBe('800 64 -160');
+        expect(actions[1]?.text).toBe('100 -20');
+    });
 });
 
 describe('bookmarkDraftFromTarget', () => {
@@ -130,10 +140,22 @@ describe('bookmarkDraftFromTarget', () => {
             .toEqual({ x: 120, z: -341, world: 'the_nether' });
     });
 
-    test('includes y and label for shops, places and players', () => {
+    test('includes y and label for shops, places and players, and omits existing bookmarks', () => {
         expect(bookmarkDraftFromTarget({ kind: 'shop', shop: makeShop() }))
             .toEqual({ x: 120, y: 64, z: -300, world: 'overworld', label: 'Diamond Palace' });
         expect(bookmarkDraftFromTarget({ kind: 'player', name: 'Alice', x: 10.4, y: 70.6, z: -5.2, world: 'overworld' }))
             .toEqual({ x: 10, y: 71, z: -5, world: 'overworld', label: 'Alice' });
+        expect(bookmarkDraftFromTarget({
+            kind: 'bookmark',
+            bookmark: { id: 'b1', x: 800, y: 64, z: -160, color: '#ff00ff', world: 'overworld', label: 'Base', addedAt: 0 },
+        })).toBeUndefined();
+    });
+});
+
+describe('isWithinHitRadius', () => {
+    test('accepts points within the forgiving hit radius and rejects farther points', () => {
+        expect(isWithinHitRadius({ x: 100, y: 100 }, { x: 100 + SELECTED_HIT_RADIUS_PX, y: 100 })).toBe(true);
+        expect(isWithinHitRadius({ x: 100, y: 100 }, { x: 120, y: 120 })).toBe(true);
+        expect(isWithinHitRadius({ x: 100, y: 100 }, { x: 160, y: 100 })).toBe(false);
     });
 });

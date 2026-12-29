@@ -1,18 +1,17 @@
 /**
- * Results map overlay: the selected shop or player, with a button that
- * lists their trades, and the shop's matching trades, each with a + that
- * adds it to the cart.
+ * Context-menu info sections for map entities (shops, players, bookmarks,
+ * placed art/collectables): rendered inside the map right-click / long-press
+ * context menu rather than as a floating top overlay.
  *
  * @module map/shop-map-info
  */
 
 import { html, nothing, type TemplateResult } from 'lit-html';
 
-import { bookmarkDisplayLabel, type BookmarkItem } from '../bookmarks/bookmark-item.js';
+import type { BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { RESULTS_MAP } from '../constants/thresholds.js';
 import { getResultTitle } from '../formatting.js';
 import { createAddToCartHandler } from '../rendering/cart-button.js';
-import { renderTemplate, replaceContent } from '../rendering/render.js';
 import { tradeLineTemplate } from '../rendering/trade-line-view.js';
 import type { DeviationResult } from '../search/deviation.js';
 import { isAdminShop, type ShopFilter } from '../search/shop-filter.js';
@@ -20,93 +19,48 @@ import type { ShopSummary } from '../search/shop-summary.js';
 import type { FilterResult } from '../search/trade-filter.js';
 import { describeTradeLine } from '../trade-line.js';
 import type { Trade } from '../types.js';
+import type { MapContextTarget } from './map-context-actions.js';
 import type { ResultShop } from './result-shops.js';
 
+/** Callbacks and lookups for rendering entity info inside the map context menu */
+export interface MapContextInfoDeps {
+    readonly getShopSummary: (x: number, y: number, z: number, world: string) => ShopSummary | undefined;
+    readonly getOwnerSummary: (player: string) => ShopSummary | undefined;
+    readonly showShopTrades: (filter: ShopFilter) => void;
+    readonly getDeviation: (trade: Trade) => DeviationResult | undefined;
+    readonly onEditBookmark?: ((bookmark: BookmarkItem) => void) | undefined;
+    readonly onDisableBookmark?: ((bookmark: BookmarkItem) => void) | undefined;
+}
+
 /**
- * Add the "All N trades →" button for a shop or player, or "sold out" when
- * none of their trades is in stock
- * @param element - Overlay element
- * @param summary - Shop or owner summary with the filter and trade count
- * @param title - Button tooltip
- * @param onShowTrades - Called with the filter when the button is clicked
+ * Render the "All N trades →" button (or "sold out") for a shop or player
+ * @param summary - Shop or owner summary
+ * @param title - Tooltip text
+ * @param onShowTrades - Callback when clicked
+ * @returns Template or nothing
  */
-function appendTradesAction(element: HTMLElement, summary: ShopSummary, title: string, onShowTrades: (filter: ShopFilter) => void): void {
-    const { filter, tradeCount } = summary;
-    if (!filter) { return; }
-    if (tradeCount === 0) {
-        // Sold-out trades are hidden from the results, so there is nothing to list
-        const soldOut = document.createElement('span');
-        soldOut.className = 'map-shop-sold-out';
-        soldOut.textContent = 'sold out';
-        element.append(soldOut);
-        return;
+function tradesActionTemplate(
+    summary: ShopSummary | undefined,
+    title: string,
+    onShowTrades: (filter: ShopFilter) => void,
+): TemplateResult | typeof nothing {
+    const filter = summary?.filter;
+    if (!summary || !filter) { return nothing; }
+    if (summary.tradeCount === 0) {
+        return html`<span class="map-shop-sold-out">sold out</span>`;
     }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'map-shop-trades-btn touch-reach';
-    button.textContent = tradeCount === 1 ? '1 trade →' : `All ${tradeCount} trades →`;
-    button.title = title;
-    button.addEventListener('click', () => onShowTrades(filter));
-    element.append(button);
+    const label = summary.tradeCount === 1 ? '1 trade →' : `All ${String(summary.tradeCount)} trades →`;
+    return html`<button type="button" role="menuitem" class="map-shop-trades-btn touch-reach" title=${title}
+        @click=${() => { onShowTrades(filter); }}>${label}</button>`;
 }
 
 /**
- * Show the shop's name and owner over the map, with a button that lists all
- * trades of the shop. Hidden when the owner is unknown.
- * @param element - Overlay element
- * @param summary - Shop at the opened location
- * @param onShowTrades - Called with the shop's filter when the button is clicked
+ * One matching trade row inside a shop's context menu
+ * @param result - Matching trade result
+ * @param deviation - Deal %, if known
+ * @returns Template
  */
-function renderShopInfo(element: HTMLElement, summary: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
-    element.replaceChildren();
-    const owner = summary?.shopOwner;
-    element.classList.toggle('hidden', owner === undefined);
-    if (!summary || owner === undefined) { return; }
-
-    const name = document.createElement('strong');
-    name.className = 'map-shop-name';
-    name.textContent = summary.shopName ?? owner;
-    const ownerElement = document.createElement('span');
-    ownerElement.className = 'map-shop-owner';
-    if (summary.shopName) {
-        ownerElement.textContent = isAdminShop(summary) ? 'Admin shop' : `by ${owner}`;
-        element.append(name, ownerElement);
-    } else {
-        ownerElement.textContent = 'Shop of';
-        element.append(ownerElement, name);
-    }
-    const title = summary.filter?.shop ? `Show only trades from ${summary.filter.shop}` : `Show only trades from shops of ${owner}`;
-    appendTradesAction(element, summary, title, onShowTrades);
-}
-
-/**
- * Show the selected player over the map, with a button listing the trades of
- * all their shops when they have any
- * @param element - Overlay element
- * @param name - Player name
- * @param shops - The player's shops, if any
- * @param onShowTrades - Called with the owner filter when the button is clicked
- */
-export function renderPlayerInfo(element: HTMLElement, name: string, shops: ShopSummary | undefined, onShowTrades: (filter: ShopFilter) => void): void {
-    element.replaceChildren();
-    element.classList.remove('hidden');
-    const label = document.createElement('span');
-    label.className = 'map-shop-owner';
-    label.textContent = 'Player';
-    const nameElement = document.createElement('strong');
-    nameElement.className = 'map-shop-name';
-    nameElement.textContent = name;
-    element.append(label, nameElement);
-    if (shops) { appendTradesAction(element, shops, `Show only trades from shops of ${name}`, onShowTrades); }
-}
-
-/**
- * One matching trade of a shop on the results map, give → get
- * @param result - The result
- * @param deviation - Its Deal %, if known
- * @returns List item with the trade, its deal and a + for the cart
- */
-function resultItem(result: FilterResult, deviation: DeviationResult | undefined): TemplateResult {
+function resultItemTemplate(result: FilterResult, deviation: DeviationResult | undefined): TemplateResult {
     const { trade, displayAmount } = result;
     const displayName = getResultTitle(trade, result.displayName);
     let tone = '';
@@ -116,67 +70,118 @@ function resultItem(result: FilterResult, deviation: DeviationResult | undefined
     return html`<li>
         <span class="map-result-text trade-line">${tradeLineTemplate(line)}</span>
         <span class="map-result-deal ${tone}">${deviation?.text ?? ''}</span>
-        <button type="button" class="map-result-add touch-reach" title="Add to cart" aria-label=${label} @click=${createAddToCartHandler(trade)}>+</button>
+        <button type="button" class="map-result-add touch-reach" title="Add to cart" aria-label=${label}
+            @click=${createAddToCartHandler(trade)}>+</button>
     </li>`;
 }
 
 /**
- * Show a shop of the results map: its name and "All N trades →", and the
- * results it has (the first few), each with its Deal % and a + for the cart
- * @param element - Overlay element
- * @param shop - The shop and its matching trades
- * @param summary - The shop at its location, for the name and the button
- * @param actions - What the buttons do
- * @param actions.onShowTrades - List all the shop's trades
- * @param actions.getDeviation - A trade's Deal %, if known
+ * Render a shop's header, "All N trades →" button, and matching trades list
+ * @param shop - Shop on the map
+ * @param deps - Lookups and callbacks
+ * @param closeMenu - Closes the context menu before navigating away
+ * @returns Template or nothing
  */
-export function renderResultShopInfo(
-    element: HTMLElement,
-    shop: ResultShop,
-    summary: ShopSummary | undefined,
-    actions: { readonly onShowTrades: (filter: ShopFilter) => void; readonly getDeviation: (trade: Trade) => DeviationResult | undefined },
-): void {
-    if (shop.kind === 'place' && shop.shopName !== undefined) {
-        element.classList.remove('hidden');
-        replaceContent(element, html`<strong class="map-shop-name">${shop.shopName}</strong>`);
-        return;
-    }
-    renderShopInfo(element, summary, actions.onShowTrades);
-    // A shop opened from elsewhere (the cart, a flip) may have none of the results
-    if (shop.results.length === 0) { return; }
-    element.classList.remove('hidden');
+function shopInfoTemplate(shop: ResultShop, deps: MapContextInfoDeps, closeMenu: () => void): TemplateResult | typeof nothing {
+    const summary = deps.getShopSummary(shop.x, shop.y, shop.z, shop.world);
+    const owner = summary?.shopOwner;
+    const onShow = (filter: ShopFilter): void => { closeMenu(); deps.showShopTrades(filter); };
     const shown = shop.results.slice(0, RESULTS_MAP.MAX_SHOP_TRADES);
     const more = shop.results.length - shown.length;
-    const list = document.createElement('ul');
-    list.className = 'map-shop-results';
-    const moreItem = more > 0 ? html`<li class="map-result-more">and ${more} more</li>` : nothing;
-    renderTemplate(html`${shown.map(result => resultItem(result, actions.getDeviation(result.trade)))}${moreItem}`, list);
-    element.append(list);
+    if (owner === undefined && shown.length === 0) { return nothing; }
+
+    let header: TemplateResult | typeof nothing = nothing;
+    if (summary && owner !== undefined) {
+        const title = summary.filter?.shop ? `Show only trades from ${summary.filter.shop}` : `Show only trades from shops of ${owner}`;
+        const ownerText = isAdminShop(summary) ? 'Admin shop' : `by ${owner}`;
+        header = html`<div class="map-context-header">
+            ${summary.shopName
+                ? html`<strong class="map-shop-name">${summary.shopName}</strong><span class="map-shop-owner">${ownerText}</span>`
+                : html`<span class="map-shop-owner">Shop of</span><strong class="map-shop-name">${owner}</strong>`}
+            ${tradesActionTemplate(summary, title, onShow)}
+        </div>`;
+    }
+    const moreRow = more > 0 ? html`<li class="map-result-more">and ${String(more)} more</li>` : nothing;
+    const list = shown.length > 0
+        ? html`<ul class="map-shop-results">
+            ${shown.map(result => resultItemTemplate(result, deps.getDeviation(result.trade)))}
+            ${moreRow}
+        </ul>`
+        : nothing;
+    return html`<div class="map-context-info">${header}${list}</div>`;
+}
+
+function artInfoTemplate(
+    target: Extract<MapContextTarget, { readonly kind: 'art' }>,
+    closeMenu: () => void,
+): TemplateResult {
+    let preview: HTMLElement | undefined;
+    if (target.draw) {
+        preview = document.createElement('span');
+        preview.className = 'map-context-art-slot';
+        target.draw(preview);
+    }
+    const open = target.open ? (): void => { closeMenu(); target.open?.(); } : undefined;
+    const openTitle = `Open ${target.title}`;
+    const previewButton = preview
+        ? html`<button type="button" class="map-context-art-preview" title=${openTitle} aria-label=${openTitle} ?disabled=${!open} @click=${open}>${preview}</button>`
+        : nothing;
+    const openButton = open
+        ? html`<button type="button" role="menuitem" class="map-shop-trades-btn touch-reach" @click=${open}>Open</button>`
+        : nothing;
+    return html`<div class="map-context-info">
+        ${previewButton}
+        <div class="map-context-header">
+            <strong class="map-shop-name">${target.title}</strong>
+            ${openButton}
+        </div>
+    </div>`;
 }
 
 /**
- * Show a selected bookmark over the map with quick Edit and Hide actions
- * @param element - Overlay element
- * @param bookmark - Selected bookmark
- * @param actions - Edit and hide callbacks
- * @param actions.onEdit - Open the bookmark in the edit dialog
- * @param actions.onDisable - Hide the bookmark from map and in-game
+ * Render the info & quick-actions header at the top of the map context menu
+ * for the right-clicked or long-pressed target (nothing for empty ground).
+ * @param target - Right-clicked map target
+ * @param deps - Lookups and action callbacks
+ * @param closeMenu - Closes the context menu before running an action
+ * @returns Template or nothing
  */
-export function renderBookmarkInfo(
-    element: HTMLElement,
-    bookmark: BookmarkItem,
-    actions: { readonly onEdit: (bookmark: BookmarkItem) => void; readonly onDisable: (bookmark: BookmarkItem) => void },
-): void {
-    element.classList.remove('hidden');
-    const title = bookmarkDisplayLabel(bookmark);
-    replaceContent(element, html`
-        <div class="bookmark-info-header">
-            <span class="bookmark-swatch" style=${`--bm-color: ${bookmark.color}`} aria-hidden="true"></span>
-            <strong class="map-shop-name">${title}</strong>
-        </div>
-        <div class="bookmark-info-actions">
-            <button type="button" class="map-shop-trades-btn touch-reach" @click=${() => { actions.onEdit(bookmark); }}>Edit</button>
-            <button type="button" class="map-shop-trades-btn touch-reach" @click=${() => { actions.onDisable(bookmark); }}>Hide</button>
-        </div>
-    `);
+export function mapContextInfoTemplate(
+    target: MapContextTarget,
+    deps: MapContextInfoDeps | undefined,
+    closeMenu: () => void,
+): TemplateResult | typeof nothing {
+    if (!deps || target.kind === 'ground') { return nothing; }
+    if (target.kind === 'shop') { return shopInfoTemplate(target.shop, deps, closeMenu); }
+    if (target.kind === 'art') { return artInfoTemplate(target, closeMenu); }
+    if (target.kind === 'player') {
+        const shops = deps.getOwnerSummary(target.name);
+        const onShow = (filter: ShopFilter): void => { closeMenu(); deps.showShopTrades(filter); };
+        return html`<div class="map-context-info">
+            <div class="map-context-header">
+                <span class="map-shop-owner">Player</span>
+                <strong class="map-shop-name">${target.name}</strong>
+                ${tradesActionTemplate(shops, `Show only trades from shops of ${target.name}`, onShow)}
+            </div>
+        </div>`;
+    }
+    if (target.kind === 'bookmark') {
+        const { bookmark } = target;
+        const label = (bookmark.label ?? '').trim();
+        const swatchStyle = `--bm-color: ${bookmark.color}`;
+        const labelElement = label === '' ? nothing : html`<strong class="map-shop-name">${label}</strong>`;
+        return html`<div class="map-context-info">
+            <div class="map-context-header">
+                <span class="bookmark-swatch" style=${swatchStyle} aria-hidden="true"></span>
+                ${labelElement}
+                <div class="bookmark-info-actions">
+                    <button type="button" role="menuitem" class="map-shop-trades-btn touch-reach"
+                        @click=${() => { closeMenu(); deps.onEditBookmark?.(bookmark); }}>Edit</button>
+                    <button type="button" role="menuitem" class="map-shop-trades-btn touch-reach"
+                        @click=${() => { closeMenu(); deps.onDisableBookmark?.(bookmark); }}>Hide</button>
+                </div>
+            </div>
+        </div>`;
+    }
+    return html`<div class="map-context-info"><div class="map-context-header"><strong class="map-shop-name">${target.title}</strong></div></div>`;
 }

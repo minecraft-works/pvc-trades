@@ -14,10 +14,12 @@ import { WORLDS } from '../constants/game.js';
 import { extraIcon, type ExtraIconName } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
 import { moveAsApp } from './map-camera.js';
+import { targetFromResultShop } from './map-context-actions.js';
 import { toLeafletCoordsRelative } from './map-math.js';
 import { isAtPlace, type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
 import { countShopsPerWorld, type ResultShop } from './result-shops.js';
 import { describeResults, readMapLook, type ResultsMapView } from './results-map.js';
+import type { SelectedMapTarget } from './shop-map-controls-view.js';
 import { flyMapTo } from './shop-map-groups.js';
 import type { MapElements, MapSession, SessionContent } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
@@ -54,14 +56,29 @@ export interface MapDialogState {
 }
 
 /**
- * Remove the selected highlight ring from every bookmark marker in the map dialog
- * @param dialog - Map dialog element
+ * Resolve the currently selected entity and its screen point on `session`
+ * for forgiving long-press / right-click context menu targeting.
+ * @param state - Dialog state
+ * @param session - Map session to project coordinates in
+ * @returns Selected target and viewport screen point, or undefined
  */
-export function clearBookmarkHighlight(dialog?: HTMLElement | null): void {
-    if (!dialog) { return; }
-    for (const marker of dialog.querySelectorAll('.bookmark-map-marker--selected')) {
-        marker.classList.remove('bookmark-map-marker--selected');
+export function resolveSelectedTarget(state: MapDialogState, session: MapSession): SelectedMapTarget | undefined {
+    if (state.selected) {
+        const point = session.markers.selectedPoint();
+        if (point) { return { target: targetFromResultShop(state.selected), point }; }
     }
+    if (state.bookmark) {
+        const point = session.bookmarks?.pointOf(state.bookmark.id);
+        if (point) {
+            return { target: { kind: 'bookmark', bookmark: session.bookmarks?.getBookmark(state.bookmark.id) ?? state.bookmark }, point };
+        }
+    }
+    if (state.player !== undefined) {
+        const current = session.players.getPlayer(state.player);
+        const point = session.players.pointOf(state.player);
+        if (current && point) { return { target: { kind: 'player', ...current }, point }; }
+    }
+    return undefined;
 }
 
 /**
@@ -100,7 +117,7 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
     state.selected = shop;
     state.player = undefined;
     state.bookmark = undefined;
-    clearBookmarkHighlight(state.shown?.elements.dialog);
+    session?.bookmarks?.select(undefined);
     session?.players.select(undefined);
     content.showShop(shop);
     if (!session) { return; }
@@ -109,7 +126,7 @@ export function selectShop(state: MapDialogState, shop: ResultShop, content: Ses
 }
 
 /**
- * Select no shop, player, or bookmark: the map's summary shows again, and the card goes
+ * Select no shop, player, or bookmark: the map's summary shows again, and the persistent tooltip goes
  * (a click on the map's ground, or Back to an entry without a shop)
  * @param state - The dialog's state
  * @param shown - What the map shows
@@ -118,7 +135,7 @@ export function deselect(state: MapDialogState, shown: ShownMap): void {
     state.selected = undefined;
     state.player = undefined;
     state.bookmark = undefined;
-    clearBookmarkHighlight(shown.elements.dialog);
+    state.session?.bookmarks?.select(undefined);
     state.session?.players.select(undefined);
     state.session?.markers.deselect();
     if (shown.inPage) {
@@ -128,7 +145,6 @@ export function deselect(state: MapDialogState, shown: ShownMap): void {
         shown.elements.coords.textContent = describeResults(shown.view, shown.content.worldId);
         shown.elements.coords.classList.remove('hidden');
     }
-    shown.elements.shopInfo?.classList.add('hidden');
 }
 
 /**

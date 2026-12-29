@@ -129,7 +129,7 @@ When('I show the shop of step {int} of flip {int} on the map', async ({ page }, 
 
 Then('one map opened, on that shop', async ({ page }) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
-    await expect(page.locator('#map-shop-info')).toContainText(shopsShown.get(page) ?? '-');
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText(shopsShown.get(page) ?? '-');
     expect(await page.evaluate(() => (globalThis as unknown as { __pushes: number }).__pushes)).toBe(1);
 });
 
@@ -195,13 +195,14 @@ When('I open the map for the {string} trade', async ({ page }, item: string) => 
 });
 
 Then('the map should show the shop {string} by {string}', async ({ page }, shop: string, owner: string) => {
-    const info = page.locator('#map-shop-info');
-    await expect(info.locator('.map-shop-name')).toHaveText(shop);
-    await expect(info.locator('.map-shop-owner')).toHaveText(`by ${owner}`);
+    const tooltip = page.locator('#map-container .map-shop-tooltip--selected');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator('strong')).toHaveText(shop);
+    await expect(tooltip).toContainText(owner);
 });
 
 When('I click the map\'s {string} button', async ({ page }, label: string) => {
-    await page.locator('#map-shop-info .map-shop-trades-btn', { hasText: label }).click();
+    await page.locator('.context-menu .map-shop-trades-btn', { hasText: label }).click();
 });
 
 When('I click the shop {string} on the map', async ({ page }, shop: string) => {

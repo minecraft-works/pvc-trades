@@ -52,6 +52,8 @@ export interface ShopMapPlayers {
     select: (name: string | undefined) => void;
     /** Look up a player's current position by name (for the map context menu) */
     getPlayer: (name: string) => { readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string } | undefined;
+    /** Viewport screen point of a player on this map, if present */
+    pointOf: (name: string) => { readonly x: number; readonly y: number } | undefined;
     /** Stop following the feed and the frame loop, and remove the markers */
     dispose: () => void;
 }
@@ -109,19 +111,13 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
     /** True between a zoom animation's start and end; markers are not moved then */
     let zoomAnimating = false;
 
-    function getCoords(player: Player): L.LatLngLiteral {
+    const getCoords = (player: Player): L.LatLngLiteral => {
         const position = playerPositionService.getCurrentPosition(player.name) ?? player.position;
         return toLeafletCoordsRelative(position.x, position.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
-    }
-
-    function getHeading(player: Player): number | undefined {
-        return playerPositionService.getCurrentPosition(player.name)?.yaw ?? player.rotation?.yaw;
-    }
-
-    // Players keep their markers; the frame loop moves them (see player-layer.ts)
+    };
+    const getHeading = (player: Player): number | undefined => playerPositionService.getCurrentPosition(player.name)?.yaw ?? player.rotation?.yaw;
     const layer = createPlayerLayer({ map, getCoords, getHeading, rim: dialog, zIndexOffset: options.zIndexOffset });
 
-    /** While a player is selected, the coordinates label follows them */
     function showSelectedCoords(): void {
         const player = players.find(candidate => candidate.name === selected);
         if (!player) { return; }
@@ -133,11 +129,7 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
     }
 
     function tick(): void {
-        // During a zoom animation Leaflet slides the markers; moving them here would fight it
-        if (!zoomAnimating) {
-            layer.update();
-            showSelectedCoords();
-        }
+        if (!zoomAnimating) { layer.update(); showSelectedCoords(); }
         frameId = requestAnimationFrame(tick);
     }
 
@@ -145,23 +137,14 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
         players = received;
         pushSamples(received);
         layer.setPlayers(filterPlayersByWorld(received, worldId));
-        // The markers start moving once there are positions
         frameId ??= requestAnimationFrame(tick);
     }
 
-    /**
-     * Fly to where a player is now: zoom out, travel, zoom back in to the
-     * current zoom. Nearby players need little or no zoom-out.
-     * @param name - Player to fly to
-     */
     function flyTo(name: string): void {
         const player = players.find(candidate => candidate.name === name);
         if (!player) { return; }
         const destination = leaflet().latLng(getCoords(player));
         const zoom = map.getZoom();
-        // Fetch the destination's tiles, and start the coarse underlay around the
-        // route so the zoomed-out middle of the flight isn't empty. Not more than
-        // that: a big batch of requests delays the destination's tiles.
         tiles.prefetchView(destination, zoom);
         tiles.loadUnderlay(map.getBounds().extend(destination).pad(FLIGHT_UNDERLAY_PADDING));
         const distancePx = map.latLngToContainerPoint(destination).distanceTo(map.getSize().divideBy(2));
@@ -186,6 +169,12 @@ export function createShopMapPlayers(options: ShopMapPlayersOptions): ShopMapPla
             const player = players.find(candidate => candidate.name === name);
             const position = player ? (playerPositionService.getCurrentPosition(player.name) ?? player.position) : undefined;
             return player && position ? { name: player.name, x: position.x, y: position.y, z: position.z, world: getPlayerWorld(player) } : undefined;
+        },
+        pointOf(name) {
+            const player = players.find(candidate => candidate.name === name);
+            const point = player ? map.latLngToContainerPoint(getCoords(player)) : undefined;
+            const rect = point ? map.getContainer().getBoundingClientRect() : undefined;
+            return point && rect ? { x: rect.left + point.x, y: rect.top + point.y } : undefined;
         },
         dispose() {
             unsubscribe();

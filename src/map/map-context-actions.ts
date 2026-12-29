@@ -6,21 +6,46 @@
  * @module map/map-context-actions
  */
 
-import type { BookmarkDraft } from '../bookmarks/bookmark-item.js';
+import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { describeLocation, formatAdvertisement, formatChatMessages, formatCoordinates } from '../trade-share.js';
 import { mapCoordsAcrossWorlds } from './dual-map-sync.js';
-import type { ResultShop } from './result-shops.js';
+import type { PlacedMark, ResultShop } from './result-shops.js';
 import { getWorldDisplayName, getWorldId } from './worlds.js';
+
+/** Forgiving hit radius (px) around a selected map item for touch long-press / right-click */
+export const SELECTED_HIT_RADIUS_PX = 44;
 
 /** What was right-clicked or long-pressed on the map */
 export type MapContextTarget =
     | { readonly kind: 'ground'; readonly x: number; readonly z: number; readonly world: string }
     | { readonly kind: 'shop'; readonly shop: ResultShop }
-    | { readonly kind: 'art'; readonly title: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string }
+    | { readonly kind: 'bookmark'; readonly bookmark: BookmarkItem }
+    | { readonly kind: 'art'; readonly title: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string; readonly draw?: PlacedMark['draw'] | undefined; readonly open?: (() => void) | undefined }
     | { readonly kind: 'collectable'; readonly title: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string }
     | { readonly kind: 'place'; readonly title: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string }
     | { readonly kind: 'player'; readonly name: string; readonly x: number; readonly y: number; readonly z: number; readonly world: string };
+
+/** 2D viewport screen point in CSS pixels */
+export interface ScreenPoint {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
+ * Whether two viewport points lie within `radius` pixels of each other
+ * @param first - First screen point
+ * @param second - Second screen point
+ * @param radius - Maximum distance in pixels
+ * @returns True when within the hit radius
+ */
+export function isWithinHitRadius(
+    first: ScreenPoint,
+    second: ScreenPoint,
+    radius = SELECTED_HIT_RADIUS_PX,
+): boolean {
+    return Math.hypot(first.x - second.x, first.y - second.y) <= radius;
+}
 
 /** Icon name for a map context-menu copy button */
 type MapCopyActionIcon = 'pin' | 'chat' | 'megaphone' | 'worldOverworld' | 'worldNether';
@@ -113,11 +138,43 @@ export function targetFromResultShop(shop: ResultShop): MapContextTarget {
     if (shop.kind === 'place') {
         const coords = { x: shop.x, y: shop.y, z: shop.z, world: shop.world };
         const noun = shop.noun?.[0];
-        if (noun === 'picture') { return { kind: 'art', title: shop.shopName ?? 'Map art', ...coords }; }
+        if (noun === 'picture') {
+            return {
+                kind: 'art',
+                title: shop.shopName ?? 'Map art',
+                ...coords,
+                ...(shop.draw && { draw: shop.draw }),
+                ...(shop.open && { open: shop.open }),
+            };
+        }
         if (noun === 'collectable') { return { kind: 'collectable', title: shop.shopName ?? 'Collectable', ...coords }; }
         return { kind: 'place', title: shop.shopName ?? 'Place', ...coords };
     }
     return { kind: 'shop', shop };
+}
+
+function shopCopyActions(shop: ResultShop): readonly MapCopyAction[] {
+    const location: MapCopyAction = {
+        kind: 'shop location',
+        icon: 'pin',
+        caption: 'Location',
+        label: 'Copy shop location',
+        text: formatCoordinates(shop),
+    };
+    const counterpart = counterpartCoordsActions(shop.world, shop.x, shop.z);
+    if (shop.results.length > 0) {
+        return [
+            location,
+            ...counterpart,
+            { kind: 'chat message', icon: 'chat', caption: 'Chat', label: 'Copy chat message', text: formatChatMessages(shop.results) },
+            { kind: 'advertisement', icon: 'megaphone', caption: 'Advert', label: 'Copy advertisement', text: formatAdvertisement(shop.results) },
+        ];
+    }
+    return [
+        location,
+        ...counterpart,
+        { kind: 'shop', icon: 'chat', caption: 'Shop', label: 'Copy shop', text: `${describeShopLabel(shop)} at ${describeLocation(shop)}` },
+    ];
 }
 
 /**
@@ -144,28 +201,7 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
             }];
         }
         case 'shop': {
-            const { shop } = target;
-            const location: MapCopyAction = {
-                kind: 'shop location',
-                icon: 'pin',
-                caption: 'Location',
-                label: 'Copy shop location',
-                text: formatCoordinates(shop),
-            };
-            const counterpart = counterpartCoordsActions(shop.world, shop.x, shop.z);
-            if (shop.results.length > 0) {
-                return [
-                    location,
-                    ...counterpart,
-                    { kind: 'chat message', icon: 'chat', caption: 'Chat', label: 'Copy chat message', text: formatChatMessages(shop.results) },
-                    { kind: 'advertisement', icon: 'megaphone', caption: 'Advert', label: 'Copy advertisement', text: formatAdvertisement(shop.results) },
-                ];
-            }
-            return [
-                location,
-                ...counterpart,
-                { kind: 'shop', icon: 'chat', caption: 'Shop', label: 'Copy shop', text: `${describeShopLabel(shop)} at ${describeLocation(shop)}` },
-            ];
+            return shopCopyActions(target.shop);
         }
         case 'art': {
             return [
@@ -188,6 +224,13 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
                 { kind: 'place', icon: 'chat', caption: 'Place', label: 'Copy place', text: `${target.title} at ${describeLocation(target)}` },
             ];
         }
+        case 'bookmark': {
+            const { bookmark } = target;
+            return [
+                { kind: 'bookmark location', icon: 'pin', caption: 'Location', label: 'Copy bookmark location', text: formatCoordinates(bookmark) },
+                ...counterpartCoordsActions(bookmark.world, bookmark.x, bookmark.z),
+            ];
+        }
         case 'player': {
             const rounded = { x: Math.round(target.x), y: Math.round(target.y), z: Math.round(target.z), world: target.world };
             return [
@@ -206,6 +249,7 @@ export function buildMapCopyActions(target: MapContextTarget): readonly MapCopyA
  * @returns Prefilled draft, or undefined when the world is unknown
  */
 export function bookmarkDraftFromTarget(target: MapContextTarget): BookmarkDraft | undefined {
+    if (target.kind === 'bookmark') { return undefined; }
     const rawWorld = target.kind === 'shop' ? target.shop.world : target.world;
     const world = getWorldId(rawWorld);
     switch (target.kind) {

@@ -156,6 +156,12 @@ Feature: Map art pictures
     When I close the viewer
     And I open the Map Art page again
     Then the photos are small and show no text
+    When I press the pin of the photo "Chess"
+    Then the results map offers the "Nether"
+    When I go back in the browser
+    Then the map dialog should be closed
+    And the photos are small and show no text
+    And the focus is on the pin of the photo "Chess"
 
   @map-art
   Scenario: New shop data keeps the photos drawn where they are; another filter shows its photos from the top

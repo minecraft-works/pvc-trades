@@ -46,13 +46,16 @@ let outside: AbortController | undefined;
  * @param label - Its name
  * @param on - Whether it shows
  * @param turn - Turn it on or off
+ * @param dot - Optional subtle dot class indicating map marker colour
  * @returns Template
  */
-function switchTemplate(label: string, on: boolean, turn: (on: boolean) => void): TemplateResult {
+function switchTemplate(label: string, on: boolean, turn: (on: boolean) => void, dot?: 'player' | 'admin'): TemplateResult {
     const change = (event: Event): void => {
         if (event.currentTarget instanceof HTMLInputElement) { turn(event.currentTarget.checked); }
     };
-    return html`<label class="map-layer"><input type="checkbox" .checked=${on} @change=${change}><span>${label}</span></label>`;
+    const dotClass = dot === undefined ? '' : `map-layer-dot map-layer-dot--${dot}`;
+    const dotElement = dot === undefined ? '' : html`<span class=${dotClass} aria-hidden="true"></span>`;
+    return html`<label class="map-layer"><input type="checkbox" .checked=${on} @change=${change}><span>${label}</span>${dotElement}</label>`;
 }
 
 /**
@@ -72,8 +75,8 @@ function panelTemplate(layers: MapLayers, deps: LayersMenuDependencies, act: { r
             ${segmentedTemplate({ label: 'Map view mode', options: VIEW_MODE_OPTIONS, current: layers.viewMode, choose: (viewMode) => { set({ ...layers, viewMode }); } })}
         </div>
         ${switchTemplate('Players', layers.players, (on) => { set({ ...layers, players: on }); })}
-        ${switchTemplate('Player shops', layers.shops, (on) => { set({ ...layers, shops: on }); })}
-        ${switchTemplate('Admin shops', layers.adminShops, (on) => { set({ ...layers, adminShops: on }); })}
+        ${switchTemplate('Player shops', layers.shops, (on) => { set({ ...layers, shops: on }); }, 'player')}
+        ${switchTemplate('Admin shops', layers.adminShops, (on) => { set({ ...layers, adminShops: on }); }, 'admin')}
         ${switchTemplate('Bookmarks', layers.bookmarks, (on) => { set({ ...layers, bookmarks: on }); })}
         ${deps.galleries().map(({ id, label }) => {
             const layer = galleryLayer(layers, id);

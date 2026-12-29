@@ -7,7 +7,11 @@ import { expect } from '@playwright/test';
 import { Then, When } from './fixtures';
 
 When('I list the trades of the shop on the map', async ({ page }) => {
-    await page.locator('#map-shop-info .map-shop-trades-btn').click();
+    const pin = page.locator('#map-container .leaflet-pin-marker');
+    const box = await pin.boundingBox();
+    if (!box) { throw new Error('Selected shop pin has no bounding box'); }
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
+    await page.locator('.context-menu .map-shop-trades-btn').click();
 });
 
 Then('a shop filter is on', async ({ page }) => {

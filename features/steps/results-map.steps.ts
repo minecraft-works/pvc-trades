@@ -13,7 +13,7 @@ import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
 import { leaveSearchFields } from './helpers/search-fields';
 
-const RESULTS_ROW = '#map-shop-info .map-shop-results li:not(.map-result-more)';
+const RESULTS_ROW = '.context-menu .map-shop-results li:not(.map-result-more)';
 
 /**
  * Open the results map and wait for Leaflet
@@ -83,8 +83,7 @@ const lightness = (colour: string): number => rgbChannels(colour).reduce((sum, c
 
 Then('the results map colours the players {string} and {string} unlike its legend', async ({ page }, onMap: string, offMap: string) => {
     // A player is no shop: grey, and far from the player shops' white and the admin shops' black alike
-    const legend = await page.locator('#map-dialog .map-legend-dot').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).backgroundColor));
-    expect(legend).toHaveLength(2);
+    const legend = ['rgb(255, 255, 255)', 'rgb(0, 0, 0)'];
     const players = [
         page.locator(`#map-container .leaflet-player-marker[data-player="${onMap}"] .player-dot`),
         page.locator(`#map-dialog .player-edge-marker[data-player="${offMap}"]`),
@@ -98,10 +97,6 @@ Then('the results map colours the players {string} and {string} unlike its legen
             expect(distance, `${colour.join(', ')} stands apart from ${legendColour}`).toBeGreaterThan(40);
         }
     }
-});
-
-Then('the results map explains the dot colours', async ({ page }) => {
-    await expect(page.locator('#map-dialog .map-legend')).toBeVisible();
 });
 
 Then('the results map is titled {string}', async ({ page }, text: string) => {
@@ -281,7 +276,7 @@ Then('the results map shows the trade item {string} instead of the blue pin', as
 
 Then('the results map has no shop selected', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '0');
-    await expect(page.locator('#map-shop-info')).toBeHidden();
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
 });
 
 Then('the map coordinates should start with {string}', async ({ page }, text: string) => {

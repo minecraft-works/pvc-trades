@@ -114,8 +114,18 @@ Then('no player is on the map', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-player-marker')).toHaveCount(0);
 });
 
-Then('the results map hides the dot colours', async ({ page }) => {
-    await expect(page.locator('#map-dialog .map-legend')).toBeHidden();
+Then('the map hides the floating dot legend', async ({ page }) => {
+    await expect(page.locator('#map-dialog .map-legend')).toHaveCount(0);
+});
+
+Then('the Layers menu shows the dot colours next to {string} and {string}', async ({ page }, playerLabel: string, adminLabel: string) => {
+    await openLayers(page);
+    const playerDot = page.locator(`${PANEL} .map-layer`, { hasText: new RegExp(`^${playerLabel}$`, 'u') }).locator('.map-layer-dot--player');
+    const adminDot = page.locator(`${PANEL} .map-layer`, { hasText: new RegExp(`^${adminLabel}$`, 'u') }).locator('.map-layer-dot--admin');
+    await expect(playerDot).toBeVisible();
+    await expect(adminDot).toBeVisible();
+    await expect(playerDot).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(adminDot).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 });
 
 When('I press Tab on the map', async ({ page }) => {
@@ -159,10 +169,6 @@ Then('the map draws {int} player shop(s) and {int} admin shop(s)', async ({ page
 Then('the player shops\' dots are white and the admin shops\' black', async ({ page }) => {
     await expect(page.locator('#map-container .shop-dot-marker--player .shop-dot').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await expect(page.locator('#map-container .shop-dot-marker--admin .shop-dot').first()).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-});
-
-Then('the map\'s legend reads {string} and {string}', async ({ page }, player: string, admin: string) => {
-    await expect(page.locator('#map-dialog .map-legend li')).toHaveText([player, admin]);
 });
 
 Then('the collectables\' filter is on {string}', async ({ page }, choice: string) => {

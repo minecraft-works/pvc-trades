@@ -105,6 +105,7 @@ When('I tap the map where no shop is', async ({ page }) => {
 Then('the map shows the shop whose dot I tapped', async ({ page }) => {
     const name = tapped.get(page);
     expect(name, 'a dot was tapped').toBeTruthy();
-    await expect(page.locator('#map-shop-info')).toBeVisible();
-    await expect(page.locator('#map-shop-info .map-shop-name')).toHaveText(name ?? '');
+    const tooltip = page.locator('#map-container .map-shop-tooltip--selected');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip.locator('strong')).toHaveText(name ?? '');
 });

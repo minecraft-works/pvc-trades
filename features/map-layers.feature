@@ -24,7 +24,7 @@ Feature: Map layers
     When I turn the "Player shops" layer off
     Then the results map shows 0 shop dots
     When I turn the "Admin shops" layer off
-    Then the results map hides the dot colours
+    Then the results map shows 0 shop dots
 
   @map @layers @admin @keyboard
   Scenario: Player shops and admin shops are layers of their own, the admin shops black
@@ -32,7 +32,8 @@ Feature: Map layers
     When I choose the "Map" tab
     Then the map draws 2 player shops and 2 admin shops
     And the player shops' dots are white and the admin shops' black
-    And the map's legend reads "Player shop" and "Admin shop"
+    And the map hides the floating dot legend
+    And the Layers menu shows the dot colours next to "Player shops" and "Admin shops"
     When I turn the "Admin shops" layer off
     Then the map draws 2 player shops and 0 admin shops
     When I turn the "Player shops" layer off
@@ -118,6 +119,10 @@ Feature: Map layers
     When I show all on the map
     Then the map draws the picture "Chess"
     When I click the placed "Chess" on the map
+    Then the selected item's tooltip should stay visible on the map
+    When I right-click the placed "Chess" on the map
+    Then the context menu should show a preview of the art "Chess"
+    When I choose "Open" from the map context menu
     Then the viewer shows "Chess"
     When I go back in the browser
     Then the Map view shows the results map in the page, under the search
@@ -149,15 +154,26 @@ Feature: Map layers
     And I show the "Art" layer on the map as "Placed"
     When I show all on the map
     And I click the placed "Chess" on the map
+    And I right-click the placed "Chess" on the map
+    And I choose "Open" from the map context menu
     Then the viewer shows "Chess"
     When I press Escape in the viewer
     Then the viewer is closed
     And the Map view still shows
+    And the selected item's tooltip should stay visible on the map
+    And the selected shop circle should be hidden
     When I go forward in the browser
     Then the viewer shows "Chess"
     When I click the viewer's "Close" button
     Then the viewer is closed
     And the Map view still shows
+    And the selected item's tooltip should stay visible on the map
+    And the selected shop circle should be hidden
+    When I go back in the browser
+    Then the selected item's tooltip should be hidden
+    When I go forward in the browser
+    Then the selected item's tooltip should stay visible on the map
+    And the selected shop circle should be hidden
 
   @map @layers @map-art @error
   Scenario: A layer whose items can't be had says so, and the map shows the rest

@@ -59,16 +59,19 @@ Feature: Shop Map Player Markers
     Then "FarAwayPlayer" should be on the map instead of on its edge
     And the map dialog should remain open
     And the map should show the player "FarAwayPlayer"
-    And there should be no trades button on the map
+    When I right-click the player "FarAwayPlayer" on the map
+    Then the context menu should be visible
+    And there should be no trades button in the context menu
 
   @shop-map @players @selection
-  Scenario: Clicking a player who owns shops selects them instead of the shop
+  Scenario: Clicking a player who owns shops selects them instead of the shop, and right-clicking lists their trades
     Given there is a player "FarOwner" in the overworld at (5000, 5000)
     When I open the results map with the players online
     And I click the edge marker of "FarOwner"
     Then the map should show the player "FarOwner"
     And the selected shop circle should be hidden
-    When I click the map's "1 trade" button
+    When I right-click the player "FarOwner" on the map
+    And I click the map's "1 trade" button
     Then the shop filter should show "FarOwner"
     And 1 trade should be displayed
 

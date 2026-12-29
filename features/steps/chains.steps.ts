@@ -130,9 +130,10 @@ When('I show the shop {string} of the chain on the map', async ({ page }, shopNa
 Then('the shop map should show {string}', async ({ page }, title: string) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
     const [shopName, owner] = title.split(' by ', 2);
-    await expect(page.locator('#map-shop-info')).toContainText(shopName ?? title);
+    const tooltip = page.locator('#map-container .map-shop-tooltip--selected');
+    await expect(tooltip).toContainText(shopName ?? title);
     if (owner !== undefined) {
-        await expect(page.locator('#map-shop-info')).toContainText(`by ${owner}`);
+        await expect(tooltip).toContainText(owner);
     }
 });
 

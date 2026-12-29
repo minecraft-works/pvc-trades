@@ -66,6 +66,16 @@ function swallowNextClick(): void {
     document.addEventListener('pointercancel', stop, options);
 }
 
+function placeMenu(element: HTMLElement, position: MenuPosition): void {
+    element.style.left = '0px';
+    element.style.top = '0px';
+    const { width } = element.getBoundingClientRect();
+    const { clientWidth, clientHeight } = document.documentElement;
+    element.style.left = `${Math.max(0, Math.min(position.x, clientWidth - width))}px`;
+    const { height } = element.getBoundingClientRect();
+    element.style.top = `${Math.max(0, Math.min(position.y, clientHeight - height))}px`;
+}
+
 /**
  * Create the popup. Its element is added to the page on first use.
  * @returns The popup's opener
@@ -81,16 +91,6 @@ export function createMenuPopup(): MenuPopup {
         menu.setAttribute('role', 'menu');
         document.body.append(menu);
         return menu;
-    }
-
-    function place(element: HTMLElement, position: MenuPosition): void {
-        const { width, height } = element.getBoundingClientRect();
-        // The viewport without scrollbars, so the menu never sits under one
-        const { clientWidth, clientHeight } = document.documentElement;
-        const left = Math.max(0, Math.min(position.x, clientWidth - width));
-        const top = Math.max(0, Math.min(position.y, clientHeight - height));
-        element.style.left = `${left}px`;
-        element.style.top = `${top}px`;
     }
 
     function open(request: MenuRequest): void {
@@ -114,7 +114,7 @@ export function createMenuPopup(): MenuPopup {
         element.classList.remove('hidden');
         // A text selection left by the press would show the browser's own toolbar over the menu
         globalThis.getSelection()?.removeAllRanges();
-        place(element, request.position);
+        placeMenu(element, request.position);
 
         const items = (): HTMLElement[] => [...element.querySelectorAll<HTMLElement>(ITEM_SELECTOR)];
         items()[0]?.focus({ preventScroll: true });
@@ -140,11 +140,15 @@ export function createMenuPopup(): MenuPopup {
             const current = list.findIndex(item => item === document.activeElement);
             list[(current + step + list.length) % list.length]?.focus();
         }, { signal });
-        // What the menu was opened on moves or disappears on scroll and resize; a long menu's own scroll keeps it
-        globalThis.addEventListener('scroll', (event) => {
-            if (event.target instanceof Node && element.contains(event.target)) { return; }
-            close(false);
-        }, { signal, capture: true });
+        // What the menu was opened on moves or disappears on scroll and resize; a long menu's own scroll keeps it.
+        // Attached after the click frame settles so a scroll queued by opening the menu does not close it.
+        setTimeout(() => {
+            if (signal.aborted) { return; }
+            globalThis.addEventListener('scroll', (event) => {
+                if (event.target instanceof Node && (element.contains(event.target) || !event.target.contains(request.restoreFocusTo))) { return; }
+                close(false);
+            }, { signal, capture: true });
+        }, 50);
         globalThis.addEventListener('resize', () => { close(false); }, { signal });
         globalThis.addEventListener('blur', () => { close(false); }, { signal });
     }

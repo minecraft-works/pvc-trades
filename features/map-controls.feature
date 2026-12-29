@@ -119,12 +119,13 @@ Feature: Map players, fullscreen, coordinates and context menu
     Then the clipboard should hold 2D map coordinates
 
   @map @context-menu
-  Scenario: Right-clicking a shop dot copies the shop location, chat message, or advert
+  Scenario: Right-clicking a shop dot shows its trades and copies the shop location, chat message, or advert
     Given the app is loaded with mock shop data
     When I search for "diamond" in the want field
     And I open the results map
     And I right-click the shop "Enchanted Items Shop" on the map
     Then the context menu should be visible
+    And the context menu should show the shop "Enchanted Items Shop" by "EnchantOwner"
     And the context menu should offer "Copy shop location"
     And the context menu should offer "Copy chat message"
     And the context menu should offer "Copy advertisement"
@@ -141,6 +142,7 @@ Feature: Map players, fullscreen, coordinates and context menu
     And I show all on the map
     And I right-click the placed "Chess" on the map
     Then the context menu should be visible
+    And the context menu should show a preview of the art "Chess"
     And the context menu should offer "Copy art location"
     And the context menu should offer "Copy art"
     When I choose "Copy art" from the map context menu
@@ -192,6 +194,18 @@ Feature: Map players, fullscreen, coordinates and context menu
     When I search for "diamond" in the want field
     And I tap the "Map" tab
     And I long-press the first shop dot on the map
+    Then the context menu should be visible
+    And the context menu should offer "Copy shop location"
+
+  @map @context-menu @touch
+  Scenario: On a phone tapping a shop keeps its tooltip visible and long-pressing slightly off it still opens its context menu
+    Given the screen is a phone's, 390 pixels wide
+    And the app is loaded with mock shop data
+    When I search for "diamond" in the want field
+    And I tap the "Map" tab
+    And I tap the first shop dot on the map
+    Then the selected item's tooltip should stay visible on the map
+    When I long-press slightly off the selected shop on the map
     Then the context menu should be visible
     And the context menu should offer "Copy shop location"
 

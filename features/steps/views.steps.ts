@@ -152,8 +152,8 @@ Then('the Map view shows the row\'s shop in the page', async ({ page }) => {
     await expect(page).toHaveURL(/#map$/u);
     await expect(page.locator('#map-dialog')).toBeVisible();
     expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
-    await expect(page.locator('#map-shop-info')).toBeVisible();
     await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
 });
 
 When('I close the map dialog', async ({ page }) => {
@@ -202,6 +202,7 @@ Then('the tabs fit the width, each at least {int} pixels tall', async ({ page },
 });
 
 When('I tap the {string} tab', async ({ page }, name: string) => {
+    await leaveSearchFields(page);
     await expect(tab(page, name)).toBeEnabled();
     await tab(page, name).tap();
 });
@@ -438,7 +439,7 @@ When('I pick a shop on the Map view', async ({ page }) => {
 
 Then('a shop is selected on the Map view', async ({ page }) => {
     await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
-    await expect(page.locator('#map-shop-info')).toBeVisible();
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
 });
 Then('the view\'s filter has the focus on {string}', async ({ page }, label: string) => {
     const focused = page.locator('.dialog-segment:focus');

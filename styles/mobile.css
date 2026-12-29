@@ -282,18 +282,7 @@
         grid-template-rows: 1fr 1fr;
     }
 
-    /* Clear of the top-right controls stack (Layers, Fullscreen, World toggle); more trades scroll */
-    #map-dialog .map-shop-info {
-        top: 156px;
-        max-width: calc(100% - 16px);
-        max-height: 35%;
-        padding-top: 12px;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-    }
-
-    /* Label and legend in one column at the map's foot: a label
-       that wraps pushes the rest up instead of being covered */
+    /* Bottom coordinates pill on a phone */
     #map-dialog .map-footer {
         position: absolute;
         bottom: 8px;
@@ -308,19 +297,12 @@
         max-width: calc(100% - 16px);
     }
 
-    #map-coords,
-    .map-legend {
+    #map-coords {
         /* In the footer's flow */
         position: relative;
         inset: auto;
         transform: none;
         max-width: 100%;
-    }
-
-    .map-legend {
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 2px 10px;
     }
 
     /* At the top like the shop pill, which hides it */

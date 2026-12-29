@@ -131,17 +131,15 @@ Then('{string} should be on the map instead of on its edge', async ({ page }, pl
 });
 
 Then('the map should show the player {string}', async ({ page }, playerName: string) => {
-    const info = page.locator('#map-shop-info');
-    await expect(info.locator('.map-shop-owner')).toHaveText('Player');
-    await expect(info.locator('.map-shop-name')).toHaveText(playerName);
+    await expect(page.locator(`${SELECTOR_PLAYER_MARKER}[data-player="${playerName}"].is-selected`)).toBeVisible();
 });
 
 Then('the selected shop circle should be hidden', async ({ page }) => {
     await expect(page.locator('.leaflet-pin-marker')).toHaveCSS('opacity', '0');
 });
 
-Then('there should be no trades button on the map', async ({ page }) => {
-    await expect(page.locator('#map-shop-info .map-shop-trades-btn')).toHaveCount(0);
+Then('there should be no trades button in the context menu', async ({ page }) => {
+    await expect(page.locator('.context-menu .map-shop-trades-btn')).toHaveCount(0);
 });
 
 Given('there is a player {string} standing at the first overworld shop', async ({ page, multiPlayerMock }, name: string) => {

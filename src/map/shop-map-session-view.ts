@@ -17,9 +17,10 @@ import { moveAsApp } from './map-camera.js';
 import { getMinZoom } from './map-math.js';
 import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
-import { addBookmarkMarkers } from './shop-map-bookmarks-view.js';
-import { bindMapControls } from './shop-map-controls-view.js';
+import { addBookmarkMarkers, type BookmarkMapLayer } from './shop-map-bookmarks-view.js';
+import { bindMapControls, type SelectedMapTarget } from './shop-map-controls-view.js';
 import type { ShopSelection } from './shop-map-groups.js';
+import type { MapContextInfoDeps } from './shop-map-info.js';
 import { createShopMapMarkers, type ShopMapMarkers, Z_BELOW_SHOP_DOTS, Z_OVER_SHOP_DOTS } from './shop-map-markers.js';
 import { createShopMapPlayers, type ShopMapPlayers } from './shop-map-players.js';
 import { createShopMapTiles, type ShopMapTiles } from './shop-map-tiles.js';
@@ -33,7 +34,6 @@ export interface MapElements {
     readonly secondaryPane: HTMLElement | null;
     readonly secondaryContainer: HTMLElement | null;
     readonly coords: HTMLElement;
-    readonly shopInfo: HTMLElement | null;
     /** Switches the results map to another world */
     readonly worldToggle: HTMLButtonElement | null;
     /** The results map's title */
@@ -78,6 +78,8 @@ export interface MapSession {
     readonly markers: ShopMapMarkers<ResultShop>;
     /** The players shown now: none while their layer is off */
     readonly players: ShopMapPlayers;
+    /** The bookmarks shown now, if any */
+    readonly bookmarks: BookmarkMapLayer | undefined;
     /** Show other content of the session's world (its centre tile too) on the same map: its tiles and view stay */
     readonly show: (content: SessionContent) => void;
 }
@@ -97,6 +99,10 @@ export interface MapSessionOptions {
     readonly onBookmarkClick?: ((bookmark: BookmarkItem) => void) | undefined;
     /** Open the Bookmarks dialog prefilled from a map right-click */
     readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
+    /** Look up the currently selected target on this session for forgiving long-press / right-click */
+    readonly getSelectedTarget?: ((session: MapSession) => SelectedMapTarget | undefined) | undefined;
+    /** Callbacks and lookups for entity info & actions inside the context menu */
+    readonly contextInfo?: MapContextInfoDeps | undefined;
     /** Restore the resting coordinates label after mouseout */
     readonly restoreCoords: () => void;
     /** Called after fullscreen toggles so a secondary pane can invalidate its size */
@@ -123,7 +129,7 @@ function noPlayer(): undefined {
 }
 
 /** The players of a map without them: nothing to select or stop */
-const NO_PLAYERS: ShopMapPlayers = { select: noPlayerAction, getPlayer: noPlayer, dispose: noPlayerAction };
+const NO_PLAYERS: ShopMapPlayers = { select: noPlayerAction, getPlayer: noPlayer, pointOf: noPlayer, dispose: noPlayerAction };
 
 /**
  * Find the map dialog's elements
@@ -139,7 +145,6 @@ export function findMapElements(): MapElements | undefined {
         primaryPane: document.querySelector<HTMLElement>('#map-pane-primary'),
         secondaryPane: document.querySelector<HTMLElement>('#map-pane-secondary'),
         secondaryContainer: document.querySelector<HTMLElement>('#map-container-secondary'),
-        shopInfo: document.querySelector<HTMLElement>('#map-shop-info'),
         worldToggle: document.querySelector<HTMLButtonElement>('#map-world-toggle'),
         title: document.querySelector<HTMLElement>('#map-title'),
         layers: document.querySelector<HTMLElement>('#map-layers'),
@@ -191,7 +196,7 @@ export function followMinZoom(map: L.Map, maxSpanBlocks?: number): void {
  * @param onBookmarkClick - Click callback
  * @returns LayerGroup, or undefined when there are no bookmarks
  */
-function createBookmarkLayer(map: L.Map, shown: SessionContent, onBookmarkClick?: (bookmark: BookmarkItem) => void): L.LayerGroup | undefined {
+function createBookmarkLayer(map: L.Map, shown: SessionContent, onBookmarkClick?: (bookmark: BookmarkItem) => void): BookmarkMapLayer | undefined {
     if (!shown.bookmarks || shown.bookmarks.length === 0) { return undefined; }
     return addBookmarkMarkers(map, { worldId: shown.worldId, center: shown.center, bookmarks: shown.bookmarks, selectedBookmarkId: shown.selectedBookmarkId, onBookmarkClick: (bookmark) => { onBookmarkClick?.(bookmark); } });
 }
@@ -229,7 +234,7 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     const tiles = createShopMapTiles(map, { worldId, center });
     const startPlayers = (shown: SessionContent): ShopMapPlayers => (shown.players ? followPlayers({ map, tiles, elements, pane, signal, options }, shown) : NO_PLAYERS);
     let markers = createSessionMarkers(map, container, content, options.onSelectShop);
-    let bookmarkLayer: L.LayerGroup | undefined;
+    let bookmarkLayer: BookmarkMapLayer | undefined;
     let overlay: L.Layer | undefined;
 
     map.invalidateSize();
@@ -242,37 +247,12 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
     tiles.loadVisible();
     // Markers keep their clicks to themselves, and Leaflet sends none after a drag: this is the ground
     map.on('click', options.onGroundClick);
-    bindMapControls({
-        map,
-        worldId,
-        center,
-        signal,
-        pane,
-        container,
-        dialog: elements.dialog,
-        coords: elements.coords,
-        fullscreenButton: isSecondary ? undefined : elements.fullscreenButton,
-        onFullscreenChange: options.onFullscreenChange,
-        getPlayers: () => players,
-        getMarkerShop: element => markers.shopOf(element),
-        restoreCoords: options.restoreCoords,
-        onAddBookmark: options.onAddBookmark,
-    });
-    // Exposed for E2E tests (primary map only)
-    if (!isSecondary) { globalThis.__leafletMap = map; }
 
-    signal.addEventListener('abort', () => {
-        bookmarkLayer?.remove();
-        players.dispose();
-        tiles.dispose();
-        removeMap(map);
-        if (!isSecondary && globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
-        options.onEnd(map);
-    }, { once: true });
-    return {
+    const session: MapSession = {
         map,
         get markers() { return markers; },
         get players() { return players; },
+        get bookmarks() { return bookmarkLayer; },
         show(shown) {
             // Placed things already drawn move onto the new markers: no picture is fetched or painted again
             const drawn = markers.drawn();
@@ -290,6 +270,38 @@ export function startMapSession(elements: MapElements, content: SessionContent, 
             markers.refresh();
         },
     };
+
+    bindMapControls({
+        map,
+        worldId,
+        center,
+        signal,
+        pane,
+        container,
+        dialog: elements.dialog,
+        coords: elements.coords,
+        fullscreenButton: isSecondary ? undefined : elements.fullscreenButton,
+        onFullscreenChange: options.onFullscreenChange,
+        getPlayers: () => players,
+        getMarkerShop: element => markers.shopOf(element),
+        getBookmark: id => bookmarkLayer?.getBookmark(id),
+        getSelectedTarget: () => options.getSelectedTarget?.(session),
+        contextInfo: options.contextInfo,
+        restoreCoords: options.restoreCoords,
+        onAddBookmark: options.onAddBookmark,
+    });
+    // Exposed for E2E tests (primary map only)
+    if (!isSecondary) { globalThis.__leafletMap = map; }
+
+    signal.addEventListener('abort', () => {
+        bookmarkLayer?.remove();
+        players.dispose();
+        tiles.dispose();
+        removeMap(map);
+        if (!isSecondary && globalThis.__leafletMap === map) { globalThis.__leafletMap = undefined; }
+        options.onEnd(map);
+    }, { once: true });
+    return session;
 }
 
 /**
@@ -331,6 +343,7 @@ function followPlayers(
     return {
         select: players.select,
         getPlayer: players.getPlayer,
+        pointOf: players.pointOf,
         dispose: () => {
             players.dispose();
             signal.removeEventListener('abort', end);

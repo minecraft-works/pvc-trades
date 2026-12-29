@@ -38,7 +38,8 @@ Feature: Shop and owner filter
     Given the app is loaded with mock shop data
     When I open the map for the "Diamond sword" trade
     Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
-    When I click the map's "All 2 trades" button
+    When I right-click the selected shop on the map
+    And I click the map's "All 2 trades" button
     Then the map dialog should be closed
     And the shop filter should show "Enchanted Items Shop"
     And 2 trades should be displayed
@@ -56,6 +57,7 @@ Feature: Shop and owner filter
     Given the app is loaded with mock shop data
     When I open the results map
     And I click the shop "Diamond Dealer" on the map
+    And I right-click the selected shop on the map
     And I click the map's "1 trade" button
     Then the shop filter should show "Diamond Dealer"
     And 1 trade should be displayed

@@ -137,8 +137,14 @@ test.describe('Personal bookmarks', () => {
         await page.click('#map-world-toggle');
         await expect(page.locator('#map-container .bookmark-map-marker')).toHaveCount(1);
         await page.locator('#map-container .bookmark-map-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toContainText('Portal Base / Hub');
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText('Portal Base / Hub');
         await expect(page.locator('#map-coords')).toContainText('Nether: 96, 128, -20');
+        // Right-clicking the bookmark opens its context menu with Edit and Hide
+        await page.locator('#map-container .bookmark-map-marker').first().click({ button: 'right' });
+        await expect(page.locator('.context-menu')).toContainText('Portal Base / Hub');
+        await expect(page.locator('.context-menu').getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+        await expect(page.locator('.context-menu').getByRole('menuitem', { name: 'Hide' })).toBeVisible();
+        await page.keyboard.press('Escape');
 
         // Break the link back into 2 standalone bookmarks
         await page.click('#open-bookmarks');
@@ -343,7 +349,7 @@ test.describe('Map view dialog history and single-entity selection', () => {
         await page.locator('#cart-dialog .timeline-content').first().click();
 
         await expect(page.locator('#cart-dialog')).toBeHidden();
-        await expect(page.locator('#map-shop-info')).toBeVisible();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
 
         const atStop = await waitForMapSettled(page);
 
@@ -355,17 +361,19 @@ test.describe('Map view dialog history and single-entity selection', () => {
         // Forward closes Cart and shows the focused shop on Map view
         await page.goForward();
         await expect(page.locator('#cart-dialog')).toBeHidden();
-        await expect(page.locator('#map-shop-info')).toBeVisible();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
 
-        // Clicking a bookmark after a shop was selected replaces #map-shop-info cleanly (no leftover shop trades)
+        // Opening a bookmark after a shop was selected replaces the selected tooltip cleanly
         await page.click('#open-bookmarks');
         await page.fill('#bookmark-x-input', '450');
         await page.fill('#bookmark-z-input', '-250');
         await page.click('.bookmark-form button[type="submit"]');
         await page.locator('.bookmark-row button[title="Show on map"]').first().click();
-        await expect(page.locator('#map-shop-info')).toContainText('450, 128, -250');
-        await expect(page.locator('#map-shop-info .map-shop-results')).toHaveCount(0);
-        await expect(page.locator('#map-shop-info .map-shop-owner')).toHaveCount(0);
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText('450, 128, -250');
+        // Unlabelled bookmark context menu omits redundant coordinates (already on tooltip)
+        await page.locator('#map-container .bookmark-map-marker').first().click({ button: 'right' });
+        await expect(page.locator('.context-menu').getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+        await expect(page.locator('.context-menu .map-shop-name')).toHaveCount(0);
     });
 
     test('Only one entity (shop, player, bookmark) can be selected at a time on the map, and clicking empty ground deselects it', async ({ page }) => {
@@ -390,11 +398,11 @@ test.describe('Map view dialog history and single-entity selection', () => {
         await page.click('#open-bookmarks');
         await page.fill('#bookmark-label-input', 'North');
         await page.fill('#bookmark-x-input', '0');
-        await page.fill('#bookmark-z-input', '-250');
+        await page.fill('#bookmark-z-input', '-80');
         await page.click('.bookmark-form button[type="submit"]');
         await page.fill('#bookmark-label-input', 'South');
         await page.fill('#bookmark-x-input', '0');
-        await page.fill('#bookmark-z-input', '250');
+        await page.fill('#bookmark-z-input', '80');
         await page.click('.bookmark-form button[type="submit"]');
         await page.keyboard.press('Escape');
 
@@ -403,43 +411,84 @@ test.describe('Map view dialog history and single-entity selection', () => {
         await expect(page.locator('#map-container')).toBeVisible();
         await expect(page.locator('.bookmark-map-marker')).toHaveCount(2);
 
-        // 1. Select a shop dot
+        // 1. Select a shop dot: pin and persistent tooltip appear
         await page.locator('#map-container .shop-dot-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toBeVisible();
-        await expect(page.locator('#map-shop-info .map-shop-owner')).toBeVisible();
+        await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '1');
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(1);
         await expect(page.locator('.bookmark-map-marker--selected')).toHaveCount(0);
 
         // 2. Select a player marker: replaces shop selection cleanly
         await page.locator('#map-container .leaflet-player-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toContainText('Alice');
-        await expect(page.locator('#map-shop-info .map-shop-results')).toHaveCount(0);
+        await expect(page.locator('#map-container .leaflet-player-marker[data-player="Alice"].is-selected')).toBeVisible();
+        await expect(page.locator('#map-container .leaflet-pin-marker')).toHaveCSS('opacity', '0');
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
         await expect(page.locator('.bookmark-map-marker--selected')).toHaveCount(0);
 
         // 3. Select first bookmark (newest first: South): replaces player selection cleanly
         await page.locator('#map-container .bookmark-map-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toContainText('South');
-        await expect(page.locator('#map-shop-info')).not.toContainText('Alice');
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText('South');
+        await expect(page.locator('#map-container .leaflet-player-marker.is-selected')).toHaveCount(0);
         await expect(page.locator('.bookmark-map-marker--selected')).toHaveCount(1);
 
-        // 4. Select second bookmark (North): moves highlight so only one bookmark is selected
+        // 4. Select second bookmark (North): moves highlight and tooltip so only one bookmark is selected
         await page.locator('#map-container .bookmark-map-marker').nth(1).click();
-        await expect(page.locator('#map-shop-info')).toContainText('North');
-        await expect(page.locator('#map-shop-info')).not.toContainText('South');
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(1);
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText('North');
         await expect(page.locator('.bookmark-map-marker--selected')).toHaveCount(1);
 
-        // 5. Click empty map ground: deselects the bookmark and hides #map-shop-info
+        // 5. Click empty map ground: deselects the bookmark and hides its persistent tooltip
         const mapBox = await page.locator('#map-container').boundingBox();
         if (!mapBox) { throw new Error('Map container missing'); }
         const emptyX = mapBox.x + 24;
         const emptyY = mapBox.y + mapBox.height - 24;
         await page.mouse.click(emptyX, emptyY);
-        await expect(page.locator('#map-shop-info')).toBeHidden();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
         await expect(page.locator('.bookmark-map-marker--selected')).toHaveCount(0);
 
         // 6. Select a shop again, then click empty ground: deselects the shop
         await page.locator('#map-container .shop-dot-marker').first().click();
-        await expect(page.locator('#map-shop-info')).toBeVisible();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(1);
         await page.mouse.click(emptyX, emptyY);
-        await expect(page.locator('#map-shop-info')).toBeHidden();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
+    });
+
+    test('Bookmark context menu Edit/Hide and forgiving touch long-press work cleanly', async ({ page }) => {
+        await setupAdminShopDataMock(page);
+        await page.goto('./');
+        await expect(page.locator('.trade-row')).toHaveCount(5);
+
+        await page.click('#open-bookmarks');
+        await page.fill('#bookmark-label-input', 'Home Base');
+        await page.fill('#bookmark-x-input', '100');
+        await page.fill('#bookmark-z-input', '100');
+        await page.click('.bookmark-form button[type="submit"]');
+        await page.locator('.bookmark-row', { hasText: 'Home Base' }).locator('button[title="Show on map"]').click();
+        await expect(page.locator('#map-container .bookmark-map-marker')).toHaveCount(1);
+
+        // Verify forgiving touch long-press slightly off the selected bookmark opens its menu
+        const marker = page.locator('#map-container .bookmark-map-marker').first();
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText('Home Base');
+        await waitForMapSettled(page);
+        const box = await marker.boundingBox();
+        if (!box) { throw new Error('Bookmark marker missing'); }
+        const touch = { clientX: box.x + box.width / 2 + 22, clientY: box.y + box.height / 2 + 12, pointerType: 'touch', pointerId: 31, isPrimary: true, bubbles: true };
+        await page.locator('#map-container').dispatchEvent('pointerdown', touch);
+        await expect(page.locator('.context-menu')).toBeVisible();
+        await page.locator('#map-container').dispatchEvent('pointerup', touch);
+
+        // Edit from context menu opens inline edit in Bookmarks dialog; closing returns to Map view
+        await page.locator('.context-menu').getByRole('menuitem', { name: 'Edit' }).click();
+        await expect(page.locator('#bookmarks-dialog')).toBeVisible();
+        await expect(page.locator('.bookmark-inline-edit .bookmark-edit-label')).toHaveValue('Home Base');
+        await page.locator('.bookmark-inline-edit .bookmark-edit-cancel').click();
+        await page.locator('#close-bookmarks').click();
+        await expect(page.locator('#bookmarks-dialog')).toBeHidden();
+        await expect(page.locator('#map-dialog')).toBeVisible();
+
+        // Hide from context menu disables the bookmark and removes it from the map
+        await marker.click({ button: 'right' });
+        await page.locator('.context-menu').getByRole('menuitem', { name: 'Hide' }).click();
+        await expect(page.locator('#map-container .bookmark-map-marker')).toHaveCount(0);
+        await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
     });
 });

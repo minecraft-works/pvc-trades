@@ -198,7 +198,7 @@ When('I show all the places of {string} on the map', async ({ page }, name: stri
 
 Then('the map shows {string} in the Nether', async ({ page }, name: string) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
-    await expect(page.locator('#map-shop-info')).toContainText(name);
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText(name);
     await expect(page.locator('#map-coords')).toContainText('13, 79, -96');
 });
 
@@ -269,7 +269,8 @@ Then('the photos are small and show no text', async ({ page }) => {
     await expect(page.locator(`${PAGE} .map-art-photo`)).toHaveCount(2);
     const heights = await page.locator(`${PAGE} .map-art-photo`).evaluateAll(photos => photos.map(each => each.getBoundingClientRect().height));
     expect(Math.max(...heights)).toBeLessThan(150);
-    // What shows: the pin's count is hidden on small photos
+    // Small photos keep the seen pin button visible while hiding its count text
+    await expect(page.locator(`${PAGE} .map-art-photo-places`).first()).toBeVisible();
     await expect(page.locator(`${PAGE} .map-art-photos`)).toHaveText('', { useInnerText: true });
 });
 

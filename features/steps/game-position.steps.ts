@@ -273,12 +273,12 @@ Then('the player marker should pass through each of them in order', async ({ pag
 });
 
 Then(String.raw`the map should show the player {string} at \({int}, {int})`, async ({ page }, name: string, x: number, z: number) => {
-    // Selecting a player names them and shows where they are under the map
+    // Selecting a player highlights them and shows where they are under the map
     // The markers move every frame (never stable for a click): press and release on the player itself
     const marker = page.locator(`#map-dialog [data-player="${name}"]:visible`).first();
     await marker.dispatchEvent('pointerdown');
     await marker.dispatchEvent('pointerup');
-    await expect(page.locator('#map-shop-info .map-shop-name')).toHaveText(name);
+    await expect(page.locator(`#map-dialog [data-player="${name}"].is-selected`).first()).toBeVisible();
     await expect(page.locator('#map-coords')).toHaveText(new RegExp(String.raw`: ${x}, -?\d+, ${z}$`, 'u'));
 });
 

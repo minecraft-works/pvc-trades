@@ -497,31 +497,53 @@
     cursor: pointer;
 }
 
-/* --- Shop name and owner on the map, route and cart --- */
+/* --- Shop, player and bookmark info inside the map context menu --- */
 
-/* Inside the round map, clear of the player edge markers on the rim */
-.map-shop-info {
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 1002;
+.map-context-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: min(360px, calc(100vw - 24px));
+    padding: 6px 10px 4px;
+    font-size: 0.85rem;
+    line-height: 1.3;
+    color: var(--color-text);
+}
+
+.context-menu .map-context-art-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 176px;
+    height: 176px;
+    margin: 0 auto;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--color-bg-tertiary);
+}
+
+.map-context-art-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.map-context-art-slot canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.map-context-header {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     align-items: center;
-    gap: 4px 10px;
-    width: max-content;
-    max-width: 66%;
-    padding: 6px 8px 6px 14px;
-    font-size: 0.9rem;
-    line-height: 1.3;
-    color: #fff;
-    background: rgb(16 18 22 / 92%);
-    border: 1px solid rgb(255 255 255 / 18%);
-    border-radius: 18px;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 55%);
-    backdrop-filter: blur(4px);
+    gap: 4px 8px;
 }
 
 .map-shop-name {
@@ -531,12 +553,12 @@
 
 .map-shop-owner {
     font-size: 0.8rem;
-    color: #c8c8c8;
+    color: var(--color-text-muted);
 }
 
-.map-shop-trades-btn {
+.context-menu .map-shop-trades-btn {
     padding: 4px 12px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     border: none;
     border-radius: 999px;
@@ -545,7 +567,9 @@
     cursor: pointer;
 }
 
-.map-shop-trades-btn:hover {
+.context-menu .map-shop-trades-btn:hover,
+.context-menu .map-shop-trades-btn:focus-visible {
+    background: var(--color-accent);
     filter: brightness(1.12);
 }
 
@@ -598,8 +622,9 @@
     color: var(--color-bad-deal);
 }
 
-.map-result-add {
+.context-menu .map-result-add {
     flex-shrink: 0;
+    justify-content: center;
     width: 24px;
     height: 24px;
     padding: 0;
@@ -610,8 +635,8 @@
     cursor: pointer;
 }
 
-.map-result-add:hover,
-.map-result-add.in-cart {
+.context-menu .map-result-add:hover,
+.context-menu .map-result-add.in-cart {
     background: var(--color-accent);
     color: var(--color-bg);
 }

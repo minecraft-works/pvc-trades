@@ -11,8 +11,6 @@ import type * as L from 'leaflet';
 import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { WORLDS } from '../constants/game.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
-import type { ShopFilter } from '../search/shop-filter.js';
-import type { ShopSummary } from '../search/shop-summary.js';
 import { mapCoordsAcrossWorlds, syncCameraAcrossWorlds } from './dual-map-sync.js';
 import { moveAsApp, onUserMove, setViewAsApp } from './map-camera.js';
 import { fromLeafletCoordsRelative, getWorldMaxSpan, toLeafletCoordsRelative } from './map-math.js';
@@ -21,8 +19,8 @@ import type { PlayerFeed } from './player-feed.js';
 import type { ResultShop } from './result-shops.js';
 import { addNearbyCircle, fitResults, getResultsCenter, readMapLook, type ResultsMapView } from './results-map.js';
 import type { ShopSelection } from './shop-map-groups.js';
-import { renderPlayerInfo } from './shop-map-info.js';
-import { clearBookmarkHighlight, deselect, type MapDialogState, restoreRestingCoords } from './shop-map-selection-view.js';
+import type { MapContextInfoDeps } from './shop-map-info.js';
+import { deselect, type MapDialogState, resolveSelectedTarget, restoreRestingCoords } from './shop-map-selection-view.js';
 import { type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -47,6 +45,8 @@ export interface DoubleMapSyncOptions {
     readonly onPlayerClick: (name: string) => void;
     readonly onBookmarkClick?: ((bookmark: BookmarkItem) => void) | undefined;
     readonly onAddBookmark?: ((draft: BookmarkDraft) => void) | undefined;
+    readonly getSelectedTarget?: ((session: MapSession) => ReturnType<typeof resolveSelectedTarget>) | undefined;
+    readonly contextInfo?: MapContextInfoDeps | undefined;
     readonly restoreCoords: () => void;
 }
 
@@ -58,7 +58,9 @@ export interface DoubleMapController {
     readonly selectShop: (shop: ResultShop, pan: boolean) => void;
     /** Select a player on the secondary pane */
     readonly selectPlayer: (name: string) => void;
-    /** Clear any selected shop dot or player on the secondary pane */
+    /** Select (or clear) a bookmark on the secondary pane */
+    readonly selectBookmark: (id: string | undefined, pan?: boolean) => void;
+    /** Clear any selected shop dot, player or bookmark on the secondary pane */
     readonly deselect: () => void;
     /** Fit the secondary pane to the Nether's results */
     readonly fit: (view: ResultsMapView) => void;
@@ -330,6 +332,8 @@ function syncSecondary(state: DoubleMapState, options: DoubleMapSyncOptions): vo
         onPlayerClick: options.onPlayerClick,
         onBookmarkClick: options.onBookmarkClick,
         onAddBookmark: options.onAddBookmark,
+        getSelectedTarget: options.getSelectedTarget,
+        contextInfo: options.contextInfo,
         restoreCoords: options.restoreCoords,
         onEnd: (map) => { if (state.session?.map === map) { state.session = undefined; } },
     });
@@ -346,8 +350,7 @@ export interface DoubleMapDialogHost {
     readonly doubleMap: DoubleMapController;
     readonly feed: PlayerFeed | undefined;
     readonly worldMaxSpan: Readonly<Record<string, number | undefined>> | undefined;
-    readonly getOwnerSummary: (player: string) => ShopSummary | undefined;
-    readonly showShopTrades: (filter: ShopFilter) => void;
+    readonly contextInfo: MapContextInfoDeps;
     readonly step: (entry: { readonly shop?: ReturnType<typeof placeOf> | undefined }) => void;
     readonly showShop: (shop: ResultShop) => void;
     readonly openPlaced: (shop: ResultShop) => boolean;
@@ -383,10 +386,10 @@ export function syncDoublePane(
             if (shop.draw && (!pan || host.openPlaced(shop))) { return; }
             state.session?.markers.deselect();
             state.session?.players.select(undefined);
+            state.session?.bookmarks?.select(undefined);
             state.selected = shop;
             state.player = undefined;
             state.bookmark = undefined;
-            clearBookmarkHighlight(elements.dialog);
             host.showShop(shop);
             doubleMap.selectShop(shop, pan);
             if (inPage) { host.step({ shop: placeOf(shop) }); }
@@ -402,14 +405,15 @@ export function syncDoublePane(
             state.selected = undefined;
             state.bookmark = undefined;
             state.player = name;
-            clearBookmarkHighlight(elements.dialog);
+            state.session?.bookmarks?.select(undefined);
             state.session?.markers.deselect();
             state.session?.players.select(undefined);
-            if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, host.getOwnerSummary(name), host.showShopTrades); }
             doubleMap.selectPlayer(name);
         },
         onBookmarkClick: host.onBookmarkClick,
         onAddBookmark: host.onAddBookmark,
+        getSelectedTarget: secondarySession => resolveSelectedTarget(state, secondarySession),
+        contextInfo: host.contextInfo,
         restoreCoords: () => { restoreRestingCoords(state, elements); },
     });
 }
@@ -424,16 +428,22 @@ export function createDoubleMapController(): DoubleMapController {
         sync: (options) => { syncSecondary(state, options); },
         selectShop: (shop, pan) => {
             if (!state.session) { return; }
+            state.session.bookmarks?.select(undefined);
             state.session.players.select(undefined);
             state.session.markers.select(shop);
             if (pan) { moveAsApp(state.session.map, () => state.session?.map.panTo(state.session.markers.pin.getLatLng())); }
         },
         selectPlayer: (name) => {
             if (!state.session) { return; }
+            state.session.bookmarks?.select(undefined);
             state.session.markers.deselect();
             state.session.players.select(name);
         },
+        selectBookmark: (id, pan = false) => {
+            state.session?.bookmarks?.select(id, pan);
+        },
         deselect: () => {
+            state.session?.bookmarks?.select(undefined);
             state.session?.markers.deselect();
             state.session?.players.select(undefined);
         },

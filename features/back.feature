@@ -19,7 +19,8 @@ Feature: Back goes back
     When I search for "diamond" in the want field
     And I open the map for the "Diamond sword" trade
     Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
-    When I click the map's "All 2 trades" button
+    When I right-click the selected shop on the map
+    And I click the map's "All 2 trades" button
     Then the shop filter should show "Enchanted Items Shop"
     And 2 trades should be displayed
     When I go back in the browser
@@ -42,6 +43,7 @@ Feature: Back goes back
     When I open the results map
     And I click the shop "Enchanted Items Shop" on the map
     And I click the shop "Diamond Dealer" on the map
+    And I right-click the selected shop on the map
     And I click the map's "1 trade" button
     Then the shop filter should show "Diamond Dealer"
     When I go back in the browser
@@ -117,9 +119,11 @@ Feature: Back goes back
   @back @views @map
   Scenario: Listing a shop's trades from the Map view when that shop is already filtered leaves no stale map entry
     When I open the map for the "Diamond sword" trade
+    And I right-click the selected shop on the map
     And I click the map's "All 2 trades" button
     Then the shop filter should show "Enchanted Items Shop"
     When I open the map for the "Diamond sword" trade
+    And I right-click the selected shop on the map
     And I click the map's "All 2 trades" button
     Then the map dialog should be closed
     When I choose the "Collectables" tab

@@ -12,8 +12,8 @@ import { MOBILE_VIEWPORT, setupMockRoutes, showAllTrades, waitForAppReady, waitF
 
 interface Box { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }
 
-/** The parts on the map */
-const PARTS = ['#map-shop-info', '#map-coords', '.map-legend', '#map-world-toggle'] as const;
+/** The resting controls on the map */
+const PARTS = ['#map-coords', '#map-world-toggle'] as const;
 
 /**
  * An element's box on the page
@@ -27,7 +27,7 @@ async function boxOf(locator: Locator): Promise<Box> {
 }
 
 /**
- * Measure the map, the parts around it and the card's trade rows
+ * Measure the map, its resting controls, and the shop context menu's trade rows
  * @param page - Playwright page
  * @returns Their boxes
  */
@@ -35,8 +35,8 @@ async function measure(page: Page) {
     const parts = [];
     for (const selector of PARTS) { parts.push({ selector, box: await boxOf(page.locator(selector)) }); }
     const rows = [];
-    for (const row of await page.locator('.map-shop-results li').all()) { rows.push(await boxOf(row)); }
-    return { map: await boxOf(page.locator('#map-container')), card: await boxOf(page.locator('#map-shop-info')), parts, rows };
+    for (const row of await page.locator('.context-menu .map-shop-results li').all()) { rows.push(await boxOf(row)); }
+    return { map: await boxOf(page.locator('#map-container')), card: await boxOf(page.locator('.context-menu')), parts, rows };
 }
 
 /**
@@ -69,20 +69,26 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             await waitForAppReady(page);
             if (rootFontSize) { await page.addStyleTag({ content: `html { font-size: ${String(rootFontSize)}px }` }); }
             await showAllTrades(page);
-            // Open the Map view, switch to Overworld, and select its shop (three results, and shops in two other worlds for the toggle)
+            // Open the Map view, switch to Overworld, select its shop, and open its context menu
             await page.locator('#view-tab-map').click();
             await waitForShopMap(page);
             await page.locator('#map-world-toggle[aria-label*="Overworld"]').click();
-            await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first().click();
-            await expect(page.locator('.map-shop-results li')).toHaveCount(3);
+            const dot = page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first();
+            await dot.click();
             await expect(page.locator('#map-world-toggle')).toBeVisible();
             await expect(page.locator('#map-coords')).toHaveText('Overworld: -7374, 69, -1772');
+            const pin = page.locator('#map-container .leaflet-pin-marker');
+            const pinBox = await pin.boundingBox();
+            if (!pinBox) { throw new Error('Selected pin missing'); }
+            await page.mouse.click(pinBox.x + pinBox.width / 2, pinBox.y + pinBox.height / 2, { button: 'right' });
+            await expect(page.locator('.context-menu .map-shop-results li')).toHaveCount(3);
         });
 
-        test('keeps the card, label, legend and world toggle apart, on the map and on the screen', async ({ page }) => {
-            const { map, parts } = await measure(page);
+        test('keeps the label, world toggle and context menu on the map and on the screen', async ({ page }) => {
+            const { map, card, parts } = await measure(page);
             const screen = { left: 0, top: 0, right: MOBILE_VIEWPORT.width, bottom: MOBILE_VIEWPORT.height };
             expect(isWithin(map, screen), 'the map leaves the screen').toBe(true);
+            expect(isWithin(card, screen), 'the context menu leaves the screen').toBe(true);
             for (const [index, { selector, box }] of parts.entries()) {
                 expect(isWithin(box, map), `${selector} leaves the map`).toBe(true);
                 for (const other of parts.slice(index + 1)) {
@@ -91,7 +97,7 @@ for (const { label, rootFontSize } of [{ label: '', rootFontSize: undefined }, {
             }
         });
 
-        test('keeps the shop\'s trades inside its card', async ({ page }) => {
+        test('keeps the shop\'s trades inside its context menu', async ({ page }) => {
             const { card, rows } = await measure(page);
             for (const row of rows) {
                 expect(row.left).toBeGreaterThanOrEqual(card.left);

@@ -80,6 +80,8 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
     drawn: () => ReadonlyMap<string, HTMLElement>;
     /** Look up the shop or placed item represented by a marker DOM element */
     shopOf: (element: Element) => S | undefined;
+    /** Screen viewport point of the currently selected shop/placed marker, if any */
+    selectedPoint: () => { readonly x: number; readonly y: number } | undefined;
     /** Take the dots, the placed things, the pin and a group's list off the map, and stop following it */
     remove: () => void;
 }
@@ -209,6 +211,22 @@ function addPin(map: L.Map, at: L.LatLngLiteral | undefined): L.Marker {
     }).addTo(map);
 }
 
+function shopTooltipElement<S extends ShopLocation>(shop: S): HTMLElement {
+    const name = shop.shopName ?? shop.shopOwner ?? 'Shop';
+    const ownerName = isAdminShop(shop) ? 'admin shop' : shop.shopOwner;
+    const owner = shop.shopName && shop.shopOwner ? ` · ${ownerName}` : '';
+    return renderToElement(html`<strong>${name}</strong>${owner}`);
+}
+
+function bindSelectedTooltip<S extends ShopLocation>(pin: L.Marker, shop: S, offset: number): void {
+    pin.bindTooltip(() => shopTooltipElement(shop), {
+        permanent: true,
+        className: 'map-shop-tooltip map-shop-tooltip--selected',
+        direction: 'top',
+        offset: [0, -offset],
+    }).openTooltip();
+}
+
 /**
  * Add the shop dots, the placed things and the pin to a shop map, until
  * they are removed: the map, its view and its tiles stay when other markers
@@ -227,28 +245,15 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
     const pin = addPin(map, options.selected && toLatLng(options.selected));
     let selectedShop: S | undefined = options.selected;
     const syncPinPosition = (): void => {
-        if (selectedShop && !options.placedDraw?.(selectedShop)) {
-            pin.setLatLng(dots.groups.positionOf(selectedShop) ?? toLatLng(selectedShop));
-        }
+        if (selectedShop) { pin.setLatLng(dots.groups.positionOf(selectedShop) ?? toLatLng(selectedShop)); }
     };
-    const update = (always = false): void => {
-        dots.groups.update(always);
-        placed?.update(always);
-        syncPinPosition();
-    };
+    const update = (always = false): void => { dots.groups.update(always); placed?.update(always); syncPinPosition(); };
     const onMoveEnd = (): void => { update(); };
     map.on('moveend', onMoveEnd);
     const defaultPin = bluePinIcon();
     let pinShowingItem = false;
-    const setSelected = (shop: S | undefined): void => {
-        selectedShop = shop;
-        dots.groups.setSelected(shop);
-        placed?.setSelected(shop);
-        if (!shop || options.placedDraw?.(shop)) {
-            // A placed thing's tile is ringed instead: the pin would cover what it shows
-            pin.setOpacity(0);
-            return;
-        }
+    const applyPinAppearance = (shop: S, isPlaced: boolean): number => {
+        if (isPlaced) { pin.setOpacity(0); return PLACED_SIZE / 2; }
         const itemDraw = options.selectedDraw?.(shop);
         if (itemDraw) {
             pin.setIcon(itemPinIcon(options.selectedLabel?.(shop) ?? shop.shopName ?? 'Trade item', itemDraw));
@@ -257,8 +262,17 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             pin.setIcon(defaultPin);
             pinShowingItem = false;
         }
-        syncPinPosition();
         pin.setOpacity(1);
+        return pinShowingItem ? PLACED_SIZE / 2 : PIN_SIZE / 2;
+    };
+    const setSelected = (shop: S | undefined): void => {
+        selectedShop = shop;
+        dots.groups.setSelected(shop);
+        placed?.setSelected(shop);
+        pin.unbindTooltip();
+        if (!shop) { pin.setOpacity(0); return; }
+        syncPinPosition();
+        bindSelectedTooltip(pin, shop, applyPinAppearance(shop, Boolean(options.placedDraw?.(shop))));
     };
     setSelected(options.selected);
 
@@ -268,23 +282,19 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
 
     return {
         pin,
-        select(shop) {
-            setSelected(shop);
-        },
-        deselect() {
-            setSelected(undefined);
-        },
-        refresh() {
-            setMarkerScale(map.getZoom());
-            update(true);
-            updateZoomClass();
-        },
+        select: setSelected,
+        deselect: () => { setSelected(undefined); },
+        refresh: () => { setMarkerScale(map.getZoom()); update(true); updateZoomClass(); },
         drawn: () => placed?.drawn() ?? new Map(),
         shopOf: element => (element instanceof HTMLElement ? dots.dots.find(dot => dot.marker.getElement() === element)?.shop : undefined) ?? placed?.shopOf(element),
+        selectedPoint() {
+            const point = selectedShop ? map.latLngToContainerPoint(pin.getLatLng()) : undefined;
+            const rect = point ? map.getContainer().getBoundingClientRect() : undefined;
+            return point && rect ? { x: rect.left + point.x, y: rect.top + point.y } : undefined;
+        },
         remove() {
             for (const end of ends) { end(); }
             for (const layer of [dots.layer, placed?.layer, pin]) { layer?.remove(); }
-            // A group's list of shops picks among these dots
             map.closePopup();
         },
     };

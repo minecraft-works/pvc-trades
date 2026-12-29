@@ -339,8 +339,14 @@
     }
 }
 
-/* Small photos: no room for the pin and the tag */
+/* Small photos: show the seen pin as a compact circle (matching the trade tag) without the count text */
 [data-size="small"] .map-art-photo-places {
+    justify-content: center;
+    width: var(--dialog-control-small);
+    padding: 0;
+}
+
+[data-size="small"] .map-art-photo-places-count {
     display: none;
 }
 

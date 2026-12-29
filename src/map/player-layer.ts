@@ -169,6 +169,8 @@ function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zInd
         markerElement.dataset['player'] = player.name;
         setVisible(markerElement, false);
     }
+    // Player selection runs on pointerup; stop click from bubbling to map ground-deselect
+    marker.on('click', (event) => { leaflet().DomEvent.stopPropagation(event); });
 
     const edge = createEdgeMarker({
         player, angle: 0, centerX: 0, centerY: 0, edge: { x: 0, y: 0 }, visibleRadiusMapUnits: 1,

@@ -12,7 +12,7 @@ Feature: Results map
     When I search for "diamond" in the want field
     And I open the results map
     Then the results map shows 2 shop dots
-    And the results map explains the dot colours
+    And the map hides the floating dot legend
     And the results map offers the "Nether"
 
   @results-map @map
@@ -62,13 +62,14 @@ Feature: Results map
     And the results map colours the players "Alice" and "FarAwayPlayer" unlike its legend
 
   @results-map @map
-  Scenario: A shop on the results map lists its matching trades, ready for the cart
+  Scenario: A shop on the results map lists its matching trades in its context menu, ready for the cart
     Given the app is loaded with mock shop data
     When I search for "diamond" in the want field
     And I open the results map
     And I click the shop "Enchanted Items Shop" on the map
     Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
-    And the results map lists 2 matching trades
+    When I right-click the selected shop on the map
+    Then the results map lists 2 matching trades
     When I add the first listed trade to the cart
     Then the cart badge should show 1
 

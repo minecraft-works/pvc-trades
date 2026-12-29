@@ -28,15 +28,15 @@ import type { ShopPlace } from '../views/views.js';
 import { loadLeaflet } from './leaflet.js';
 import type { LayersMenuDependencies } from './map-layers-view.js';
 import { getWorldMaxSpan } from './map-math.js';
-import { type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
+import { isAtPlace, type MapLook, type MapViewEntry, placeOf, readMapViewEntry } from './map-view-entry.js';
 import type { PlayerFeed } from './player-feed.js';
 import { loadPlayerFeed } from './player-feed-loader.js';
 import { countShopsPerWorld, pickStartWorld, type PlacedMark, type ResultShop, type ShopPosition, toShopWithoutResults } from './result-shops.js';
 import { addNearbyCircle, describeResults, fitResults, focusResultShop, getResultsCenter, restoreMapLook, type ResultsMapView, spotsOf } from './results-map.js';
 import { type MapFocusTarget, mergeFocusedBookmark, mergeFocusedPlaces, selectMapBookmark } from './shop-map-bookmarks-view.js';
 import { createDoubleMapController, type DoubleMapController, syncDoublePane } from './shop-map-double-view.js';
-import { renderPlayerInfo, renderResultShopInfo } from './shop-map-info.js';
-import { clearBookmarkHighlight, deselect, looksAt, type MapDialogState, offerNextWorld, readLook, readView, restoreEntry, restoreRestingCoords, selectShop, setupCloseButton } from './shop-map-selection-view.js';
+import type { MapContextInfoDeps } from './shop-map-info.js';
+import { deselect, looksAt, type MapDialogState, offerNextWorld, readLook, readView, resolveSelectedTarget, restoreEntry, restoreRestingCoords, selectShop, setupCloseButton } from './shop-map-selection-view.js';
 import { findMapElements, type MapElements, type MapSession, type SessionContent, startMapSession } from './shop-map-session-view.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -127,76 +127,41 @@ export interface ShopMapDialogHandler {
 
 /** What the map shows across its worlds */
 interface MapContent {
-    /** The results, or only the focused shop */
     readonly view: ResultsMapView;
-    /** The shop or placed item the map opened on: selected whenever its world shows */
     readonly focus: ResultShop | undefined;
-    /** A bookmark the map opened on: focused and highlighted */
     readonly focusBookmark?: BookmarkItem | undefined;
-    /** Shops with a dot: the results', plus the focused shop when it isn't among them */
     readonly shops: readonly ResultShop[];
     readonly title: string;
-    /** One shop alone: the players stack over its dot, so one standing at it is pressed, not the shop (the results map keeps its shops on top) */
     readonly playersOverShops?: boolean;
 }
 
 /**
- * Show a shop of the results map: its coordinates, and its pill with its matching trades
+ * Show a shop's coordinates at the bottom of the map
  * @param elements - Map dialog elements
- * @param deps - The dialog's dependencies
- * @param view - The shops of the results
  * @param shop - The shop
  */
-function showResultShop(elements: MapElements, deps: ShopMapDialogDependencies, view: ResultsMapView, shop: ResultShop): void {
+function showResultShop(elements: MapElements, shop: ResultShop): void {
     elements.coords.textContent = `${getWorldDisplayName(shop.world)}: ${shop.x}, ${shop.y}, ${shop.z}`;
     elements.coords.classList.remove('hidden');
-    if (elements.shopInfo) {
-        const summary = deps.getShopSummary(shop.x, shop.y, shop.z, shop.world);
-        renderResultShopInfo(elements.shopInfo, shop, summary, { onShowTrades: deps.showShopTrades, getDeviation: view.getDeviation });
-    }
 }
 
-/**
- * Update the bottom resting coordinates / info banner for the shown world
- * @param elements - Map dialog elements
- * @param deps - The dialog's dependencies
- * @param target - Current world, selection and in-page state
- * @param target.view - The shops of the results
- * @param target.worldId - World being shown
- * @param target.selected - Selected shop in this world, if any
- * @param target.focusBookmark - Focused bookmark in this world, if any
- * @param target.inPage - Whether shown in-page (Map view)
- */
-function showRestingBanner(elements: MapElements, deps: ShopMapDialogDependencies, target: { readonly view: ResultsMapView; readonly worldId: string; readonly selected: ResultShop | undefined; readonly focusBookmark: BookmarkItem | undefined; readonly inPage: boolean }): void {
+function showRestingBanner(elements: MapElements, target: { readonly view: ResultsMapView; readonly worldId: string; readonly selected: ResultShop | undefined; readonly focusBookmark: BookmarkItem | undefined; readonly inPage: boolean }): void {
     const { view, worldId, selected, focusBookmark, inPage } = target;
-    if (selected) { showResultShop(elements, deps, view, selected); return; }
+    if (selected) { showResultShop(elements, selected); return; }
     if (focusBookmark) { elements.coords.textContent = `${getWorldDisplayName(focusBookmark.world)}: ${String(focusBookmark.x)}, ${String(focusBookmark.y)}, ${String(focusBookmark.z)}`; elements.coords.classList.remove('hidden'); return; }
     elements.coords.textContent = inPage ? '' : describeResults(view, worldId);
     elements.coords.classList.toggle('hidden', inPage);
-    elements.shopInfo?.classList.add('hidden');
 }
 
-/**
- * What one world of the map shows: on the focused shop (selected) in its
- * world, else fitted to the world's shops. Shows the selected shop's
- * details, or hides the bottom coordinates until hovered on the Map view.
- * @param elements - Map dialog elements
- * @param deps - The dialog's dependencies
- * @param content - What the map shows
- * @param worldId - World to show
- * @param at - Where the Map view's map looked before, to look there again; the centre tile of a map that stays (its content changes in place) and whether it is in-page
- * @returns The session's content
- */
 function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, content: MapContent, worldId: string, at: LookAgain & { readonly center?: CenterTile | undefined; readonly inPage: boolean }): SessionContent {
     const { view, focus, focusBookmark } = content;
     const { look, inPage } = at;
     if (elements.title) { elements.title.textContent = content.title; elements.title.classList.toggle('hidden', content.title === ''); }
-    elements.dialog.querySelector('.map-legend')?.classList.toggle('hidden', view.unjudged === true || view.shopsOff === true);
     const selected = focus && getWorldId(focus.world) === worldId ? focus : undefined;
     const activeBookmark = focusBookmark && getWorldId(focusBookmark.world) === worldId ? focusBookmark : undefined;
     const anchor = selected ?? activeBookmark;
     const center = at.center ?? (anchor ? getTileCoords(anchor.x, anchor.z, TILE_CONFIG.tileSize) : getResultsCenter(view, worldId));
-    showRestingBanner(elements, deps, { view, worldId, selected, inPage, focusBookmark: activeBookmark });
+    showRestingBanner(elements, { view, worldId, selected, inPage, focusBookmark: activeBookmark });
     return {
         worldId,
         selected,
@@ -207,7 +172,7 @@ function showWorld(elements: MapElements, deps: ShopMapDialogDependencies, conte
         selectedBookmarkId: view.selectedBookmarkId,
         maxSpanBlocks: getWorldMaxSpan(worldId, deps.getConfig().squaremap.worldMaxSpan),
         center: { tileX: center.tileX, tileZ: center.tileZ },
-        showShop: (shop) => { showResultShop(elements, deps, view, shop); },
+        showShop: (shop) => { showResultShop(elements, shop); },
         setView: (map) => {
             if (look?.worldId === worldId) {
                 restoreMapLook(map, look, center, at.reveal === true ? selected : undefined);
@@ -240,9 +205,11 @@ function shopAt(deps: ShopMapDialogDependencies, position: ShopPosition): Result
  */
 function resultsAround(deps: ShopMapDialogDependencies, position: ShopPosition): MapContent {
     const view = deps.getResultsView(position);
-    const focus = view.focused ?? shopAt(deps, position);
-    // A shop not among the results (or the Shops layer off) still gets its dot and its world
     const spots = spotsOf(view);
+    const worldId = getWorldId(position.world);
+    const placedMatch = spots.find(spot => isAtPlace(spot, position) && getWorldId(spot.world) === worldId);
+    const focus = view.focused ?? placedMatch ?? shopAt(deps, position);
+    // A shop not among the results (or the Shops layer off) still gets its dot and its world
     const shops = spots.includes(focus) ? spots : [...spots, focus];
     return { view, focus, shops, title: '' };
 }
@@ -345,11 +312,11 @@ export function createShopMapDialogHandler(deps: ShopMapDialogDependencies): Sho
         const sync = (feed: PlayerFeed | undefined, session: MapSession): void => {
             syncDoubleForDialog({ state, deps, doubleMap, feed }, { elements, content, inPage, session, center: sessionContent.center });
             if (content.focusBookmark) {
-                selectMapBookmark({ state, elements, doubleMap, onEdit: deps.onEditBookmark, onDisable: deps.onDisableBookmark }, content.focusBookmark);
+                selectMapBookmark({ state, elements, doubleMap }, content.focusBookmark, false);
             }
         };
         if (live) {
-            showInSession({ state, deps, elements }, live, sessionContent, at.look);
+            showInSession(state, live, sessionContent, at.look);
             sync(activeFeed, live);
         } else {
             openSession({ state, deps, elements, inPage, doubleMap, content: sessionContent, onStarted: (feed, session) => { activeFeed = feed; sync(feed, session); } });
@@ -456,20 +423,14 @@ function openSession(context: SessionContext): void {
 }
 
 /**
- * Make a player the selection instead of the shop: hide the shop circle,
- * show the player (and a button for their shops' trades) and fly there
- * @param context - The dialog's state and dependencies, and its elements
- * @param context.state - The dialog's state
- * @param context.deps - Its dependencies
- * @param context.elements - Map dialog elements
+ * Make a player the selection instead of the shop: hide the shop pin and fly there
+ * @param state - The dialog's state
  * @param name - Clicked player
  */
-function selectPlayer(context: { readonly state: MapDialogState; readonly deps: ShopMapDialogDependencies; readonly elements: MapElements }, name: string): void {
-    const { state, deps, elements } = context;
+function selectPlayer(state: MapDialogState, name: string): void {
     state.selected = undefined; state.bookmark = undefined; state.player = name;
-    clearBookmarkHighlight(elements.dialog);
+    state.session?.bookmarks?.select(undefined);
     state.session?.markers.deselect();
-    if (elements.shopInfo) { renderPlayerInfo(elements.shopInfo, name, deps.getOwnerSummary(name), deps.showShopTrades); }
     state.session?.players.select(name);
 }
 
@@ -490,24 +451,17 @@ function liveSession(state: MapDialogState, worldId: string): MapSession | undef
  * where it looks unless told to look elsewhere (fitted to other results,
  * or where a history entry looked); a player selected stays so while the
  * players show
- * @param context - The dialog's state and dependencies, and its elements
- * @param context.state - The dialog's state
- * @param context.deps - Its dependencies
- * @param context.elements - Map dialog elements
+ * @param state - The dialog's state
  * @param session - The map's session
  * @param content - What it shows now, on the session's centre tile
  * @param look - Where it looks; undefined to fit it to the results (or the shop selected)
  */
-function showInSession(context: { readonly state: MapDialogState; readonly deps: ShopMapDialogDependencies; readonly elements: MapElements }, session: MapSession, content: SessionContent, look: MapLook | undefined): void {
-    const { state, deps, elements } = context;
+function showInSession(state: MapDialogState, session: MapSession, content: SessionContent, look: MapLook | undefined): void {
     state.selected = content.selected;
     session.show(content);
     if (!look || !looksAt(state, look)) { content.setView(session.map); }
-    // The player selected stays so while the players show (still moving, the map not flown to them again)
     const { player } = state;
-    if (player !== undefined && content.players && !content.selected && elements.shopInfo) {
-        renderPlayerInfo(elements.shopInfo, player, deps.getOwnerSummary(player), deps.showShopTrades);
-    } else {
+    if (player === undefined || !content.players || content.selected) {
         state.player = undefined;
     }
 }
@@ -551,25 +505,20 @@ interface SessionContext {
     readonly onStarted: (feed: PlayerFeed, session: MapSession) => void;
 }
 
-/**
- * Start a map session once Leaflet is in: on the Map view a picked shop (a
- * "+N" dot too) and the shop put away (a click on the ground) are steps Back
- * undoes, and where the map looks is kept in its history entry
- * @param context - The dialog and what the map shows
- * @param run - Ends the session when aborted; the player feed
- * @param run.signal - Ends the session when aborted
- * @param run.feed - The player feed
- */
+function buildContextInfoDeps(state: MapDialogState, deps: ShopMapDialogDependencies): MapContextInfoDeps {
+    return {
+        getShopSummary: deps.getShopSummary, getOwnerSummary: deps.getOwnerSummary, showShopTrades: deps.showShopTrades,
+        getDeviation: trade => state.shown?.view.getDeviation(trade), onEditBookmark: deps.onEditBookmark,
+        onDisableBookmark: (bookmark) => { if (state.bookmark?.id === bookmark.id) { state.bookmark = undefined; } deps.onDisableBookmark?.(bookmark); },
+    };
+}
+
 function startSession(context: SessionContext, run: Pick<Parameters<typeof startMapSession>[2], 'signal' | 'feed'>): void {
     const { state, deps, elements, content, inPage, doubleMap, onStarted } = context;
     state.selected = content.selected;
     state.player = undefined;
-    // Keeps where the map looks in its entry now, before a step makes the next one
     let keepNow: (() => void) | undefined;
-    const step = (entry: MapStep): void => {
-        keepNow?.();
-        deps.step(entry);
-    };
+    const step = (entry: MapStep): void => { keepNow?.(); deps.step(entry); };
     const session = startMapSession(elements, content, {
         ...run,
         // Made before the map pans or flies in on the shops behind the dot; zooming and moving are no steps
@@ -596,10 +545,12 @@ function startSession(context: SessionContext, run: Pick<Parameters<typeof start
         },
         onPlayerClick: (name) => {
             doubleMap.deselect();
-            selectPlayer({ state, deps, elements }, name);
+            selectPlayer(state, name);
         },
-        onBookmarkClick: bookmark => selectMapBookmark({ state, elements, doubleMap, onEdit: deps.onEditBookmark, onDisable: deps.onDisableBookmark }, bookmark),
+        onBookmarkClick: bookmark => selectMapBookmark({ state, elements, doubleMap }, bookmark, true),
         onAddBookmark: deps.onAddBookmark,
+        getSelectedTarget: activeSession => resolveSelectedTarget(state, activeSession),
+        contextInfo: buildContextInfoDeps(state, deps),
         restoreCoords: () => { restoreRestingCoords(state, elements); },
         onFullscreenChange: () => { doubleMap.invalidate(); },
         onEnd: (map) => {
@@ -626,6 +577,8 @@ function openPlaced(shop: ResultShop, inPage: boolean, deps: Pick<ShopMapDialogD
         deps.closeModal();
         return true;
     }
+    // Placed map art selects on click and opens from its context menu (with a larger preview)
+    if (shop.noun?.[0] === 'picture') { return false; }
     shop.open?.();
     return shop.open !== undefined;
 }
@@ -653,12 +606,11 @@ function syncDoubleForDialog(
     syncDoublePane({
         state, doubleMap, feed,
         worldMaxSpan: deps.getConfig().squaremap.worldMaxSpan,
-        getOwnerSummary: deps.getOwnerSummary,
-        showShopTrades: deps.showShopTrades,
+        contextInfo: buildContextInfoDeps(state, deps),
         step: deps.step,
-        showShop: (shop) => { showResultShop(elements, deps, content.view, shop); },
+        showShop: (shop) => { showResultShop(elements, shop); },
         openPlaced: (shop) => openPlaced(shop, inPage, deps),
-        onBookmarkClick: bookmark => selectMapBookmark({ state, elements, doubleMap, onEdit: deps.onEditBookmark, onDisable: deps.onDisableBookmark }, bookmark),
+        onBookmarkClick: bookmark => selectMapBookmark({ state, elements, doubleMap }, bookmark, true),
         onAddBookmark: deps.onAddBookmark,
     }, { elements, inPage, session, center, view: content.view, shops: content.shops });
 }

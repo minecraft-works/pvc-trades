@@ -91,15 +91,20 @@ for (const [screen, viewport] of Object.entries(SCREENS)) {
             expect(searchMisses.checked).toEqual(expect.arrayContaining(['open-help', 'open-rates', 'open-cart', 'swap-search', 'clear-search-want']));
             expect(searchMisses.misses).toEqual([]);
 
-            // The Map view's shop card (its trades button and each trade's +) and its world switch,
+            // The Map view's shop context menu (its trades button and each trade's +) and its world switch,
             // for the whole search: its shops are in both worlds
             await page.locator('#clear-search-want').tap();
             await page.locator('#view-tab-map').tap();
-            await expect(page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first()).toBeVisible();
-            await page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first().tap();
-            await expect(page.locator('.map-result-add').first()).toBeVisible();
+            const dot = page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first();
+            await expect(dot).toBeVisible();
+            const dotBox = await dot.boundingBox();
+            if (!dotBox) { throw new Error('Shop dot missing'); }
+            const touch = { clientX: dotBox.x + dotBox.width / 2, clientY: dotBox.y + dotBox.height / 2, pointerType: 'touch', pointerId: 12, isPrimary: true, bubbles: true };
+            await dot.dispatchEvent('pointerdown', touch);
+            await expect(page.locator('.context-menu .map-result-add').first()).toBeVisible();
+            await dot.dispatchEvent('pointerup', touch);
             await expect(page.locator('#map-world-toggle')).toBeVisible();
-            const mapMisses = await reachMisses(page);
+            const mapMisses = await reachMisses(page, '#map-dialog .touch-reach, .context-menu .touch-reach');
             expect(mapMisses.checked).toEqual(expect.arrayContaining(['map-shop-trades-btn touch-reach', 'map-result-add touch-reach', 'map-world-toggle']));
             expect(mapMisses.misses).toEqual([]);
         });
@@ -166,12 +171,13 @@ function fingerMisses(page: Page, selectors: readonly string[]): Promise<string[
  * Touch each shown control that reaches (.touch-reach) just inside a finger's height above and
  * below its middle: the touch must land on that control, not beside it or on another one
  * @param page - Page
+ * @param selector - Selector for the controls to check
  * @returns The controls checked (id or class) and the touches that missed
  */
-function reachMisses(page: Page): Promise<{ checked: string[]; misses: string[] }> {
-    return page.evaluate(() => {
+function reachMisses(page: Page, selector = '.touch-reach'): Promise<{ checked: string[]; misses: string[] }> {
+    return page.evaluate((query) => {
         const reach = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--touch-target')) / 2 - 1;
-        const shown = [...document.querySelectorAll<HTMLElement>('.touch-reach')].filter(control => control.getClientRects().length > 0);
+        const shown = [...document.querySelectorAll<HTMLElement>(query)].filter(control => control.getClientRects().length > 0);
         const missesOf = (control: HTMLElement, name: string): string[] => {
             const box = control.getBoundingClientRect();
             const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
@@ -183,5 +189,5 @@ function reachMisses(page: Page): Promise<{ checked: string[]; misses: string[] 
         };
         const named = shown.map(control => [control, control.id || control.className] as const);
         return { checked: named.map(([, name]) => name), misses: named.flatMap(([control, name]) => missesOf(control, name)) };
-    });
+    }, selector);
 }

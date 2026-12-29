@@ -539,6 +539,7 @@ mark {
     display: flex;
     flex-direction: column;
     min-width: 180px;
+    max-width: calc(100vw - 8px);
     max-height: 100dvh;
     padding: 4px;
 

@@ -205,6 +205,56 @@ When('I right-click the player {string} on the map', async ({ page }, name: stri
     await page.mouse.click(x, y, { button: 'right' });
 });
 
+When('I right-click the selected shop on the map', async ({ page }) => {
+    const pin = page.locator('#map-container .leaflet-pin-marker');
+    await expect(pin).toHaveCSS('opacity', '1');
+    const { x, y } = await centerOf(pin);
+    await page.mouse.click(x, y, { button: 'right' });
+});
+
+Then('the context menu should show the shop {string} by {string}', async ({ page }, shop: string, owner: string) => {
+    const menu = page.locator(MENU);
+    await expect(menu.locator('.map-shop-name')).toHaveText(shop);
+    await expect(menu.locator('.map-shop-owner')).toHaveText(`by ${owner}`);
+});
+
+When('I tap the first shop dot on the map', async ({ page }) => {
+    const dot = page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first();
+    await expect(dot).toBeVisible();
+    await dot.tap();
+});
+
+Then('the selected item\'s tooltip should stay visible on the map', async ({ page }) => {
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
+});
+
+Then('the selected item\'s tooltip should be hidden', async ({ page }) => {
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toHaveCount(0);
+});
+
+When('I long-press slightly off the selected shop on the map', async ({ page }) => {
+    const pin = page.locator('#map-container .leaflet-pin-marker');
+    await expect(pin).toHaveCSS('opacity', '1');
+    // Wait for panTo to settle so the offset is measured relative to the resting pin position
+    let previous: { x: number; y: number } | undefined;
+    let settled = { x: 0, y: 0 };
+    await expect.poll(async () => {
+        const current = await centerOf(pin);
+        const same = previous !== undefined && Math.abs(current.x - previous.x) < 1 && Math.abs(current.y - previous.y) < 1;
+        previous = current;
+        if (same) { settled = current; }
+        return same;
+    }).toBe(true);
+    // 22px offset from the selected pin centre — still within the forgiving hit radius
+    const offX = settled.x + 22;
+    const offY = settled.y + 12;
+    const container = page.locator(MAP_CONTAINER);
+    const touch = { clientX: offX, clientY: offY, pointerType: 'touch', pointerId: 19, isPrimary: true, bubbles: true };
+    await container.dispatchEvent('pointerdown', touch);
+    await expect(page.locator(MENU)).toBeVisible();
+    await container.dispatchEvent('pointerup', touch);
+});
+
 When('I long-press the first shop dot on the map', async ({ page }) => {
     const dot = page.locator('#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)').first();
     await expect(dot).toBeVisible();
@@ -213,6 +263,12 @@ When('I long-press the first shop dot on the map', async ({ page }) => {
     await dot.dispatchEvent('pointerdown', touch);
     await expect(page.locator(MENU)).toBeVisible();
     await dot.dispatchEvent('pointerup', touch);
+});
+
+Then('the context menu should show a preview of the art {string}', async ({ page }, title: string) => {
+    const menu = page.locator(MENU);
+    await expect(menu.locator('.map-context-art-preview canvas')).toBeVisible();
+    await expect(menu.locator('.map-shop-name')).toHaveText(title);
 });
 
 Then('the context menu should offer {string}', async ({ page }, label: string) => {

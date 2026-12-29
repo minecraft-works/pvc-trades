@@ -11,16 +11,18 @@
 import type * as L from 'leaflet';
 import { html, type TemplateResult } from 'lit-html';
 
-import type { BookmarkDraft } from '../bookmarks/bookmark-item.js';
+import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js';
 import { CONTEXT_MENU } from '../constants/thresholds.js';
 import { copyText } from '../dialogs/copy-dialog.js';
 import { createMenuPopup, type MenuPosition } from '../rendering/context-menu-popup.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { replaceContent } from '../rendering/render.js';
-import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
+import { onUserMove } from './map-camera.js';
+import { bookmarkDraftFromTarget, buildMapCopyActions, formatCursorCoords, formatDualCursorCoords, isWithinHitRadius, type MapContextTarget, type MapCopyAction, targetFromResultShop } from './map-context-actions.js';
 import { fromLeafletCoordsRelative } from './map-math.js';
 import type { ResultShop } from './result-shops.js';
+import { type MapContextInfoDeps, mapContextInfoTemplate } from './shop-map-info.js';
 import type { ShopMapPlayers } from './shop-map-players.js';
 import { TILE_CONFIG } from './tile-loader.js';
 import type { CenterTile } from './tile-pyramid.js';
@@ -32,6 +34,12 @@ const SHOP_OR_PLACED_SELECTOR = '.shop-dot-marker, .placed-marker';
 
 /** Shared popup for map context menus */
 const mapMenuPopup = createMenuPopup();
+
+/** Currently selected item on this map and its viewport point, for forgiving long-press / right-click */
+export interface SelectedMapTarget {
+    readonly target: MapContextTarget;
+    readonly point: { readonly x: number; readonly y: number };
+}
 
 /** Options for {@link bindMapControls} */
 export interface MapControlsOptions {
@@ -51,6 +59,12 @@ export interface MapControlsOptions {
     readonly getPlayers: () => ShopMapPlayers;
     /** Look up a marker's ResultShop from its DOM element */
     readonly getMarkerShop: (element: Element) => ResultShop | undefined;
+    /** Look up a bookmark on this map by its id */
+    readonly getBookmark?: ((id: string) => BookmarkItem | undefined) | undefined;
+    /** Look up the currently selected target and its viewport screen point */
+    readonly getSelectedTarget?: (() => SelectedMapTarget | undefined) | undefined;
+    /** Callbacks and lookups for entity info & actions inside the context menu */
+    readonly contextInfo?: MapContextInfoDeps | undefined;
     /** Restore the resting coordinates label (selected shop/player, or hidden) */
     readonly restoreCoords: () => void;
     /** Called when a marker or ground is right-clicked / long-pressed */
@@ -78,27 +92,24 @@ function actionIcon(name: MapCopyAction['icon']): TemplateResult {
 }
 
 /**
- * Open the contextual copy menu for a map target
- * @param dialog - Map dialog (host for top-layer compatibility)
- * @param container - Map container to restore focus to
+ * Open the contextual info & copy menu for a map target
+ * @param host - Dialog, container and optional bookmark/info callbacks
  * @param target - What was right-clicked or long-pressed
  * @param position - Viewport coordinates where the menu opens
- * @param onAddBookmark - Optional callback to open the Bookmarks dialog prefilled
  */
 function openMapContextMenu(
-    dialog: HTMLDialogElement,
-    container: HTMLElement,
+    host: Pick<MapControlsOptions, 'dialog' | 'container' | 'onAddBookmark' | 'contextInfo'>,
     target: MapContextTarget,
     position: MenuPosition,
-    onAddBookmark?: (draft: BookmarkDraft) => void,
 ): void {
+    const { dialog, container, onAddBookmark, contextInfo } = host;
     const actions = buildMapCopyActions(target);
     const draft = onAddBookmark ? bookmarkDraftFromTarget(target) : undefined;
     mapMenuPopup.open({
         position,
         label: 'Map actions',
         restoreFocusTo: container,
-        host: dialog,
+        host: dialog.matches(':modal') ? dialog : undefined,
         content: (close, signal) => {
             const closeFirst = (): void => { if (!signal.aborted) { close(true); } };
             const copy = async (text: string, label: string, button: HTMLElement): Promise<void> => {
@@ -117,6 +128,7 @@ function openMapContextMenu(
                 if (draft && onAddBookmark) { onAddBookmark(draft); }
             };
             return html`
+                ${mapContextInfoTemplate(target, contextInfo, closeFirst)}
                 <div class="context-menu-heading" aria-hidden="true">Copy</div>
                 <div class="context-menu-actions" role="none">
                     ${actions.map(action => html`<button type="button" role="menuitem" class="context-menu-icon" data-copy=${action.kind} title=${action.label} aria-label=${action.label} @click=${onCopy(action)}>${actionIcon(action.icon)}<span>${action.caption}</span></button>`)}
@@ -199,8 +211,28 @@ function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'dialog' | 
     });
 }
 
+function bookmarkIdFrom(element: Element): string | undefined {
+    const direct = element.closest<HTMLElement>('[data-bookmark-id]')?.dataset['bookmarkId'];
+    if (direct !== undefined) { return direct; }
+    return element.closest('.bookmark-map-marker')?.querySelector<HTMLElement>('[data-bookmark-id]')?.dataset['bookmarkId'];
+}
+
+function resolveDirectElementTarget(options: MapControlsOptions, element: Element): MapContextTarget | undefined {
+    const bookmarkId = bookmarkIdFrom(element);
+    if (bookmarkId !== undefined) {
+        const bookmark = options.getBookmark?.(bookmarkId);
+        if (bookmark) { return { kind: 'bookmark', bookmark }; }
+    }
+    const playerName = element.closest<HTMLElement>('[data-player]')?.dataset['player'];
+    const player = playerName === undefined ? undefined : options.getPlayers().getPlayer(playerName);
+    if (player) { return { kind: 'player', ...player }; }
+    const markerElement = element.closest(SHOP_OR_PLACED_SELECTOR);
+    const shop = markerElement ? options.getMarkerShop(markerElement) : undefined;
+    return shop ? targetFromResultShop(shop) : undefined;
+}
+
 /**
- * Resolve what map target lies under a DOM element, or fall back to map ground coordinates
+ * Resolve what map target lies under a DOM element, or fall back to selected item / ground
  * @param options - Map controls options
  * @param target - Event target element
  * @param position - Viewport pointer coordinates
@@ -208,15 +240,14 @@ function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'dialog' | 
  */
 function resolveTarget(options: MapControlsOptions, target: EventTarget | null, position: MenuPosition): MapContextTarget {
     if (target instanceof Element) {
-        const playerName = target.closest<HTMLElement>('[data-player]')?.dataset['player'];
-        if (playerName !== undefined) {
-            const player = options.getPlayers().getPlayer(playerName);
-            if (player) { return { kind: 'player', ...player }; }
-        }
-        const markerElement = target.closest(SHOP_OR_PLACED_SELECTOR);
-        if (markerElement) {
-            const shop = options.getMarkerShop(markerElement);
-            if (shop) { return targetFromResultShop(shop); }
+        const direct = resolveDirectElementTarget(options, target);
+        if (direct) { return direct; }
+    }
+    const selected = options.getSelectedTarget?.();
+    if (selected) {
+        const onSelectedTooltip = target instanceof Element && target.closest('.map-shop-tooltip--selected') !== null;
+        if (onSelectedTooltip || isWithinHitRadius(position, selected.point)) {
+            return selected.target;
         }
     }
     const rect = options.container.getBoundingClientRect();
@@ -255,13 +286,14 @@ function setupContextMenu(options: MapControlsOptions): void {
         longPressTimer = undefined;
     };
     const rejectGesture = (): void => {
+        if (activeTouches.size === 0 && longPressTimer === undefined) { return; }
         gestureRejected = true;
         trackedPointer = undefined;
         cancelLongPress();
     };
     const openAt = (target: EventTarget | null, position: MenuPosition): void => {
         options.onBeforeOpenMenu?.();
-        openMapContextMenu(dialog, container, resolveTarget(options, target, position), position, options.onAddBookmark);
+        openMapContextMenu(options, resolveTarget(options, target, position), position);
     };
 
     scope.addEventListener('contextmenu', (event) => {
@@ -316,7 +348,8 @@ function setupContextMenu(options: MapControlsOptions): void {
     for (const type of ['pointerup', 'pointercancel'] as const) {
         scope.addEventListener(type, onTouchEnd, { capture: true, signal });
     }
-    map.on('dragstart movestart move zoomstart zoom', rejectGesture);
+    const stopUserMove = onUserMove(map, rejectGesture);
+    signal.addEventListener('abort', stopUserMove, { once: true });
 }
 
 /**
@@ -330,7 +363,7 @@ export function bindMapControls(options: MapControlsOptions): MapControls {
     setupContextMenu(options);
     return {
         openForShop(shop, position) {
-            openMapContextMenu(options.dialog, options.container, targetFromResultShop(shop), position, options.onAddBookmark);
+            openMapContextMenu(options, targetFromResultShop(shop), position);
         },
         exitFullscreen,
     };
