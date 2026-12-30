@@ -33,6 +33,8 @@
 
 import {
     estimateVelocity,
+    GAME_SPRING_DAMPING,
+    GAME_SPRING_STIFFNESS,
     type InterpolatedPosition,
     lerpAngle,
     type Position2D,
@@ -66,6 +68,8 @@ export interface PositionSample {
     yaw?: number | undefined;
     /** Timestamp when sample was received (ms, from performance.now or Date.now) */
     timestamp: number;
+    /** True when reported by the game mod (4 Hz): uses a stiffer, lower-lag spring */
+    inGame?: boolean | undefined;
 }
 
 /** Interpolation phase */
@@ -207,12 +211,14 @@ export class PlayerInterpolator {
         this._lastFrameTime = now;
 
         if (dtMs > 0 && elapsed <= MAX_TRACKING_MS) {
+            const stiffness = this._lastSample.inGame ? GAME_SPRING_STIFFNESS : SPRING_STIFFNESS;
+            const damping = this._lastSample.inGame ? GAME_SPRING_DAMPING : SPRING_DAMPING;
             // Run spring step
             const result = springStep(
                 this._displayPosition,
                 target,
                 this._displayVelocity,
-                { stiffness: SPRING_STIFFNESS, damping: SPRING_DAMPING, dtMs }
+                { stiffness, damping, dtMs }
             );
             this._displayPosition = result.position;
             this._displayVelocity = result.velocity;

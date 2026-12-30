@@ -254,7 +254,8 @@ Feature: Navigating with the position my game reports
   # Fresh and smooth
   # ============================================================================
   # While moving, the game sends its position up to 4 times a second, each
-  # passed on at once (the sync server drops faster ones). It sends only when
+  # passed on at once (the sync server coalesces faster ones so the latest
+  # still arrives). It sends only when
   # something changed (moved half a block, turned, changed world), but always
   # the whole state, never a difference: the server keeps no presence, so a
   # page that opens later learns everything from the next one. Standing
@@ -267,6 +268,20 @@ Feature: Navigating with the position my game reports
     When the game reports me at (4, 0), (8, 0), (12, 0) and (16, 0) within one second
     Then the player marker should pass through each of them in order
     And the player marker should move to (16, 0)
+
+  @game-position @rate
+  Scenario: A fast burst of positions still lands on the last one
+    Given I am navigating as "TestPlayer" with the game reporting me at (0, 0)
+    When the game sends a fast burst of positions (4, 0), (8, 0) and (16, 0)
+    Then the player marker should move to (16, 0)
+
+  @game-position @rate
+  Scenario: A fast burst of positions still lands on the last one on the Map view
+    Given the map server shows me in the overworld at (0, 0)
+    And the game reports me in the overworld at (0, 0)
+    When I choose the "Map" tab
+    And the game sends a fast burst of positions (40, 0), (80, 0) and (120, 0)
+    Then the map should show the player "TestPlayer" at (120, 0)
 
   @game-position @rate
   Scenario: An older game that reports once a second still moves the marker

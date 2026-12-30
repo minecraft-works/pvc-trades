@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { estimateVelocity, lerpAngle, SPRING_DAMPING, SPRING_STIFFNESS, type SpringConfig, springStep } from './interpolation.js';
+import { estimateVelocity, GAME_SPRING_DAMPING, GAME_SPRING_STIFFNESS, lerpAngle, SPRING_DAMPING, SPRING_STIFFNESS, type SpringConfig, springStep } from './interpolation.js';
 
 // ============================================================================
 // Pure Math Functions
@@ -160,6 +160,23 @@ describe('springStep', () => {
             { vx: 0, vz: 0 }, { stiffness: 50, damping: 14, dtMs: 16 }
         );
         expect(strong.position.x).toBeGreaterThan(weak.position.x);
+    });
+
+    test('game-mod spring stays stable and overshoot-free even on large frame gaps', () => {
+        let pos = { x: 0, z: 0 };
+        let vel = { vx: 0, vz: 0 };
+        const target = { x: 10, z: 0 };
+        let maxX = 0;
+
+        for (let index = 0; index < 15; index++) {
+            const result = springStep(pos, target, vel, { stiffness: GAME_SPRING_STIFFNESS, damping: GAME_SPRING_DAMPING, dtMs: 100 });
+            pos = result.position;
+            vel = result.velocity;
+            maxX = Math.max(maxX, pos.x);
+        }
+
+        expect(maxX).toBeLessThan(10.1);
+        expect(pos.x).toBeCloseTo(10, 1);
     });
 
     test('existing velocity toward target adds to spring pull', () => {

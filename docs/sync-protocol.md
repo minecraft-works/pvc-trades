@@ -238,7 +238,8 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   still, so the web knows the game is still there; send at once when
   `watchers` goes from 0 to more. The web uses it for live navigation and
   Nearby instead of the map server's delayed positions, and falls back to the
-  map server 15 s after the last one. Faster messages are dropped.
+  map server 15 s after the last one. Faster messages are coalesced so the
+  latest position is relayed once the interval elapses.
   - `travel` (optional): how the player moves, the first that applies:
     `elytra` (fall flying), `boat` (any boat or raft), `minecart`, `horse`
     (a horse-like mount: horse, donkey, mule, skeleton or zombie horse, and a

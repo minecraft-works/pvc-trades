@@ -23,7 +23,7 @@ export const SYNC_LIMITS = {
     MAX_DEVICES: 10,
     /** Longest device name */
     MAX_DEVICE_NAME_CHARS: 40,
-    /** A device's `presence` messages faster than this are dropped (four a second) */
+    /** Minimum interval between relayed `presence` messages per socket (four a second; faster ones are coalesced to the latest) */
     PRESENCE_MIN_INTERVAL_MS: 250,
     /** A pairing code works this long, and once */
     PAIRING_CODE_TTL_MS: 5 * 60 * 1000,

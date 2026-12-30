@@ -71,6 +71,7 @@ function pushSamples(players: readonly Player[]): void {
             z: player.position.z,
             yaw: player.rotation?.yaw,
             timestamp: now,
+            inGame: player.game !== undefined,
         });
     }
 }

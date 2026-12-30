@@ -356,4 +356,34 @@ describe('PlayerInterpolator', () => {
         // Even with irregular polling, no significant overshoot
         expect(maxX).toBeLessThan(9);
     });
+
+    test('game-mod samples use a stiffer spring with lower lag and no overshoot', () => {
+        const mapServer = new PlayerInterpolator();
+        const gameTracker = new PlayerInterpolator();
+
+        mapServer.pushSample({ x: 0, y: 64, z: 0, timestamp: 0 });
+        mapServer.pushSample({ x: 10, y: 64, z: 0, timestamp: 250 });
+
+        gameTracker.pushSample({ x: 0, y: 64, z: 0, timestamp: 0, inGame: true });
+        gameTracker.pushSample({ x: 10, y: 64, z: 0, timestamp: 250, inGame: true });
+
+        let mapPos;
+        let gamePos;
+        let gameMaxX = 0;
+        // 25 frames × 16ms = 400ms
+        for (let index = 1; index <= 25; index++) {
+            const now = 250 + index * 16;
+            mapPos = mapServer.getDisplayPosition(now);
+            gamePos = gameTracker.getDisplayPosition(now);
+            if (gamePos) { gameMaxX = Math.max(gameMaxX, gamePos.x); }
+        }
+
+        expect(gamePos).toBeDefined();
+        expect(mapPos).toBeDefined();
+        if (gamePos === undefined || mapPos === undefined) { throw new Error('Expected display positions'); }
+        // After 400ms, the 4 Hz mod spring is ~95% converged while the 1 Hz map-server spring is still ~60%
+        expect(gamePos.x).toBeGreaterThan(9.4);
+        expect(gamePos.x).toBeGreaterThan(mapPos.x + 2);
+        expect(gameMaxX).toBeLessThan(10.1);
+    });
 });

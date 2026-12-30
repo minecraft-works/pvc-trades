@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 
+import { SYNC_LIMITS } from '../../src/contracts/limits.js';
 import { DeviceRegistrationSchema } from '../../src/contracts/sync-devices.js';
 import type { DevicesChange, ServerMessage } from '../../src/contracts/sync-messages.js';
 import { isAccountId, splitToken } from '../../src/contracts/sync-tokens.js';
@@ -17,7 +18,7 @@ import { AccountStore } from './account-store.js';
 import { DEVICE_ID_BYTES, randomBase64Url, SECRET_BYTES, sha256Hex } from './crypto.js';
 import { emptyResponse, jsonResponse, readJson } from './http.js';
 import { createWebSocketPair, type DurableObjectState, type HibernatingSocket, setAutoResponse } from './runtime.js';
-import { CLOSE_CODES, goneMessage, handleMessage, type SocketState } from './session.js';
+import { CLOSE_CODES, type DeferredPresence, goneMessage, handleMessage, type SocketState } from './session.js';
 
 /** Pings are answered by the runtime without waking the object */
 const PING_MESSAGE = '{"type":"ping"}';
@@ -32,9 +33,13 @@ const HELLO_TIMEOUT_MS = 30_000;
 /** Most sockets of one account (each device has one or two) */
 const MAX_SOCKETS = 30;
 
-/** What a socket's attachment holds: its {@link SocketState} and when it connected */
+/** What a socket's attachment holds: its {@link SocketState}, when it connected, and any deferred presence */
 interface Attachment extends SocketState {
     readonly opened: number;
+    /** Serialized presence message held until the rate-limit interval elapses */
+    readonly pendingPresence?: string;
+    /** Player name of {@link pendingPresence} */
+    readonly pendingPlayer?: string;
 }
 
 /**
@@ -49,12 +54,29 @@ function readAttachment(socket: HibernatingSocket): Attachment {
     const lastPresence: unknown = Reflect.get(value, 'lastPresence');
     const presencePlayer: unknown = Reflect.get(value, 'presencePlayer');
     const opened: unknown = Reflect.get(value, 'opened');
+    const pendingPresence: unknown = Reflect.get(value, 'pendingPresence');
+    const pendingPlayer: unknown = Reflect.get(value, 'pendingPlayer');
     return {
         opened: typeof opened === 'number' ? opened : Date.now(),
         ...(typeof deviceId === 'string' && { deviceId }),
         ...(typeof lastPresence === 'number' && { lastPresence }),
         ...(typeof presencePlayer === 'string' && { presencePlayer }),
+        ...(typeof pendingPresence === 'string' && { pendingPresence }),
+        ...(typeof pendingPlayer === 'string' && { pendingPlayer }),
     };
+}
+
+/**
+ * Send a serialized message, ignoring a socket that is closing
+ * @param socket - Socket
+ * @param text - Serialized JSON message
+ */
+function sendRaw(socket: HibernatingSocket, text: string): void {
+    try {
+        socket.send(text);
+    } catch {
+        // Closed meanwhile: its close handler tidies up
+    }
 }
 
 /**
@@ -63,11 +85,7 @@ function readAttachment(socket: HibernatingSocket): Attachment {
  * @param message - Message
  */
 function send(socket: HibernatingSocket, message: ServerMessage): void {
-    try {
-        socket.send(JSON.stringify(message));
-    } catch {
-        // Closed meanwhile: its close handler tidies up
-    }
+    sendRaw(socket, JSON.stringify(message));
 }
 
 /**
@@ -150,7 +168,17 @@ export class SyncAccount {
             hash: sha256Hex,
             watchers: () => this.#authenticatedSockets(socket).length,
         }, typeof message === 'string' ? message : '');
-        if (result.state !== attachment) { socket.serializeAttachment({ ...result.state, opened: attachment.opened } satisfies Attachment); }
+        if (result.deferredPresence) {
+            this.#deferPresence(socket, attachment, result.deferredPresence);
+        } else if (result.state !== attachment) {
+            const { deviceId, lastPresence, presencePlayer } = result.state;
+            socket.serializeAttachment({
+                opened: attachment.opened,
+                ...(deviceId !== undefined && { deviceId }),
+                ...(lastPresence !== undefined && { lastPresence }),
+                ...(presencePlayer !== undefined && { presencePlayer }),
+            } satisfies Attachment);
+        }
         for (const reply of result.reply) { send(socket, reply); }
         for (const other of this.#authenticatedSockets(socket)) {
             for (const change of result.others) { send(other, change); }
@@ -307,6 +335,39 @@ export class SyncAccount {
         if (newer) { return; }
         const gone = goneMessage(deviceId, presencePlayer, Date.now());
         for (const other of others) { send(other, gone); }
+    }
+
+    /**
+     * Hold a throttled presence on the socket's attachment until the interval
+     * elapses, replacing any earlier held position
+     * @param socket - Sending socket
+     * @param attachment - Current socket attachment
+     * @param deferred - Latest position and remaining delay
+     */
+    #deferPresence(socket: HibernatingSocket, attachment: Attachment, deferred: DeferredPresence): void {
+        const hadPending = attachment.pendingPresence !== undefined;
+        socket.serializeAttachment({
+            ...attachment,
+            pendingPresence: JSON.stringify(deferred.message),
+            pendingPlayer: deferred.message.player,
+        } satisfies Attachment);
+        if (!hadPending) {
+            setTimeout(() => { this.#flushPresence(socket); }, deferred.delayMs);
+        }
+    }
+
+    /**
+     * Send the held latest position for a socket once the interval elapsed
+     * @param socket - Sending socket
+     */
+    #flushPresence(socket: HibernatingSocket): void {
+        if (!this.#ctx.getWebSockets().includes(socket)) { return; }
+        const { deviceId, lastPresence, pendingPresence, pendingPlayer, opened } = readAttachment(socket);
+        if (deviceId === undefined || pendingPresence === undefined || pendingPlayer === undefined) { return; }
+        const now = Date.now();
+        if (lastPresence !== undefined && now - lastPresence < SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS) { return; }
+        socket.serializeAttachment({ deviceId, opened, lastPresence: now, presencePlayer: pendingPlayer } satisfies Attachment);
+        for (const other of this.#authenticatedSockets(socket)) { sendRaw(other, pendingPresence); }
     }
 
     /**

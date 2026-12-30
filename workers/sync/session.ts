@@ -34,6 +34,14 @@ export const CLOSE_CODES = {
     TRY_AGAIN: 4008,
 } as const;
 
+/** A position held until the rate-limit interval elapses */
+export interface DeferredPresence {
+    /** The formatted presence message to relay (its `at` is refreshed when sent) */
+    readonly message: Extract<ServerMessage, { type: 'presence' }> & { readonly player: string };
+    /** Milliseconds until the next presence may be sent */
+    readonly delayMs: number;
+}
+
 /** What to do after a message */
 export interface SessionResult {
     /** Sent to this socket */
@@ -46,6 +54,8 @@ export interface SessionResult {
     readonly close?: number;
     /** The device authenticated: the number of listening devices changed */
     readonly joined?: boolean;
+    /** A throttled position to send once the interval elapses, replacing any earlier one */
+    readonly deferredPresence?: DeferredPresence;
 }
 
 /** What handling a message needs */
@@ -127,8 +137,10 @@ function handleAuthenticated(context: SessionContext, message: Exclude<ClientMes
 
 /**
  * Pass a position, or that the player is gone, on to the other devices: at
- * most one every PRESENCE_MIN_INTERVAL_MS, but a `gone` after a position always
- * (it takes that position back, and comes once)
+ * most one every PRESENCE_MIN_INTERVAL_MS (a faster position is deferred to
+ * the end of the interval so a burst never loses the final position), and a
+ * `gone` after a position always passes at once (it takes that position back,
+ * and comes once)
  * @param state - The socket's state
  * @param message - The `presence`
  * @param from - The device, and the time
@@ -138,14 +150,14 @@ function handleAuthenticated(context: SessionContext, message: Exclude<ClientMes
  */
 function presence(state: SocketState, message: Extract<ClientMessage, { type: 'presence' }>, from: { deviceId: string; now: number }): SessionResult {
     const { deviceId, now } = from;
-    const throttled = state.lastPresence !== undefined && now - state.lastPresence < SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS;
+    const elapsed = state.lastPresence === undefined ? undefined : now - state.lastPresence;
+    const throttled = elapsed !== undefined && elapsed < SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS;
     if ('gone' in message) {
         if (throttled && state.presencePlayer === undefined) { return answer(state); }
         return { reply: [], others: [goneMessage(deviceId, message.player, now)], state: { deviceId, lastPresence: now } };
     }
-    if (throttled) { return answer(state); }
     const { player, x, y, z, world, yaw, travel, speed, look } = message;
-    const passed: ServerMessage = {
+    const passed: DeferredPresence['message'] = {
         deviceId, player, x, y, z, world, type: 'presence', at: now,
         ...(yaw !== undefined && { yaw }),
         ...(travel !== undefined && { travel }),
@@ -153,6 +165,9 @@ function presence(state: SocketState, message: Extract<ClientMessage, { type: 'p
         ...(speed !== undefined && { speed: Math.round(speed * 10) / 10 }),
         ...(look !== undefined && { look }),
     };
+    if (throttled) {
+        return { state, reply: [], others: [], deferredPresence: { message: passed, delayMs: SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - elapsed } };
+    }
     return { reply: [], others: [passed], state: { ...state, lastPresence: now, presencePlayer: player } };
 }
 

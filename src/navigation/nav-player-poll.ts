@@ -44,7 +44,7 @@ export interface NavPlayerPollDeps {
         updateGameExtras: () => void;
     };
     playerPositionService: {
-        pushSample: (name: string, sample: { x: number; y: number; z: number; yaw?: number | undefined; timestamp: number }) => void;
+        pushSample: (name: string, sample: { x: number; y: number; z: number; yaw?: number | undefined; timestamp: number; inGame?: boolean | undefined }) => void;
         resetPlayer: (name: string) => void;
         getPhase: (name: string) => string | undefined;
         getVelocity: (name: string) => { vx: number; vz: number } | undefined;
@@ -113,6 +113,7 @@ function pushSample(deps: NavPlayerPollDeps, player: Player): void {
         z: player.position.z,
         yaw: player.rotation?.yaw,
         timestamp: performance.now(),
+        inGame: player.game !== undefined,
     });
     const phase = service.getPhase(player.name) ?? 'idle';
     const velocity = service.getVelocity(player.name);
@@ -161,7 +162,9 @@ async function fetchInitialPlayerPosition(deps: NavPlayerPollDeps, playerName: s
             navigationStore.setViewWorld(position.world);
             deps.renderViewWorldButtons();
         }
-        deps.playerPositionService.pushSample(player.name, { x: position.x, y: position.y, z: position.z, yaw: position.yaw, timestamp: performance.now() });
+        deps.playerPositionService.pushSample(player.name, {
+            x: position.x, y: position.y, z: position.z, yaw: position.yaw, timestamp: performance.now(), inGame: player.game !== undefined,
+        });
         debugNavigation('Initial player position world=%s x=%d y=%d z=%d', position.world, position.x, position.y, position.z);
     } catch (error) {
         debugNavigation('Failed to get initial player position: %s', error);

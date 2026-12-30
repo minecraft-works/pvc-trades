@@ -191,6 +191,69 @@ describe('WebSocket session', () => {
         expect(game.messages()).toEqual([{ type: 'pong' }]);
     });
 
+    test('a fast burst of positions coalesces to the latest and delivers it when the interval elapses', async () => {
+        vi.useFakeTimers();
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        web.clear();
+        const position = { type: 'presence', player: 'Steve', x: 10, y: 64, z: -3, world: 'overworld' };
+
+        await stub.message(accountId, game, position);
+        vi.advanceTimersByTime(50);
+        await stub.message(accountId, game, { ...position, x: 11 });
+        vi.advanceTimersByTime(70);
+        await stub.message(accountId, game, { ...position, x: 12 });
+
+        expect(web.messages()).toMatchObject([{ type: 'presence', x: 10 }]);
+
+        vi.advanceTimersByTime(SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 120);
+        expect(web.messages()).toMatchObject([
+            { type: 'presence', x: 10 },
+            { type: 'presence', x: 12 },
+        ]);
+
+        // The flushed position started a new interval: another immediate update is deferred until the next window
+        vi.advanceTimersByTime(50);
+        await stub.message(accountId, game, { ...position, x: 13 });
+        expect(web.messages()).toHaveLength(2);
+        vi.advanceTimersByTime(SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 50);
+        expect(web.messages()).toMatchObject([
+            { type: 'presence', x: 10 },
+            { type: 'presence', x: 12 },
+            { type: 'presence', x: 13 },
+        ]);
+    });
+
+    test('gone or socket close cancels a deferred position so it never arrives afterwards', async () => {
+        vi.useFakeTimers();
+        const { token, accountId } = await createAccount();
+        const web = await connect(accountId, token);
+        const game = await connect(accountId, token);
+        const position = { type: 'presence', player: 'Steve', x: 10, y: 64, z: -3, world: 'overworld' };
+
+        await stub.message(accountId, game, position);
+        web.clear();
+        vi.advanceTimersByTime(50);
+        await stub.message(accountId, game, { ...position, x: 11 });
+        vi.advanceTimersByTime(50);
+        await stub.message(accountId, game, { type: 'presence', player: 'Steve', gone: true });
+        vi.advanceTimersByTime(SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+
+        expect(web.messages().filter(message => message.type === 'presence')).toMatchObject([{ type: 'presence', player: 'Steve', gone: true }]);
+
+        // Same when the socket closes while a position is deferred
+        vi.advanceTimersByTime(SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+        await stub.message(accountId, game, position);
+        web.clear();
+        vi.advanceTimersByTime(50);
+        await stub.message(accountId, game, { ...position, x: 15 });
+        stub.account(accountId).object.webSocketClose(game, 1006);
+        vi.advanceTimersByTime(SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS);
+
+        expect(web.messages().filter(message => message.type === 'presence')).toMatchObject([{ type: 'presence', player: 'Steve', gone: true }]);
+    });
+
     test('when the socket of a device that sent a position closes, the others learn its player is gone, once', async () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         const { token, accountId } = await createAccount();

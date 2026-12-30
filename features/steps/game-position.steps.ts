@@ -161,6 +161,15 @@ When(/^the game reports me at (.+) within one second$/u, async ({ page, syncServ
     }
 });
 
+When(/^the game sends a fast burst of positions (.+)$/u, async ({ syncServer }, list: string) => {
+    // Sent without bypassing the server's 250 ms rate limit: faster messages are coalesced to the latest
+    const positions = [...list.matchAll(/\((-?\d+), (-?\d+)\)/gu)].map(([, x, z]) => ({ x: Number(x), z: Number(z) }));
+    const game = pairedGame(syncServer);
+    for (const { x, z } of positions) {
+        await game.send({ type: 'presence', player: TEST_PLAYER, x, y: 64, z, world: 'overworld' });
+    }
+});
+
 When('I stand still in the game for {int} seconds', async ({ page, syncServer }, seconds: number) => {
     const last = lastReported.get(page);
     if (!last) { throw new Error('The game has not reported a position yet'); }

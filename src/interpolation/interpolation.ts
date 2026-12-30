@@ -86,8 +86,23 @@ export const SPRING_STIFFNESS = 25;
  */
 export const SPRING_DAMPING = 10;
 
-/** Maximum dt per integration step (ms). Caps large gaps to prevent instability. */
+/**
+ * Spring stiffness (k) in 1/s² for 4 Hz game-mod positions (ADR-045).
+ * With k=144, ω_n = 12 rad/s → ~167 ms steady-state lag, ~0.4 s to 95% convergence.
+ */
+export const GAME_SPRING_STIFFNESS = 144;
+
+/**
+ * Spring damping coefficient in 1/s for 4 Hz game-mod positions.
+ * Critical damping = 2·√k = 2·12 = 24 for k=144 (ζ = 1.0, no overshoot).
+ */
+export const GAME_SPRING_DAMPING = 24;
+
+/** Maximum dt per integration call (ms). Caps large gaps to prevent runaway. */
 const MAX_STEP_MS = 100;
+
+/** Maximum substep duration (ms) so stiffer springs stay stable on dropped frames. */
+const MAX_SUBSTEP_MS = 20;
 
 // ============================================================================
 // Public API
@@ -119,6 +134,35 @@ export function estimateVelocity(previous: Readonly<Position2D>, current: Readon
     }
 
     return { vx, vz };
+}
+
+interface SpringState {
+    readonly position: Readonly<Position2D>;
+    readonly velocitySec: Readonly<Velocity2D>;
+}
+
+interface SubstepConfig {
+    readonly target: Readonly<Position2D>;
+    readonly stiffness: number;
+    readonly damping: number;
+    readonly dt: number;
+}
+
+/**
+ * Run one semi-implicit Euler spring substep
+ * @param state - Current display position and velocity (blocks/sec)
+ * @param config - Target, spring constants and substep dt (seconds)
+ * @returns Next position and velocity (blocks/sec)
+ */
+function advanceSubstep(state: Readonly<SpringState>, config: Readonly<SubstepConfig>): SpringState {
+    const ax = config.stiffness * (config.target.x - state.position.x) - config.damping * state.velocitySec.vx;
+    const az = config.stiffness * (config.target.z - state.position.z) - config.damping * state.velocitySec.vz;
+    const vx = state.velocitySec.vx + ax * config.dt;
+    const vz = state.velocitySec.vz + az * config.dt;
+    return {
+        position: { x: state.position.x + vx * config.dt, z: state.position.z + vz * config.dt },
+        velocitySec: { vx, vz },
+    };
 }
 
 /**
@@ -163,31 +207,24 @@ export function springStep(
     const { stiffness, damping, dtMs } = config;
     // Clamp dt to prevent instability from large gaps
     const clampedDt = Math.min(Math.max(0, dtMs), MAX_STEP_MS);
-    const dt = clampedDt / 1000; // convert to seconds
-
-    // Convert velocity to blocks/sec for physics
-    const vxSec = displayVelocity.vx * 1000;
-    const vzSec = displayVelocity.vz * 1000;
-
-    // Displacement from display to target
-    const dx = targetPos.x - displayPos.x;
-    const dz = targetPos.z - displayPos.z;
-
-    // Acceleration = spring force − damping force (mass = 1)
-    const ax = stiffness * dx - damping * vxSec;
-    const az = stiffness * dz - damping * vzSec;
-
-    // Semi-implicit Euler: update velocity first, then position
-    const newVxSec = vxSec + ax * dt;
-    const newVzSec = vzSec + az * dt;
-
-    const newX = displayPos.x + newVxSec * dt;
-    const newZ = displayPos.z + newVzSec * dt;
-
-    return {
-        position: { x: newX, z: newZ },
-        velocity: { vx: newVxSec / 1000, vz: newVzSec / 1000 } // back to blocks/ms
+    if (clampedDt === 0) {
+        return { position: { ...displayPos }, velocity: { ...displayVelocity } };
+    }
+    const substeps = Math.ceil(clampedDt / MAX_SUBSTEP_MS);
+    const substepConfig: SubstepConfig = { stiffness, damping, target: targetPos, dt: clampedDt / substeps / 1000 };
+    const initial: SpringState = {
+        position: displayPos,
+        velocitySec: { vx: displayVelocity.vx * 1000, vz: displayVelocity.vz * 1000 },
     };
+    for (let step = 0, state = initial; ; step++) {
+        if (step === substeps) {
+            return {
+                position: state.position,
+                velocity: { vx: state.velocitySec.vx / 1000, vz: state.velocitySec.vz / 1000 },
+            };
+        }
+        state = advanceSubstep(state, substepConfig);
+    }
 }
 
 /**

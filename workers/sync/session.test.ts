@@ -96,14 +96,20 @@ describe('an authenticated socket', () => {
         expect(unchanged.others).toEqual([]);
     });
 
-    test('a position goes to the others at most every PRESENCE_MIN_INTERVAL_MS', async () => {
+    test('a position goes to the others at most every PRESENCE_MIN_INTERVAL_MS; a faster one is deferred', async () => {
         const store = account();
         const presence = JSON.stringify({ type: 'presence', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld' });
+        const later = JSON.stringify({ type: 'presence', player: 'Steve', x: 9, y: 2, z: 3, world: 'overworld' });
 
         const first = await handleMessage(context(store, state, 1000), presence);
         expect(first).toEqual({ reply: [], others: [{ type: 'presence', deviceId: 'phone', player: 'Steve', x: 1, y: 2, z: 3, world: 'overworld', at: 1000 }], state: { ...state, lastPresence: 1000, presencePlayer: 'Steve' } });
-        const soon = await handleMessage(context(store, first.state, 1000 + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 1), presence);
+        const soon = await handleMessage(context(store, first.state, 1000 + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 1), later);
         expect(soon.others).toEqual([]);
+        expect(soon.state).toEqual(first.state);
+        expect(soon.deferredPresence).toEqual({
+            message: { type: 'presence', deviceId: 'phone', player: 'Steve', x: 9, y: 2, z: 3, world: 'overworld', at: 1000 + SYNC_LIMITS.PRESENCE_MIN_INTERVAL_MS - 1 },
+            delayMs: 1,
+        });
     });
 
     test('a position passes on how the player travels, their speed to one decimal and the shop they look at', async () => {
