@@ -16,7 +16,8 @@
 
 import { PRICE_GRAPH } from '../constants/thresholds.js';
 import type { PairPrices } from './item-values.js';
-import { countIndependentShops, median } from './statistics.js';
+import { blendMarketPrice, type MarketPriceMap, reasonablePrice } from './market-price.js';
+import { countIndependentShops } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
 /** What one unit usually costs in one market (a result|cost pair) */
@@ -40,6 +41,8 @@ export interface MarketReferenceOptions {
     readonly shrinkage?: number;
     /** Valuation settings: the independent-shop count */
     readonly settings: ValuationSettings;
+    /** Optional 30-day smoothed historical prices keyed by `result|cost` */
+    readonly historyPrices?: MarketPriceMap | undefined;
 }
 
 interface Market {
@@ -76,7 +79,7 @@ export function buildMarketReferences(pairPrices: PairPrices, options: MarketRef
     const markets: Market[] = [];
     for (const [key, prices] of pairPrices) {
         const separator = key.indexOf('|');
-        const price = median(prices);
+        const price = blendMarketPrice(reasonablePrice(prices), options.historyPrices?.get(key));
         if (separator === -1 || price === undefined || price <= 0) { continue; }
         markets.push({ key, price, result: key.slice(0, separator), cost: key.slice(separator + 1), shops: countIndependentShops(prices, options.settings) });
     }

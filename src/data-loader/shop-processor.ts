@@ -8,6 +8,7 @@
 
 import { SHOP_WORKER } from '../constants/thresholds.js';
 import { getValuationSettings } from '../stores/valuation-settings.js';
+import type { MarketPriceMap } from '../valuation/market-price.js';
 import type { MappingRule } from './mapping-rules.js';
 import workerUrl from './shop-data.worker.ts?worker&url';
 import { createResultCollector, isSameSettings, type PipelineResult, type PipelineSettings, type ShopWorkerRequest, type ShopWorkerResponse, type ShopWorkerResult } from './shop-worker-protocol.js';
@@ -21,7 +22,12 @@ import { createResultCollector, isSameSettings, type PipelineResult, type Pipeli
  *   past that it counts as failed and the body is processed on the main thread
  * @returns Processed data, or `invalid`; rejects when the payload is not JSON
  */
-export type ShopProcessor = (payload: string, rules: readonly MappingRule[], signal?: Readonly<AbortSignal>) => Promise<PipelineResult>;
+export type ShopProcessor = (
+    payload: string,
+    rules: readonly MappingRule[],
+    signal?: Readonly<AbortSignal>,
+    historyPrices?: MarketPriceMap
+) => Promise<PipelineResult>;
 
 /** The part of the Trusted Types API used here (not in TypeScript's DOM typings) */
 interface TrustedTypesApi {
@@ -147,7 +153,12 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    function inWorker(payload: string, settings: PipelineSettings, signal: Readonly<AbortSignal> | undefined): Promise<PipelineResult> {
+    function inWorker(
+        payload: string,
+        settings: PipelineSettings,
+        signal: Readonly<AbortSignal> | undefined,
+        historyPrices: MarketPriceMap | undefined
+    ): Promise<PipelineResult> {
         const running = worker ?? startWorker();
         worker = running;
         const id = nextId++;
@@ -157,7 +168,7 @@ export function createShopProcessor(): ShopProcessor {
                 running.postMessage({ kind: 'settings', settings } satisfies ShopWorkerRequest);
                 sentSettings = settings;
             }
-            running.postMessage({ kind: 'process', id, payload } satisfies ShopWorkerRequest);
+            running.postMessage({ kind: 'process', id, payload, historyPrices } satisfies ShopWorkerRequest);
         });
     }
 
@@ -170,17 +181,17 @@ export function createShopProcessor(): ShopProcessor {
         }
     }
 
-    return async (payload, rules, signal) => {
+    return async (payload, rules, signal, historyPrices) => {
         const settings: PipelineSettings = { ...getValuationSettings(), rules };
         if (!workerFailed) {
             try {
-                return await inWorker(payload, settings, signal);
+                return await inWorker(payload, settings, signal, historyPrices);
             } catch (error) {
                 if (!(error instanceof WorkerFailure)) { throw error; }
                 console.warn('Shop data worker unavailable, processing on the main thread');
             }
         }
         const { processShopPayload } = await import('./shop-pipeline.js');
-        return processShopPayload(payload, settings);
+        return processShopPayload(payload, settings, historyPrices);
     };
 }

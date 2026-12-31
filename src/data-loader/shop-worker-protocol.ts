@@ -53,7 +53,14 @@ export interface PipelineSettings extends ValuationSettings {
  */
 export type ShopWorkerRequest =
     | { readonly kind: 'settings'; readonly settings: PipelineSettings }
-    | { readonly kind: 'process'; readonly id: number; /** Body of the shop data response */ readonly payload: string };
+    | {
+        readonly kind: 'process';
+        readonly id: number;
+        /** Body of the shop data response */
+        readonly payload: string;
+        /** Optional 30-day smoothed historical prices keyed by `item|currency` */
+        readonly historyPrices?: ReadonlyMap<string, number> | undefined;
+    };
 
 /**
  * Whether two settings are the same, by the identity of their parts: the stores

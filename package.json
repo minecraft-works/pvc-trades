@@ -52,7 +52,7 @@
     {
       "name": "initial chunk",
       "path": "dist/assets/index-????????.js",
-      "limit": "42.3 kB"
+      "limit": "42.5 kB"
     },
     {
       "name": "service worker",
@@ -62,7 +62,7 @@
     {
       "name": "lazy: maps and live navigation (maps-lazy)",
       "path": "dist/assets/maps-lazy-????????.js",
-      "limit": "31.2 kB"
+      "limit": "31.4 kB"
     },
     {
       "name": "lazy: Leaflet (leaflet-src)",
@@ -102,7 +102,7 @@
     {
       "name": "lazy: valuation model (valuation-model)",
       "path": "dist/assets/valuation-model-????????.js",
-      "limit": "2.3 kB"
+      "limit": "2.9 kB"
     },
     {
       "name": "lazy: device sync (sync-lazy)",

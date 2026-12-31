@@ -81,7 +81,7 @@ describe('shop data pipeline', () => {
         const { trades, deviations } = result.data;
 
         expect(trades.map(trade => trade.chestFull === true)).toEqual([false, false, false, false, true]);
-        // The median stays 12 emeralds (8 with the full shop), and the full shop is still judged against it
-        expect(deviations.map(deviation => deviation?.percent)).toEqual([-33, -33, 33, 33, -92]);
+        // The reasonable price stays 8 emeralds (lower with the full shop), and the full shop is still judged against it
+        expect(deviations.map(deviation => deviation?.percent)).toEqual([0, 0, 100, 100, -87]);
     });
 });

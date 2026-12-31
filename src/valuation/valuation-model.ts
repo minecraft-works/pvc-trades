@@ -13,6 +13,7 @@
 import { buildCurrencyGraph, type CurrencyGraph, findCurrencies } from './currency-graph.js';
 import { toBaseUnit } from './item-identity.js';
 import type { PairPrices } from './item-values.js';
+import type { MarketPriceMap } from './market-price.js';
 import type { MarketReferences } from './price-graph.js';
 import { getTrustedItemValue, type ItemValues } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
@@ -32,6 +33,8 @@ export interface Valuation {
     readonly tightRates: TightRates;
     /** Each good's cheapest market in a tight currency (ADR-037) */
     readonly yardsticks: Yardsticks;
+    /** Optional 30-day smoothed historical prices used to build this valuation */
+    readonly historyPrices?: MarketPriceMap | undefined;
     /**
      * Emerald value of one unit of an item
      * @param name - Valuation name
@@ -45,7 +48,7 @@ export interface Valuation {
  * threads (the shop data worker builds them, ADR-032). The price graph and the
  * yardsticks are only calculated there, so the page never loads that code.
  */
-export type PriceTables = Readonly<Pick<Valuation, 'pairPrices' | 'itemValues' | 'marketReferences' | 'tightRates' | 'yardsticks'>>;
+export type PriceTables = Readonly<Pick<Valuation, 'pairPrices' | 'itemValues' | 'marketReferences' | 'tightRates' | 'yardsticks' | 'historyPrices'>>;
 
 /** Currency that item values are expressed in */
 export const BASE_CURRENCY = 'Emerald';
@@ -60,10 +63,11 @@ export interface Rates {
  * Exchange rates from pair prices
  * @param pairPrices - In-stock pair prices
  * @param settings - Valuation settings
+ * @param historyPrices - Optional 30-day smoothed historical prices keyed by `result|cost`
  * @returns Currency graph and the currencies' emerald values
  */
-export function buildRates(pairPrices: PairPrices, settings: ValuationSettings): Rates {
-    const currencies = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices, settings), settings);
+export function buildRates(pairPrices: PairPrices, settings: ValuationSettings, historyPrices?: MarketPriceMap): Rates {
+    const currencies = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices, settings), settings, historyPrices);
     const anchors = new Map<string, number>();
     for (const currency of currencies.currencies) {
         const value = currencies.quote(currency, BASE_CURRENCY)?.mid;
@@ -105,7 +109,7 @@ export function assembleValuation(tables: PriceTables, rates: Rates, settings: V
  * restoreValuation(toPriceTables(buildValuation(trades, settings)), settings).getValue('Sand'); // 0.03
  */
 export function restoreValuation(tables: PriceTables, settings: ValuationSettings): Valuation {
-    return assembleValuation(tables, buildRates(tables.pairPrices, settings), settings);
+    return assembleValuation(tables, buildRates(tables.pairPrices, settings, tables.historyPrices), settings);
 }
 
 /**
@@ -114,6 +118,6 @@ export function restoreValuation(tables: PriceTables, settings: ValuationSetting
  * @returns Its price tables
  */
 export function toPriceTables(valuation: Valuation): PriceTables {
-    const { pairPrices, itemValues, marketReferences, tightRates, yardsticks } = valuation;
-    return { pairPrices, itemValues, marketReferences, tightRates, yardsticks };
+    const { pairPrices, itemValues, marketReferences, tightRates, yardsticks, historyPrices } = valuation;
+    return { pairPrices, itemValues, marketReferences, tightRates, yardsticks, historyPrices };
 }

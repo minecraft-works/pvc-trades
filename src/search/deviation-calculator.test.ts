@@ -71,9 +71,9 @@ describe('same currency', () => {
         const cheap = beefTrade('GOLD_INGOT', 1, 0);
         const expensive = beefTrade('GOLD_INGOT', 3, 1000);
         const getDeviation = calculatorFor([cheap, expensive]);
-        // Median gold price is 2 per beef; gold is not linked to emeralds, so the graph adds nothing
-        expect(getDeviation(cheap)).toMatchObject({ percent: -50, basis: 'market' });
-        expect(getDeviation(expensive)).toMatchObject({ percent: 50, basis: 'market' });
+        // Reasonable gold price is 1 per beef (50% of stock is at 1); gold is not linked to emeralds, so the graph adds nothing
+        expect(getDeviation(cheap)).toMatchObject({ percent: 0, basis: 'market' });
+        expect(getDeviation(expensive)).toMatchObject({ percent: 200, basis: 'market' });
         expect(getDeviation(cheap)?.yardstick).toBeUndefined();
     });
 
@@ -123,7 +123,7 @@ describe('across currencies (ADR-037)', () => {
         const deviation = getDeviation(cheapAmongDiamondShops);
         expect(deviation).toMatchObject({ basis: 'market', isGood: false, yardstick: { currency: 'emerald' } });
         expect(deviation?.percent).toBeGreaterThan(250);
-        expect(deviation?.yardstick?.gap).toBeGreaterThan(10);
+        expect(deviation?.yardstick?.gap).toBeGreaterThan(5);
         // The emerald offer is in the cheapest market: judged there, nudged a little by the graph
         expect(getDeviation(emeraldOffer)).toMatchObject({ basis: 'market' });
         expect(Math.abs(getDeviation(emeraldOffer)?.percent ?? 100)).toBeLessThanOrEqual(10);

@@ -18,6 +18,7 @@ import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
 import type { Trade } from '../types.js';
+import type { MarketPriceMap } from '../valuation/market-price.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { toPriceTables } from '../valuation/valuation-model.js';
 import { withoutReportedAtPlayerShops } from './reported-shop-places.js';
@@ -33,6 +34,7 @@ import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js
  * conversions too, which it passes on to the item identity helpers.
  * @param payload - Body of the shop data response (JSON)
  * @param settings - Mapping rules (trade_conversions.json) and the valuation settings
+ * @param historyPrices - Optional 30-day smoothed historical prices keyed by `result|cost`
  * @returns Processed data, or `invalid` when the JSON is not shop data
  * @throws SyntaxError when the payload is not JSON
  *
@@ -40,7 +42,7 @@ import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js
  * const result = processShopPayload(await response.text(), settings);
  * if (result.kind === 'processed') { restoreValuation(result.data.prices, settings); }
  */
-export function processShopPayload(payload: string, settings: PipelineSettings): PipelineResult {
+export function processShopPayload(payload: string, settings: PipelineSettings, historyPrices?: MarketPriceMap): PipelineResult {
     const json: unknown = JSON.parse(payload);
     const parsed = v.safeParse(ShopDataSchema, json);
     if (!parsed.success) { return { kind: 'invalid' }; }
@@ -57,7 +59,7 @@ export function processShopPayload(payload: string, settings: PipelineSettings):
         }
     }
 
-    const valuation = buildValuation(trades, settings);
+    const valuation = buildValuation(trades, settings, historyPrices);
     const getDeviation = createDeviationCalculator(valuation, settings);
     return {
         kind: 'processed',

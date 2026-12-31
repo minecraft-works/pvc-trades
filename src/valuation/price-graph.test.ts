@@ -56,7 +56,7 @@ describe('buildMarketReferences', () => {
         expect(reference?.informed).toBe(true);
     });
 
-    test('a market the graph knows nothing else about keeps its own median and is not informed', () => {
+    test('a market the graph knows nothing else about keeps its own reasonable price and is not informed', () => {
         const references = buildMarketReferences(new Map([
             ['diamond|emerald', shops(150, 150, 150)],
             ['beacon|diamond', shops(30)],
@@ -65,7 +65,7 @@ describe('buildMarketReferences', () => {
         ]), OPTIONS);
         expect(references.get('beacon|diamond')).toMatchObject({ shops: 1, informed: false });
         expect(references.get('beacon|diamond')?.price).toBeCloseTo(30);
-        expect(references.get('wool|coin')).toEqual({ price: 3, shops: 2, informed: false });
+        expect(references.get('wool|coin')).toEqual({ price: 2, shops: 2, informed: false });
         expect(references.get('emerald|emerald')).toMatchObject({ price: 1, informed: false });
     });
 

@@ -6,6 +6,9 @@ Deal % with the cross-currency yardstick, and the tooltip sentence; the
 history of the index and the extras are not). Amends
 [ADR-018](018-trade-deviation-model.md) §3 and
 [ADR-019](019-exchange-rate-model.md) §4 (what the Deal % compares with).
+Amended by [ADR-069](069-reasonable-market-prices.md) (each market's base
+price is the stock-weighted `reasonablePrice` blended with the 30-day EMA
+from `/market-prices`, rather than the unweighted median).
 
 ## Implementation
 

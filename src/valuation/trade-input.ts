@@ -7,6 +7,7 @@
  * @module valuation/trade-input
  */
 
+import { ADMIN_SHOP_OWNER } from '../constants/game.js';
 import type { Item, Trade } from '../types.js';
 import type { BlockConversions } from './block-conversions.js';
 import { getItemComponents, getSingleComponent } from './item-identity.js';
@@ -23,6 +24,8 @@ export interface TradeInput {
     readonly z: number;
     /** Shop owner, if known */
     readonly owner?: string | undefined;
+    /** Units of the result item available in stock (Infinity for admin shops) */
+    readonly stock?: number | undefined;
 }
 
 /**
@@ -70,8 +73,12 @@ export function toValuationInput(trade: Readonly<Trade>, conversions: Readonly<B
         item2 = { type: second.name, name: second.name, amount: second.amount };
     }
 
+    const isAdmin = trade.shopOwner?.toLowerCase() === ADMIN_SHOP_OWNER.toLowerCase();
+    const stock = isAdmin ? Number.POSITIVE_INFINITY : trade.displayStock * result.amount;
+
     return {
         item2,
+        stock,
         resultName: result.name,
         resultAmount: result.amount,
         costName: cost.name,

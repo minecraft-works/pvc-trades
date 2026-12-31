@@ -178,7 +178,7 @@ function valueOf(itemName: string, context: ValuationContext): number | undefine
 }
 
 function toPriceEntry(price: number, source: TradeInput): PriceEntry {
-    return { price, x: source.x, y: source.y, z: source.z, owner: source.owner };
+    return { price, x: source.x, y: source.y, z: source.z, owner: source.owner, stock: source.stock };
 }
 
 function addValue(

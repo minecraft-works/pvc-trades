@@ -13,11 +13,15 @@
  */
 import { HISTORY_MODEL_VERSION, HISTORY_SNAPSHOT } from '../src/constants/history-snapshot';
 import { processShopPayload } from '../src/data-loader/shop-pipeline';
+import { createDeviationCalculator } from '../src/search/deviation-calculator';
+import { updateSmoothedPrices } from '../src/valuation/market-price';
 import { summarizeMarket } from '../src/valuation/market-summary';
+import { buildValuation } from '../src/valuation/valuation';
 import { fetchBoundedText } from './history/bounded-fetch';
 import { createD1Client, type D1Client } from './history/d1-client';
 import { canSignMapPictures, signMapPictures } from './history/map-signatures';
 import { canTwinMapPictures, twinMapPictures } from './history/map-twins';
+import { collectLiveReasonablePrices, MARKET_PRICES_TABLE, readMarketPriceState, toMarketPriceMap } from './history/market-prices';
 import { buildShopDeals, readShopPlaces, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
@@ -101,7 +105,8 @@ if (process.argv.includes('--dry-run')) {
         token: requireEnvironment('HISTORY_D1_TOKEN'),
     });
     const missing = await missingTables(client);
-    const priceTablesMissing = missing.filter(name => name !== TRADE_SEEN_TABLE && name !== SHOP_DEALS_TABLE);
+    const optionalTables = new Set<string>([TRADE_SEEN_TABLE, SHOP_DEALS_TABLE, MARKET_PRICES_TABLE]);
+    const priceTablesMissing = missing.filter(name => !optionalTables.has(name));
     if (priceTablesMissing.length > 0) {
         // Secrets set before the first Worker deploy: not a failure, every hourly run would fail until then
         console.log(`::notice::The history database has no ${priceTablesMissing.join(', ')} table yet. Run the "Deploy Workers" workflow first (it applies the migrations); skipping.`);
@@ -116,8 +121,25 @@ if (process.argv.includes('--dry-run')) {
             // Migration 0005 not applied yet: the shop deals for the game mod once "Deploy Workers" has run
             console.log(`::notice::The history database has no ${SHOP_DEALS_TABLE} table yet; not recording the shop deals.`);
         }
-        const deviations = recordDeals ? processed.data.deviations : undefined;
-        const result = await runSnapshot({ client, trades, deviations, shopPlaces, minShops, settings, trackTrades, now: Date.now(), model: HISTORY_MODEL_VERSION });
+        const recordSmoothed = !missing.includes(MARKET_PRICES_TABLE);
+        if (!recordSmoothed) {
+            // Migration 0020 not applied yet: the smoothed market prices once "Deploy Workers" has run
+            console.log(`::notice::The history database has no ${MARKET_PRICES_TABLE} table yet; not recording smoothed market prices.`);
+        }
+        const now = Date.now();
+        const ts = Math.floor(now / 1000 / 3600) * 3600;
+        const previousMarketPrices = recordSmoothed ? await readMarketPriceState(client) : undefined;
+        let deviations = recordDeals ? processed.data.deviations : undefined;
+        if (recordDeals && previousMarketPrices) {
+            const nextPrices = updateSmoothedPrices(previousMarketPrices, collectLiveReasonablePrices(trades, settings), ts);
+            const smoothedValuation = buildValuation(trades, settings, toMarketPriceMap(nextPrices));
+            const getDeviation = createDeviationCalculator(smoothedValuation, settings);
+            deviations = trades.map(trade => getDeviation(trade));
+        }
+        const result = await runSnapshot({
+            client, trades, deviations, shopPlaces, minShops, settings, trackTrades, now, previousMarketPrices,
+            model: HISTORY_MODEL_VERSION, recordMarketPrices: recordSmoothed,
+        });
         for (const line of describeRun(result)) { console.log(line); }
         await signMapArt(client);
     }

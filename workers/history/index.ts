@@ -34,6 +34,7 @@ import { allowedOrigin, conditional, corsHeaders, error } from '../shared/http.j
 import { ANY_PATH, createRouter } from '../shared/router.js';
 import type { Env } from './env.js';
 import { type KeepAliveOutcome, keepSnapshotsRunning } from './keep-alive.js';
+import { respondMarketPrices } from './market-prices.js';
 import { loadNewTrades, NEW_TRADES_CACHE_CONTROL } from './new-trades.js';
 import { runRetention } from './retention.js';
 import { COLLECTABLES_ROUTES } from './routes/collectables.js';
@@ -74,6 +75,7 @@ const route = createRouter<Env>([
             { days: 0, cacheControl: NEW_TRADES_CACHE_CONTROL, load: window => loadNewTrades(env.DB, window) })),
     },
     { method: 'GET', path: '/shop-deals', handle: withoutQuery('shop-deals', (_request, env) => respondShopDeals(env.DB)) },
+    { method: 'GET', path: '/market-prices', handle: withoutQuery('market-prices', (_request, env) => respondMarketPrices(env.DB)) },
     ...MAP_ART_ROUTES,
     ...COLLECTABLES_ROUTES,
     { method: 'GET', path: ANY_PATH, handle: () => error(404, 'Not found') },

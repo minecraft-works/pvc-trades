@@ -130,4 +130,19 @@ describe('currency graph', () => {
         expect(currencies.currencies).toEqual(['Diamond', 'Inactivity certificate']);
         expect(currencies.quote('Inactivity certificate', 'Diamond')).toMatchObject({ sell: 1 });
     });
+
+    test('blends historical smoothed prices with live reasonable prices on both buy and sell sides', () => {
+        const trades = [
+            ...atShops(3, () => offer([1, 'DIAMOND'], [22, 'EMERALD'])),
+            ...atShops(3, () => offer([10, 'EMERALD'], [1, 'DIAMOND'])),
+        ];
+        const history = new Map([
+            ['diamond|emerald', 16],
+            ['emerald|diamond', 1 / 12],
+        ]);
+        const { currencies } = buildValuationWith(trades, SETTINGS, history);
+        const quote = currencies.quote('Diamond', 'Emerald');
+        expect(quote?.buy).toBeCloseTo(Math.exp(0.05 * Math.log(22) + 0.95 * Math.log(16)), 5);
+        expect(quote?.sell).toBeCloseTo(1 / Math.exp(0.05 * Math.log(1 / 10) + 0.95 * Math.log(1 / 12)), 5);
+    });
 });

@@ -124,10 +124,10 @@ describe('golden market', () => {
             'Netherite ingot', 'Diamond', 'Emerald', 'Gold ingot', 'Iron ingot', 'Coal', 'Elytra', 'Golden carrot',
             'Lapis lazuli', 'Oak log', 'Paper “bb coin” [loyalty 10]', 'Sand', 'Shulker shell',
         ]);
-        expect(valuation.currencies.quote('Diamond', 'Emerald')).toEqual({ via: [], buy: 11, sell: 4.555555555555555, mid: 7.0789201938651, crossed: false });
-        expect(valuation.getValue('Sand')).toBe(0.05846339666834283);
+        expect(valuation.currencies.quote('Diamond', 'Emerald')).toEqual({ via: [], buy: 8.369647280626562, sell: 8.369647280626562, mid: 8.369647280626562, crossed: true });
+        expect(valuation.getValue('Sand')).toBe(0.07791512480896119);
         expect(deviations.slice(0, 12).map(deviation => deviation?.text))
-            .toEqual(['0%', '≈+3%', '−7%', '−13%', '0%', '−2%', '≈0%', '≈+168%', '≈+6%', '−32%', '+1%', '≈+9%']);
+            .toEqual(['+29%', '≈+4%', '+44%', '+102%', '0%', '−2%', '≈−1%', '≈+123%', '≈−6%', '+125%', '+406%', '≈+4%']);
         // Digests of everything else: the Deal % of every trade, the price tables, every exchange rate,
         // every item value (built and restored) and the price history's rows
         expect({
@@ -137,10 +137,10 @@ describe('golden market', () => {
             values: digest(values),
             summary: digest(summarizeMarket(trades, TEST_SETTINGS, { minShops: 2, maxNameLength: 128 })),
         }).toEqual({
-            deviations: 'e5e569e2d69f213e',
-            prices: 'c74cdded9dae7ca0',
-            quotes: 'a73fd35ae7284b97',
-            values: '95391583cf7d7510',
+            deviations: '0f06ef7a5de7e1e3',
+            prices: 'f81db590beb77473',
+            quotes: 'd7137c99e4e5f2fb',
+            values: '3ac145c428bcd17e',
             summary: '5f2be1cd1b981250',
         });
     });

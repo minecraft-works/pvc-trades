@@ -26,7 +26,7 @@ const FILTER_SHORTCUTS = TRADE_FILTERS.map((spec, index) => `Alt+${String(index 
 const PRICE_DROP: PriceChange = { direction: 'down', window: '24h' };
 const NEARBY_RADII = `${formatRadius(NEARBY.RADII[0])} to ${formatRadius(NEARBY.RADII.at(-1) ?? NEARBY.MAX_RADIUS)}`;
 /** What the Deal % compares with; a mouse can also hover the % for its details (a tooltip, so not on a touch screen) */
-const DEAL_MORE = `Against the median of other shops selling the item for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one.`;
+const DEAL_MORE = `Against the going market price (weighted by stock and smoothed over 30 days) for the same currency; when another currency is at least ×${String(PRICE_GRAPH.MIN_SWITCH_GAP)} cheaper for it, against that one.`;
 const SORT_MORE = 'a header to sort, again to reverse, once more to stop. The table starts with the best deals first.';
 const NEARBY_MORE = `Only shops within ${NEARBY_RADII} blocks of spawn, or of you (type your player name there). Dist then measures from there too.`;
 /** The menu of the header's cart and watchlist buttons (app/header-menu-setup.ts) */

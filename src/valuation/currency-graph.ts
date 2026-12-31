@@ -14,7 +14,8 @@
 import { findNamedItemLens } from '../named-items.js';
 import { getPairKey, toBaseUnit } from './item-identity.js';
 import type { PairPrices } from './item-values.js';
-import { countIndependentShops, median, type PriceEntry } from './statistics.js';
+import { blendMarketPrice, type MarketPriceMap, reasonablePrice } from './market-price.js';
+import { countIndependentShops, type PriceEntry } from './statistics.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
 /** Exchange rate of one item expressed in a currency */
@@ -130,6 +131,7 @@ export function findCurrencies(pairPrices: PairPrices, settings: ValuationSettin
  * @param pairPrices - In-stock prices per (result, cost) pair, in base units
  * @param currencies - Currency valuation names (see {@link findCurrencies})
  * @param settings - Valuation settings
+ * @param historyPrices - Optional 30-day smoothed historical prices keyed by `result|cost`
  * @returns Graph that quotes any currency in any other; currencies without a
  *          single trusted market are left out
  *
@@ -137,7 +139,12 @@ export function findCurrencies(pairPrices: PairPrices, settings: ValuationSettin
  * const graph = buildCurrencyGraph(pairPrices, findCurrencies(pairPrices, settings), settings);
  * graph.quote('Netherite ingot', 'Diamond block') // { buy: 16, sell: 8, mid: 11.3, via: [], crossed: false }
  */
-export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly string[], settings: ValuationSettings): CurrencyGraph {
+export function buildCurrencyGraph(
+    pairPrices: PairPrices,
+    currencies: readonly string[],
+    settings: ValuationSettings,
+    historyPrices?: MarketPriceMap
+): CurrencyGraph {
     const coreKeys = new Set(getCoreCurrencies(settings).map(name => name.toLowerCase()));
     const { minIndependentShops, minIndependentShopsPerItem = 2 } = settings.config.analysis;
     const required = (a: string, b: string): number =>
@@ -147,7 +154,7 @@ export function buildCurrencyGraph(pairPrices: PairPrices, currencies: readonly 
     const edges = new Map<string, Edge>();
     for (const [a, b] of orderedPairs(keys)) {
         for (const side of SIDES) {
-            const edge = getDirectEdge(pairPrices, { a, b, side, settings, minShops: required(a, b) });
+            const edge = getDirectEdge(pairPrices, { a, b, side, settings, historyPrices, minShops: required(a, b) });
             if (edge) { edges.set(edgeKey(a, b, side), edge); }
         }
     }
@@ -209,25 +216,28 @@ interface EdgeQuery {
     /** Independent shops needed */
     readonly minShops: number;
     readonly settings: ValuationSettings;
+    /** Optional 30-day smoothed historical prices keyed by `result|cost` */
+    readonly historyPrices?: MarketPriceMap | undefined;
 }
 
 /**
  * Direct market rate of currency `a` in currency `b`
  * @param pairPrices - Prices per (result, cost) pair
  * @param query - The two currencies, the side and the shops needed
- * @returns Median rate (units of `b` per `a`) and its evidence, or undefined if untrusted
+ * @returns Reasonable rate (units of `b` per `a`) and its evidence, or undefined if untrusted
  */
 function getDirectEdge(pairPrices: PairPrices, query: EdgeQuery): Edge | undefined {
-    const { a, b, side, minShops, settings } = query;
-    // A shop giving `a` for `b` lists the price in b per a; a shop giving `b` for `a` lists a per b
-    const prices = side === 'buy'
-        ? pairPrices.get(getPairKey(a, b))
-        : pairPrices.get(getPairKey(b, a))?.map(entry => ({ ...entry, price: 1 / entry.price }));
+    const { a, b, side, minShops, settings, historyPrices } = query;
+    // A shop giving `a` for `b` lists b per a under `a|b`; a shop giving `b` for `a` lists a per b under `b|a`
+    const pairKey = side === 'buy' ? getPairKey(a, b) : getPairKey(b, a);
+    const prices = pairPrices.get(pairKey);
     if (!prices || prices.length === 0) { return undefined; }
     const shops = countIndependentShops(prices, settings);
     if (shops < minShops) { return undefined; }
-    const rate = median(prices);
-    return rate !== undefined && Number.isFinite(rate) && rate > 0 ? { rate, shops } : undefined;
+    const raw = blendMarketPrice(reasonablePrice(prices), historyPrices?.get(pairKey));
+    if (raw === undefined || !Number.isFinite(raw) || raw <= 0) { return undefined; }
+    const rate = side === 'buy' ? raw : 1 / raw;
+    return Number.isFinite(rate) && rate > 0 ? { rate, shops } : undefined;
 }
 
 /** A chain of markets explored so far; `via` lists every currency reached, the last being `node` */

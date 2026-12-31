@@ -4,11 +4,16 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 
+import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
+import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { Given, Then, When } from './fixtures';
-import { openWithShops, resetShops, shops } from './helpers/market';
+import { openWithShops, resetShops, shop, shops } from './helpers/market';
 
 /** A server coin: a named, enchanted end crystal, as on the server */
 const BB_COIN = { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } } as const;
+
+/** Playtime certificate, a named enchanted server currency */
+const PLAYTIME_CERT = { type: 'BOOK', name: 'Playtime Certificate', amount: 1, enchant: { 'minecraft:efficiency': 1 } } as const;
 
 /**
  * The row of a currency, by the name it shows
@@ -134,4 +139,80 @@ Then('nothing in the exchange rates dialog scrolls sideways', async ({ page }) =
 
 Then('the amount opens the number keypad', async ({ page }) => {
     await expect(page.locator('#rates-amount')).toHaveAttribute('inputmode', 'decimal');
+});
+
+const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev';
+
+/** Playtime certificate shops: deep stock at 16 db alongside dearer 22–64 db listings */
+function playtimeCertShops(): Record<string, unknown>[] {
+    return [
+        ...shops(3, [1, 'DIAMOND'], [150, 'EMERALD']),
+        ...shops(3, [144, 'EMERALD'], [1, 'DIAMOND']),
+        ...shops(3, [1, 'DIAMOND'], PLAYTIME_CERT),
+        shop(PLAYTIME_CERT, [16, 'DIAMOND_BLOCK'], 40),
+        shop(PLAYTIME_CERT, [16, 'DIAMOND_BLOCK'], 2),
+        shop(PLAYTIME_CERT, [18, 'DIAMOND_BLOCK'], 9),
+        shop(PLAYTIME_CERT, [22, 'DIAMOND_BLOCK'], 77),
+        shop(PLAYTIME_CERT, [28, 'DIAMOND_BLOCK'], 26),
+        shop(PLAYTIME_CERT, [32, 'DIAMOND_BLOCK'], 41),
+        shop(PLAYTIME_CERT, [55, 'DIAMOND_BLOCK'], 4),
+        shop(PLAYTIME_CERT, [64, 'DIAMOND_BLOCK'], 4),
+    ];
+}
+
+Given('playtime certificates are stocked deeply at 16 diamond blocks alongside dearer listings up to 64', async ({ page }) => {
+    resetShops();
+    await openWithShops(page, { data: playtimeCertShops() });
+});
+
+Given('shops ask 22 diamond blocks for a playtime certificate while 30-day history holds 16', async ({ page }) => {
+    resetShops();
+    await page.route(`${HISTORY_URL}/market-prices`, async route => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                v: 1,
+                at: 1_800_000_000,
+                prices: { 'playtime certificate [efficiency 1]|diamond': 16 * 9 },
+            }),
+        });
+    });
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                data: [
+                    ...shops(3, [1, 'DIAMOND'], [150, 'EMERALD']),
+                    ...shops(3, [144, 'EMERALD'], [1, 'DIAMOND']),
+                    ...shops(3, [1, 'DIAMOND'], PLAYTIME_CERT),
+                    ...shops(4, PLAYTIME_CERT, [22, 'DIAMOND_BLOCK']),
+                ],
+            }),
+        });
+    });
+    await page.goto('./');
+    await expect(page.locator('.trade-row').first()).toBeVisible({ timeout: 10_000 });
+});
+
+Given('market price history cannot be reached and playtime certificates are stocked deeply at 16 diamond blocks', async ({ page }) => {
+    resetShops();
+    await page.route(`${HISTORY_URL}/market-prices`, async route => {
+        await route.abort('failed');
+    });
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: playtimeCertShops() }) });
+    });
+    await page.goto('./');
+    await expect(page.locator('.trade-row').first()).toBeVisible({ timeout: 10_000 });
+});
+
+Then('{string} reads a rate between {int} and {int}', async ({ page }, currency: string, low: number, high: number) => {
+    const text = (await rowOf(page, currency).locator('.calc-value').textContent() ?? '').replaceAll(/[,≈\s]/g, '');
+    const value = Number.parseFloat(text);
+    expect(value).toBeGreaterThanOrEqual(low);
+    expect(value).toBeLessThanOrEqual(high);
 });

@@ -11,8 +11,10 @@
 import { DATA_REFRESH } from '../constants/thresholds.js';
 import { createVisibilityPoller, type VisibilityPoller } from '../polling/visibility-poller.js';
 import { getConfig } from '../stores/config-store.js';
+import type { MarketPriceMap } from '../valuation/market-price.js';
 import { showFreshness } from './freshness-view.js';
 import type { MappingRule } from './mapping-rules.js';
+import { fetchMarketPrices } from './market-prices-fetch.js';
 import type { NewTradeKeys } from './new-trade-keys.js';
 import { fetchShopPayload, reuseInFlight } from './refresh-fetch.js';
 import type { InitialShopData } from './shop-fetch.js';
@@ -37,6 +39,7 @@ export interface RefreshContext {
 /** The initial load the refreshes continue from */
 export interface InitialLoad extends InitialShopData<ProcessedShopData> {
     readonly rules: readonly MappingRule[];
+    readonly historyPrices?: MarketPriceMap | undefined;
 }
 
 /** See {@link createDataRefresh} */
@@ -64,6 +67,8 @@ interface RefreshState {
     readonly currentShown: boolean;
     /** When the data shown was loaded or stored */
     readonly lastUpdated: Readonly<Date> | undefined;
+    /** Latest 30-day smoothed market prices fetched from the history Worker */
+    readonly historyPrices: MarketPriceMap | undefined;
 }
 
 /** What a refresh did: where the data now shown came from, whether it changed, and the state for the next one */
@@ -117,7 +122,8 @@ async function fetchAndApply(context: RefreshContext, state: RefreshState, signa
             return { source, changed: false, state: next };
         }
 
-        const processed = await context.processPayload(result.payload, state.rules, signal);
+        const historyPrices = await fetchMarketPrices(getConfig().historyUrl, undefined, signal) ?? state.historyPrices;
+        const processed = await context.processPayload(result.payload, state.rules, signal, historyPrices);
         if (processed.kind === 'invalid') {
             console.warn('Invalid shop data format');
             return failed();
@@ -125,7 +131,7 @@ async function fetchAndApply(context: RefreshContext, state: RefreshState, signa
         const appeared = context.apply(processed.data);
         // Trades that appeared since the last refresh are new, unless what was shown was an old stored copy
         if (state.currentShown) { context.newTrades.addAppeared(appeared, Date.now()); }
-        const next = loaded(state, result.storedAt, { lastPayload: result.payload, lastValidator: result.validator, currentShown: source === 'fresh' });
+        const next = loaded(state, result.storedAt, { lastPayload: result.payload, lastValidator: result.validator, currentShown: source === 'fresh', historyPrices });
         return { source, changed: true, state: next };
     } catch (error) {
         console.warn('Error refreshing shop data:', error);
@@ -139,7 +145,7 @@ async function fetchAndApply(context: RefreshContext, state: RefreshState, signa
  * @returns Start, refresh now, and the hidden page's interval
  */
 export function createDataRefresh(context: RefreshContext): DataRefresh {
-    let state: RefreshState = { rules: [], lastPayload: undefined, lastValidator: undefined, currentShown: false, lastUpdated: undefined };
+    let state: RefreshState = { rules: [], lastPayload: undefined, lastValidator: undefined, currentShown: false, lastUpdated: undefined, historyPrices: undefined };
     let poller: VisibilityPoller | undefined;
 
     /**
@@ -162,7 +168,7 @@ export function createDataRefresh(context: RefreshContext): DataRefresh {
     const refresh = reuseInFlight(refreshOnce);
 
     function start(initial: InitialLoad, updated: Readonly<Date>): void {
-        state = { rules: initial.rules, lastPayload: initial.payload, lastValidator: initial.validator, currentShown: !initial.storedAt, lastUpdated: updated };
+        state = { rules: initial.rules, lastPayload: initial.payload, lastValidator: initial.validator, currentShown: !initial.storedAt, lastUpdated: updated, historyPrices: initial.historyPrices };
         const intervalMs = getConfig().dataRefreshMs;
         poller?.stop();
         poller = intervalMs > 0

@@ -19,6 +19,8 @@ export interface PriceEntry {
     readonly z: number;
     /** Shop owner; prices from one owner count as a single independent source */
     readonly owner?: string | undefined;
+    /** Units of the result item available in stock (Infinity for admin shops); defaults to 1 when omitted */
+    readonly stock?: number | undefined;
 }
 
 export interface ItemValueEntry {

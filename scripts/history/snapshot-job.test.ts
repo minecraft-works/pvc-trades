@@ -1,4 +1,4 @@
-﻿import { describe, expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { processTrade } from '../../src/library.js';
 import type { DeviationResult } from '../../src/search/deviation.js';
@@ -255,7 +255,7 @@ describe('missingTables', () => {
     test('names the tables a database without the migrations lacks, and none after them', async () => {
         // This directory has no .sql files: an empty database, as before "Deploy Workers" ran
         const empty = createD1Stub(new URL('.', import.meta.url));
-        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot', 'trade_seen', 'shop_deals']);
+        await expect(missingTables(stubClient(empty))).resolves.toEqual(['pair', 'price_point', 'snapshot', 'trade_seen', 'shop_deals', 'market_prices']);
 
         await expect(missingTables(stubClient(createD1Stub(MIGRATIONS)))).resolves.toEqual([]);
     });

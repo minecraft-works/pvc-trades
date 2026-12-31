@@ -104,7 +104,12 @@ page (`showInPage()`: the Map and Route views) leaves it where it was.
    `SHOP_WORKER.PROCESS_TIMEOUT_MS`, 15 s: the worker's own limit, apart from
    the refresh's abort signal) the same
    pipeline runs on the main thread from the lazy `shop-pipeline` chunk.
-4. **Valuation** (`src/valuation/`, ADR-019), computed in the worker from
+4. **Valuation** (`src/valuation/`, ADR-019, ADR-069), computed in the worker from
+   the tradable trades (in stock, chest not full: `isTradable()`; the same
+   rule holds for the flips, alerts and price history) and the 30-day smoothed
+   prices fetched in parallel from `GET /market-prices` (`market-prices-fetch.ts`);
+   each pair's market price is the stock-weighted `reasonablePrice()` blended
+   with the 30-day EMA (`valuation/market-price.ts`, ADR-069):
    the tradable trades (in stock, chest not full: `isTradable()`; the same
    rule holds for the flips, alerts and price history):
    - trades are converted to **base units** (a block that crafts back into

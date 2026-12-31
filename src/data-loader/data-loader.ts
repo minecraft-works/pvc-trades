@@ -27,6 +27,7 @@ import type { PriceTables } from '../valuation/valuation-model.js';
 import { showFreshness } from './freshness-view.js';
 import { loadAndStart } from './load-and-start.js';
 import { type MappingRule, MappingRuleGuard } from './mapping-rules.js';
+import { fetchMarketPrices } from './market-prices-fetch.js';
 import { createNewTradeKeys, type NewTradeKeys } from './new-trade-keys.js';
 import type { DataRefresh, InitialLoad, RefreshContext } from './refresh-loader.js';
 import { fetchInitialShopData } from './shop-fetch.js';
@@ -155,25 +156,27 @@ async function fetchInitialData(cache: RequestCache, processPayload: ShopProcess
         if (!rules) { throw new Error('Invalid mapping rules format'); }
         return rules;
     });
+    const configLoaded = configStore.load();
+    const marketPricesRequest = configLoaded.then(() => fetchMarketPrices(getConfig().historyUrl));
     // The pipeline is given the core blocks and block conversions from their stores: processing waits
     // for them, or the prices and deals would depend on which file arrived first
-    const inputsLoaded = Promise.all([rulesRequest, blockConversionsStore.load(), coreBlocksStore.load()]);
+    const inputsLoaded = Promise.all([rulesRequest, blockConversionsStore.load(), coreBlocksStore.load(), marketPricesRequest]);
     const process = async (payload: string): Promise<ProcessedShopData | undefined> => {
         await inputsLoaded;
-        const processed = await processPayload(payload, await rulesRequest);
+        const processed = await processPayload(payload, await rulesRequest, undefined, await marketPricesRequest);
         return processed.kind === 'processed' ? processed.data : undefined;
     };
-    const dataRequest = configStore.load().then(() => fetchInitialShopData({
+    const dataRequest = configLoaded.then(() => fetchInitialShopData({
         url: getConfig().dataUrl,
         fetch: (input, init) => fetch(input, init),
         cache,
         process,
     }));
-    const [shops, rules] = await Promise.all([dataRequest, rulesRequest, inputsLoaded]);
+    const [shops, rules, , historyPrices] = await Promise.all([dataRequest, rulesRequest, inputsLoaded, marketPricesRequest]);
     if (!shops) {
         throw new Error('Failed to load shop data');
     }
-    return { ...shops, rules };
+    return { ...shops, rules, historyPrices };
 }
 
 /**

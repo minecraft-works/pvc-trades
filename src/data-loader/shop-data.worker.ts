@@ -25,11 +25,11 @@ self.addEventListener('message', (event) => {
         settings = request.settings;
         return;
     }
-    const { id, payload } = request;
+    const { id, payload, historyPrices } = request;
     let messages: Iterable<ShopWorkerResponse>;
     try {
         if (!settings) { throw new Error('Shop data worker has no settings'); }
-        messages = toWorkerMessages(id, processShopPayload(payload, settings), SHOP_WORKER.TRADES_PER_MESSAGE);
+        messages = toWorkerMessages(id, processShopPayload(payload, settings, historyPrices), SHOP_WORKER.TRADES_PER_MESSAGE);
     } catch (error) {
         messages = [{ id, kind: 'error', error: String(error) }];
     }

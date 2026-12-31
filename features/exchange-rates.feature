@@ -79,3 +79,21 @@ Feature: Exchange rates
     When I view the dialog on a phone 390 pixels wide
     Then nothing in the exchange rates dialog scrolls sideways
     And the amount opens the number keypad
+
+  Scenario: A well-stocked cheaper shop sets a reasonable rate despite overpriced listings
+    Given playtime certificates are stocked deeply at 16 diamond blocks alongside dearer listings up to 64
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    Then "Diamond block" reads a rate between 16 and 18
+
+  Scenario: Smoothed 30-day market history holds a rate steady after a buyout
+    Given shops ask 22 diamond blocks for a playtime certificate while 30-day history holds 16
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    Then "Diamond block" reads a rate between 16 and 17
+
+  Scenario: Rates still load from live stock when market price history is unreachable
+    Given market price history cannot be reached and playtime certificates are stocked deeply at 16 diamond blocks
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    Then "Diamond block" reads a rate between 16 and 18
