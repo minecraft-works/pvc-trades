@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveAsApp, onUserMove, reachableZoom, setViewAsApp } from './map-camera';
+import { isSyncingMove, moveAsApp, onUserMove, reachableZoom, setViewAsApp, setViewDuringSync } from './map-camera';
 
 /**
  * A pixel point, as Leaflet's project() returns
@@ -191,6 +191,22 @@ describe('setViewAsApp', () => {
         expect(map.setViews).toBe(2);
         setViewAsApp(asMap(map), [101, 100], 2);
         expect(map.setViews).toBe(3);
+    });
+});
+
+describe('setViewDuringSync', () => {
+    it('marks the map as syncing only during the synchronous moveend', () => {
+        const map = createFakeMap();
+        const states: boolean[] = [];
+        map.on('moveend', () => { states.push(isSyncingMove(map)); });
+
+        expect(isSyncingMove(map)).toBe(false);
+        expect(setViewDuringSync(asMap(map), [50, 50], 1)).toBe(true);
+        expect(states).toEqual([true]);
+        expect(isSyncingMove(map)).toBe(false);
+
+        expect(setViewDuringSync(asMap(map), [50, 50], 1)).toBe(false);
+        expect(states).toEqual([true]);
     });
 });
 

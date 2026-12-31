@@ -194,13 +194,17 @@ function toBlockCoords(latLng: L.LatLng, center: CenterTile): { readonly x: numb
  */
 function setupCursorCoords(options: Pick<MapControlsOptions, 'map' | 'dialog' | 'coords' | 'worldId' | 'center' | 'restoreCoords'>): void {
     const { map, dialog, coords, worldId, center, restoreCoords } = options;
+    let dragging = false;
     const showAt = (latLng: L.LatLng): void => {
         const { x, z } = toBlockCoords(latLng, center);
         const isDouble = dialog.classList.contains('map-dialog--double');
-        coords.textContent = isDouble ? formatDualCursorCoords(worldId, x, z) : formatCursorCoords(worldId, x, z);
+        const text = isDouble ? formatDualCursorCoords(worldId, x, z) : formatCursorCoords(worldId, x, z);
+        if (coords.textContent !== text) { coords.textContent = text; }
         coords.classList.remove('hidden');
     };
-    map.on('mousemove', (event: L.LeafletMouseEvent) => { showAt(event.latlng); });
+    map.on('dragstart', () => { dragging = true; });
+    map.on('dragend', () => { dragging = false; });
+    map.on('mousemove', (event: L.LeafletMouseEvent) => { if (!dragging) { showAt(event.latlng); } });
     map.on('mouseout', () => {
         if (!globalThis.matchMedia('(pointer: coarse)').matches) { restoreCoords(); }
     });

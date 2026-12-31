@@ -220,6 +220,28 @@ function attachTileElement<S extends ShopLocation>(
 }
 
 /**
+ * Detach any attached tiles that are no longer visible or have left the padded viewport
+ * @param attached - Currently attached tiles
+ * @param visible - Visible tile map for the current zoom
+ * @param near - Padded viewport bounds
+ * @param layer - Leaflet layer group holding attached markers
+ */
+function detachOutside<S extends ShopLocation>(
+    attached: Set<TileRecord<S>>,
+    visible: ReadonlyMap<TileRecord<S>, VisibleTile<S>>,
+    near: L.LatLngBounds,
+    layer: L.LayerGroup,
+): void {
+    for (const tile of attached) {
+        const shown = visible.get(tile);
+        if (!shown || !near.contains(shown.displayLatLng)) {
+            if (tile.marker) { layer.removeLayer(tile.marker); }
+            attached.delete(tile);
+        }
+    }
+}
+
+/**
  * Create virtualized placed tiles for collectables and map art in one world.
  * Only visible group leaders (or expanded stack members when zoomed in) inside
  * the padded viewport are attached to Leaflet.
@@ -241,13 +263,7 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
 
     const syncVisible = (): void => {
         const near = map.getBounds().pad(DRAW_AHEAD);
-        for (const tile of attached) {
-            const shown = visible.get(tile);
-            if (!shown || !near.contains(shown.displayLatLng)) {
-                if (tile.marker) { layer.removeLayer(tile.marker); }
-                attached.delete(tile);
-            }
-        }
+        detachOutside(attached, visible, near, layer);
         for (const [tile, { displayLatLng, behind }] of visible) {
             if (!near.contains(displayLatLng)) { continue; }
             const marker = createTileMarker(map, tile, options.drawn, () => {
@@ -255,7 +271,7 @@ export function createPlacedTiles<S extends ShopLocation>(map: L.Map, options: P
                 onSelectShop(tile.shop, { pan: hidden.length === 0 });
                 if (hidden.length > 0) { openDotGroup(map, [tile, ...hidden], { onSelectShop, size: PLACED_SIZE, expandZoom: EXPAND_MIN_ZOOM }); }
             });
-            marker.setLatLng(displayLatLng);
+            if (!marker.getLatLng().equals(displayLatLng)) { marker.setLatLng(displayLatLng); }
             if (!attached.has(tile)) {
                 layer.addLayer(marker);
                 attached.add(tile);

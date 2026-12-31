@@ -98,6 +98,7 @@ function getSeamlessImageOverlay(): NonNullable<typeof SeamlessImageOverlay> {
                 padImage(this, 1);
             },
             _animateZoom(this: SeamlessOverlayInternals, event: L.ZoomAnimEvent): void {
+                if (this._image?.parentElement?.style.display === 'none') { return; }
                 baseAnimateZoom.call(this, event);
                 if (this._map) { padImage(this, this._map.getZoomScale(event.zoom)); }
             },

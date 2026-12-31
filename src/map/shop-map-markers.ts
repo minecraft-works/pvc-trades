@@ -13,6 +13,7 @@ import { html } from 'lit-html';
 import { renderToElement } from '../rendering/render.js';
 import { isAdminShop, type ShopLocation } from '../search/shop-filter.js';
 import { leaflet } from './leaflet.js';
+import { isSyncingMove } from './map-camera.js';
 import { getMarkerScale, toLeafletCoordsRelative } from './map-math.js';
 import { createPlacedTiles, PLACED_SIZE } from './placed-tiles-view.js';
 import type { PlacedMark } from './result-shops.js';
@@ -87,17 +88,13 @@ export interface ShopMapMarkers<S extends ShopLocation = ShopLocation> {
 }
 
 /**
- * Create a clickable dot for every shop in this world; hovering shows the
- * shop's name. A modifier gives a dot its deal's colour, else it is
- * black-and-white, so it doesn't compete with the selected shop (blue).
- * They are map markers, so they move with the zoom animation, at one size.
- * All dots (at most a few hundred shops) are on the map; where they would
- * overlap only the best deal shows, stacked (shop-map-groups.ts).
+ * Create lightweight records for every shop in this world; markers are created
+ * lazily and virtualized to the padded viewport by `createShopDotGroups` (ADR-070).
  * @param map - Results map
  * @param options - Shops, world and click handler
- * @returns The grouped dots, and the layer that holds them
+ * @returns The grouped dots and the layer that holds attached ones
  */
-function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup; readonly dots: readonly ShopDot<S>[] } {
+function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): { readonly groups: ShopDotGroups<S>; readonly layer: L.LayerGroup } {
     const { shops, worldId, center, onSelectShop } = options;
     const dotSize = SHOP_DOT_ICON_SIZE;
     const half = dotSize / 2;
@@ -121,39 +118,42 @@ function addShopDots<S extends ShopLocation>(map: L.Map, options: ShopMapMarkers
     for (const shop of shops) {
         if (getWorldId(shop.world) !== worldId || options.placedDraw?.(shop)) { continue; }
         const { lat, lng } = toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
+        const latLng = leaflet().latLng(lat, lng);
         const name = shop.shopName ?? shop.shopOwner ?? 'Shop';
         const ownerName = isAdminShop(shop) ? 'admin shop' : shop.shopOwner;
         const owner = shop.shopName && shop.shopOwner ? ` · ${ownerName}` : '';
-        const marker = leaflet().marker([lat, lng], { icon: iconFor(shop), keyboard: false, zIndexOffset: Z_SHOP_DOT })
-            // No trade count here: the pill's "All N trades" counts every shop with this name
-            .bindTooltip(() => renderToElement(html`<strong>${name}</strong>${owner}`), {
-                className: 'map-shop-tooltip',
-                direction: 'top',
-                offset: [0, -half],
-            });
-        layer.addLayer(marker);
-        dots.push({ shop, marker });
+        dots.push({
+            shop,
+            latLng,
+            marker: undefined,
+            createMarker: () => leaflet().marker(latLng, { icon: iconFor(shop), keyboard: false, zIndexOffset: Z_SHOP_DOT })
+                // No trade count here: the pill's "All N trades" counts every shop with this name
+                .bindTooltip(() => renderToElement(html`<strong>${name}</strong>${owner}`), {
+                    className: 'map-shop-tooltip',
+                    direction: 'top',
+                    offset: [0, -half],
+                }),
+        });
     }
-    return { layer, dots, groups: createShopDotGroups(map, { dots, onSelectShop, size: dotSize, priority: options.dotPriority }) };
+    return { layer, groups: createShopDotGroups(map, { layer, dots, onSelectShop, size: dotSize, priority: options.dotPriority }) };
 }
 
 /**
- * Marker sizes follow the zoom: set to the target size when a zoom animation
- * starts, so CSS animates the size alongside the map. Continuous zooms (pinch)
- * fire 'zoom' every frame; restyling ~1000 markers each time is costly, so
- * the size only updates once it changed noticeably.
+ * Marker sizes follow the zoom: set directly on the selected pin element rather
+ * than `#map-container`, so updating `--marker-scale` never invalidates styles
+ * across thousands of descendant map elements (ADR-070).
  * @param map - Shop map
- * @param container - Element that carries `--marker-scale`
+ * @param pin - Selected shop pin marker
  * @param ends - Collects what stops following the zoom
- * @returns Function that sets the size for a zoom
+ * @returns Function that sets the size for a zoom (force reapplies after icon swap)
  */
-function bindMarkerScale(map: L.Map, container: HTMLElement, ends: (() => void)[]): (zoom: number) => void {
+function bindMarkerScale(map: L.Map, pin: L.Marker, ends: (() => void)[]): (zoom: number, force?: boolean) => void {
     let markerScale = 0;
-    const setMarkerScale = (zoom: number): void => {
+    const setMarkerScale = (zoom: number, force = false): void => {
         const scale = getMarkerScale(zoom);
-        if (Math.abs(scale - markerScale) < MARKER_SCALE_STEP) { return; }
+        if (!force && Math.abs(scale - markerScale) < MARKER_SCALE_STEP) { return; }
         markerScale = scale;
-        container.style.setProperty('--marker-scale', scale.toFixed(3));
+        pin.getElement()?.style.setProperty('--marker-scale', scale.toFixed(3));
     };
     const onZoomAnim = (event: L.ZoomAnimEvent): void => { setMarkerScale(event.zoom); };
     const onZoom = (): void => { setMarkerScale(map.getZoom()); };
@@ -238,17 +238,17 @@ function bindSelectedTooltip<S extends ShopLocation>(pin: L.Marker, shop: S, off
 export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options: ShopMapMarkersOptions<S>): ShopMapMarkers<S> {
     const { container, center } = options;
     const ends: (() => void)[] = [];
-    const setMarkerScale = bindMarkerScale(map, container, ends);
     const dots = addShopDots(map, options);
     const placed = createPlacedTiles(map, options);
     const toLatLng = (shop: S): L.LatLngLiteral => toLeafletCoordsRelative(shop.x, shop.z, center.tileX, center.tileZ, TILE_CONFIG.tileSize);
     const pin = addPin(map, options.selected && toLatLng(options.selected));
+    const setMarkerScale = bindMarkerScale(map, pin, ends);
     let selectedShop: S | undefined = options.selected;
     const syncPinPosition = (): void => {
         if (selectedShop) { pin.setLatLng(dots.groups.positionOf(selectedShop) ?? toLatLng(selectedShop)); }
     };
     const update = (always = false): void => { dots.groups.update(always); placed?.update(always); syncPinPosition(); };
-    const onMoveEnd = (): void => { update(); };
+    const onMoveEnd = (): void => { if (!isSyncingMove(map)) { update(); } };
     map.on('moveend', onMoveEnd);
     const defaultPin = bluePinIcon();
     let pinShowingItem = false;
@@ -263,6 +263,7 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
             pinShowingItem = false;
         }
         pin.setOpacity(1);
+        setMarkerScale(map.getZoom(), true);
         return pinShowingItem ? PLACED_SIZE / 2 : PIN_SIZE / 2;
     };
     const setSelected = (shop: S | undefined): void => {
@@ -284,9 +285,9 @@ export function createShopMapMarkers<S extends ShopLocation>(map: L.Map, options
         pin,
         select: setSelected,
         deselect: () => { setSelected(undefined); },
-        refresh: () => { setMarkerScale(map.getZoom()); update(true); updateZoomClass(); },
+        refresh: () => { setMarkerScale(map.getZoom(), true); update(true); updateZoomClass(); },
         drawn: () => placed?.drawn() ?? new Map(),
-        shopOf: element => (element instanceof HTMLElement ? dots.dots.find(dot => dot.marker.getElement() === element)?.shop : undefined) ?? placed?.shopOf(element),
+        shopOf: element => dots.groups.shopOf(element) ?? placed?.shopOf(element),
         selectedPoint() {
             const point = selectedShop ? map.latLngToContainerPoint(pin.getLatLng()) : undefined;
             const rect = point ? map.getContainer().getBoundingClientRect() : undefined;

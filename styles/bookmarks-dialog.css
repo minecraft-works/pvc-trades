@@ -254,10 +254,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
     color: #fff;
-    filter: drop-shadow(0 0 6px var(--bm-color)) drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--bm-color) 45%, transparent) 0%, transparent 72%);
     transition: transform 0.12s ease-out;
 }
 

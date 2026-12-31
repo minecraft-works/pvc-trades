@@ -28,11 +28,13 @@ Feature: Results map
     Then the results map zooms in to expand the shops
     And a shop is selected on the Map view
     And the results map shows no grouped dot
-    And the results map shows 5 shop dots
+    And the results map shows 4 shop dots
     And no shown shop dot covers another
     When I go back in the browser
     Then the results map stays at its zoom
     And the results map has no shop selected
+    When I go forward in the browser
+    Then the results map zooms in to expand the shops
     When I click the shop "Upper Elytras" on the map
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
 
@@ -128,3 +130,11 @@ Feature: Results map
     And the results map draws the Nearby circle
     When I switch the results map to "Nether (1)"
     Then the results map shows 1 shop dot
+
+  @results-map @map
+  Scenario: Off-screen and grouped shop dots are virtualized out of the DOM
+    Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether
+    When I search for "elytra" in the want field
+    And I open the results map
+    Then the map container should not carry the "--marker-scale" custom property
+    And the map should attach fewer than 300 shop dot markers in the DOM

@@ -26,6 +26,19 @@ const MOVE_STARTS = 'zoomstart movestart';
 
 /** Maps the app is moving now, with how many of its moves are under way */
 const appMoves = new WeakMap<object, number>();
+/** Maps currently mirroring a linked pane's drag frame-by-frame (ADR-070) */
+const syncingMoves = new WeakSet<object>();
+
+/**
+ * Whether `map` is currently receiving a mid-drag camera mirror from a linked pane.
+ * Listeners on `moveend` (tile loading, marker virtualization) can skip work while
+ * this is true and run once when the linked drag settles.
+ * @param map - The map
+ * @returns True during a synced mid-drag `setView`
+ */
+export function isSyncingMove(map: object): boolean {
+    return syncingMoves.has(map);
+}
 
 /**
  * Mark one more of the app's moves under way on a map
@@ -130,12 +143,31 @@ export function reachableZoom(map: Pick<ViewedMap, 'getMinZoom' | 'getMaxZoom' |
  * @param map - The map
  * @param center - Where its middle goes
  * @param zoom - The zoom wanted
+ * @returns True when the map's view actually moved
  */
-export function setViewAsApp(map: ViewedMap, center: L.LatLngExpression, zoom: number): void {
+export function setViewAsApp(map: ViewedMap, center: L.LatLngExpression, zoom: number): boolean {
     const target = reachableZoom(map, zoom);
     const shown = map.getZoom() === target && map.project(center, target).distanceTo(map.project(map.getCenter(), target)) < SAME_VIEW_PX;
-    if (shown) { return; }
+    if (shown) { return false; }
     moveAsApp(map, () => map.setView(center, target, { animate: false }));
+    return true;
+}
+
+/**
+ * Mirror a linked pane's view mid-drag without triggering heavy `moveend` work
+ * (tile loads, marker virtualization) on every drag frame (ADR-070).
+ * @param map - Target map
+ * @param center - Where its middle goes
+ * @param zoom - The zoom wanted
+ * @returns True when the map's view actually moved
+ */
+export function setViewDuringSync(map: ViewedMap, center: L.LatLngExpression, zoom: number): boolean {
+    syncingMoves.add(map);
+    try {
+        return setViewAsApp(map, center, zoom);
+    } finally {
+        syncingMoves.delete(map);
+    }
 }
 
 /**

@@ -163,11 +163,6 @@
 #map-container-secondary .leaflet-image-layer {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
-
-    /* Reduce moiré during panning by promoting to GPU layer */
-    will-change: transform;
-    backface-visibility: hidden;
-    transform: translateZ(0);
 }
 
 /* When zoomed out, use smooth rendering to avoid moiré */
@@ -345,10 +340,15 @@
     transition: transform 0.15s cubic-bezier(0, 0, 0.25, 1);
 }
 
-/* Disable continuous background-position repaint animation on map markers to keep pan/zoom smooth */
+/* Disable continuous background-position repaint animation and expensive blend readback on map markers (ADR-070) */
 .placed-marker .item-glint-texture,
 .leaflet-pin-marker--item .item-glint-texture {
     animation: none;
+}
+
+.placed-marker .item-glint {
+    mix-blend-mode: normal;
+    opacity: 0.35;
 }
 
 .placed-marker:hover .placed-marker-picture {

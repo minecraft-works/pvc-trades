@@ -160,10 +160,16 @@ When('I tap the {string} layer', async ({ page }, label: string) => {
     await page.locator(`${PANEL} .map-layer`, { hasText: new RegExp(`^${label}$`, 'u') }).tap();
 });
 
+async function countDrawnShops(page: Page, selector: string): Promise<number> {
+    return page.locator(selector).evaluateAll(elements =>
+        elements.reduce((total, element) => total + 1 + Number((element as HTMLElement).dataset['behind'] ?? 0), 0),
+    );
+}
+
 Then('the map draws {int} player shop(s) and {int} admin shop(s)', async ({ page }, players: number, admins: number) => {
-    // Every shop has its marker, also one hidden behind an overlapping dot
-    await expect(page.locator('#map-container .shop-dot-marker--player')).toHaveCount(players);
-    await expect(page.locator('#map-container .shop-dot-marker--admin')).toHaveCount(admins);
+    // Virtualized dots represent overlapping shops via data-behind on the visible leader (ADR-070)
+    await expect.poll(() => countDrawnShops(page, '#map-container .shop-dot-marker--player')).toBe(players);
+    await expect.poll(() => countDrawnShops(page, '#map-container .shop-dot-marker--admin')).toBe(admins);
 });
 
 Then('the player shops\' dots are white and the admin shops\' black', async ({ page }) => {
@@ -173,4 +179,15 @@ Then('the player shops\' dots are white and the admin shops\' black', async ({ p
 
 Then('the collectables\' filter is on {string}', async ({ page }, choice: string) => {
     await expect(page.locator('#collectables-page [aria-label="Show"] .dialog-segment[aria-checked="true"]')).toHaveText(new RegExp(`^${choice}`, 'u'));
+});
+
+Then('every placed map art canvas on the map is at most {int} pixels wide and tall', async ({ page }, maxSize: number) => {
+    const sizes = await page.locator('#map-dialog .placed-marker-picture canvas').evaluateAll(elements =>
+        elements.map(canvas => ({ width: (canvas as HTMLCanvasElement).width, height: (canvas as HTMLCanvasElement).height })),
+    );
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const { width, height } of sizes) {
+        expect(width).toBeLessThanOrEqual(maxSize);
+        expect(height).toBeLessThanOrEqual(maxSize);
+    }
 });

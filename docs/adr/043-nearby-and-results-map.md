@@ -126,8 +126,10 @@ different content (`openResults()` in `map/shop-map-dialog.ts`,
   don't shrink below full size when zoomed out.
 - **Dots that would overlap** at the current zoom (within 18 px of a better
   one, `map/dot-groups.ts`, pure): only the best deal shows, stacked (a second dot of its kind peeking out behind it; a "+N" count until December 2026, clutter on a busy map) for
-  the shops behind it, which fade in as the map zooms in
-  (`map/shop-map-groups.ts`; no clustering library, ADR-021). Clicking it
+  the shops behind it, which appear as the map zooms in
+  (`map/shop-map-groups.ts`; no clustering library, ADR-021; amended by ADR-070
+  to virtualize dots to the padded viewport so hidden and off-screen shops hold
+  no DOM markers). Clicking it
   selects its shop and flies in at most two zoom levels; shops on one spot
   are listed to pick from (ADR-058 §4).
 - **A click selects what it is on, a click on the ground selects nothing**:

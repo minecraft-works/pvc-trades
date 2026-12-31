@@ -8,13 +8,19 @@
  * @module map-art/map-art-placed-view
  */
 
+import { html } from 'lit-html';
+
 import type { PlacedMark } from '../map/result-shops.js';
 import { renderTemplate } from '../rendering/render.js';
 import { createShownCheck, type GallerySearch, layerSpots, type ViewShow } from '../views/gallery-filter.js';
-import { pictureTemplate } from './map-art-cards.js';
 import { loadMapPicture } from './map-art-client.js';
-import { type GalleryPicture, pictureEntry } from './map-art-index.js';
+import { type GalleryPicture, type MapArtPiece, pictureEntry } from './map-art-index.js';
 import { paintMapPicture, paintPiece } from './map-art-view.js';
+
+/** Maximum pixel size of a map marker's art thumbnail canvas (ADR-070) */
+const MAP_THUMB_MAX_PX = 64;
+/** Class applied to a map art canvas whose picture could not be loaded */
+const FAILED_CLASS = 'map-art-failed';
 
 /**
  * Draw a canvas's picture or larger picture
@@ -33,29 +39,50 @@ export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPictu
     if (piece) {
         return paintPiece(canvas, piece, historyUrl, signal).then((drawn) => {
             if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
-            if (!drawn) { canvas.classList.add('map-art-failed'); }
+            if (!drawn) { canvas.classList.add(FAILED_CLASS); }
             canvas.dataset['shown'] = 'true';
             return drawn;
         });
     }
     return loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '', signal).then((indices) => {
         if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
-        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add('map-art-failed'); }
+        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add(FAILED_CLASS); }
         canvas.dataset['shown'] = 'true';
         return indices !== undefined;
     });
 }
 
 /**
- * Draw a picture on its tile of the map: its thumbnail, painted from its colours
+ * Compute bounded thumbnail canvas dimensions for a picture on the map (at most
+ * `MAP_THUMB_MAX_PX` on the longest side, preserving aspect ratio)
+ * @param piece - Optional multi-map piece layout
+ * @returns Canvas width, height, and per-cell size in pixels
+ */
+function mapThumbSize(piece: MapArtPiece | undefined): { readonly width: number; readonly height: number; readonly cell: number } {
+    if (!piece) { return { width: MAP_THUMB_MAX_PX, height: MAP_THUMB_MAX_PX, cell: MAP_THUMB_MAX_PX }; }
+    const cell = Math.max(1, Math.floor(MAP_THUMB_MAX_PX / Math.max(piece.width, piece.height)));
+    return { width: piece.width * cell, height: piece.height * cell, cell };
+}
+
+/**
+ * Draw a picture on its tile of the map: a bounded thumbnail canvas (≤ 64 px per
+ * side) painted from its colours so map markers never hold full-res wall backing stores
  * @param slot - The tile
  * @param picture - The picture
  * @param historyUrl - The history Worker
  */
 export function drawPictureOnMap(slot: HTMLElement, picture: GalleryPicture, historyUrl: string): void {
-    renderTemplate(pictureTemplate(picture, 'placed-marker-thumb'), slot);
+    const piece: MapArtPiece = picture.piece ?? { width: 1, height: 1, cells: [{ hash: picture.hash, rotation: 0 }] };
+    const { width, height, cell } = mapThumbSize(piece);
+    const label = picture.name || 'Map art';
+    renderTemplate(html`<canvas class="placed-marker-thumb" width=${width} height=${height} role="img" aria-label=${label}></canvas>`, slot);
     const canvas = slot.querySelector('canvas');
-    if (canvas) { void paint(canvas, [picture], historyUrl); }
+    if (!canvas) { return; }
+    canvas.dataset['painted'] = 'true';
+    void paintPiece(canvas, piece, historyUrl, undefined, cell).then((drawn) => {
+        if (!drawn) { canvas.classList.add(FAILED_CLASS); }
+        canvas.dataset['shown'] = 'true';
+    });
 }
 
 /**

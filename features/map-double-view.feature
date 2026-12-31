@@ -86,3 +86,13 @@ Feature: Double map view and world-dependent max zoom-out
     And the app is loaded with mock shop data
     When I open the results map
     Then the Overworld minZoom should be lower than the Nether minZoom
+
+  @map @double-view
+  Scenario: Panning far away prunes off-screen detail tiles while keeping Double view synced
+    Given the app is loaded with mock shop data
+    When I open the results map
+    And I choose "Double" for the map view mode
+    And I close the map layers menu
+    And I zoom the Overworld pane to detail level and pan far away
+    Then the Overworld pane should have pruned its earlier detail tiles
+    And the Nether pane should still be visible

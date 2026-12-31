@@ -32,15 +32,17 @@ const SHOP_EXPAND_STEP_PX = 20;
 const ZOOM_IN_PADDING = 0.1;
 /** Seconds the flight in takes */
 const FLY_SECONDS = 0.6;
-/** A hidden dot's class: faded out, not clickable */
-const HIDDEN_DOT = 'shop-dot-marker--hidden';
+/** How far past the map's edges a shop dot is attached ahead, as a share of the map */
+const DRAW_AHEAD = 0.25;
 /** How many dots hide behind a shown one (a data attribute on its marker), which then shows stacked */
 const BEHIND = 'data-behind';
 
-/** A shop with its own dot */
+/** A shop with its own lazily created dot marker */
 export interface ShopDot<S extends ShopLocation> {
     readonly shop: S;
-    readonly marker: L.Marker;
+    readonly latLng: L.LatLng;
+    readonly createMarker: () => L.Marker;
+    marker: L.Marker | undefined;
 }
 
 /** How a clicked shop becomes the selected one */
@@ -51,6 +53,8 @@ export interface ShopSelection {
 
 /** Options for {@link createShopDotGroups} */
 export interface ShopDotGroupsOptions<S extends ShopLocation> {
+    /** Layer group that holds currently attached dot markers */
+    readonly layer: L.LayerGroup;
     /** The shops' own dots, in the results' order */
     readonly dots: readonly ShopDot<S>[];
     /** Size of a dot's marker in pixels */
@@ -131,16 +135,13 @@ function listShops<S extends ShopLocation>(map: L.Map, shops: readonly S[], at: 
 }
 
 /**
- * Show a dot, stacked when shops hide behind it
- * @param dot - The dot
- * @param behind - How many
+ * Update the stacked attribute on an attached dot's DOM element
+ * @param element - Marker DOM element
+ * @param behindCount - How many shops hide behind this dot
  */
-function showDot<S extends ShopLocation>(dot: ShopDot<S>, behind: number): void {
-    const element = dot.marker.getElement();
+function syncDotBehind(element: HTMLElement | undefined, behindCount: number): void {
     if (!element) { return; }
-    element.classList.remove(HIDDEN_DOT);
-    const count = behind > 0 ? String(behind) : undefined;
-    // Only what changed: a zoom sorts out every dot
+    const count = behindCount > 0 ? String(behindCount) : undefined;
     if ((element.getAttribute(BEHIND) ?? undefined) === count) { return; }
     if (count === undefined) {
         element.removeAttribute(BEHIND);
@@ -149,24 +150,22 @@ function showDot<S extends ShopLocation>(dot: ShopDot<S>, behind: number): void 
     element.setAttribute(BEHIND, count);
 }
 
-/**
- * Hide a dot behind a shown one
- * @param dot - The dot
- */
-function hideDot<S extends ShopLocation>(dot: ShopDot<S>): void {
-    const element = dot.marker.getElement();
-    element?.classList.add(HIDDEN_DOT);
-    element?.removeAttribute(BEHIND);
-}
-
 /** The dots of a map */
 export interface ShopDotGroups<S extends ShopLocation> {
-    /** Bring the dots up to date with the zoom; `always` sorts them out at the same zoom too (the map's first view: its first moveend comes before the dots are drawn) */
+    /** Bring the dots up to date with the zoom and viewport; `always` sorts them out at the same zoom too */
     readonly update: (always?: boolean) => void;
     /** The selected shop always shows; undefined for none */
     readonly setSelected: (shop: S | undefined) => void;
     /** Current displayed position of a shop's dot (expanded grid slot when expanded, true position otherwise) */
     readonly positionOf: (shop: S) => L.LatLng | undefined;
+    /** Look up the shop represented by an attached marker DOM element */
+    readonly shopOf: (element: Element) => S | undefined;
+}
+
+/** One dot currently shown on the map: its display coordinates and any dots hidden behind it */
+interface VisibleDot<S extends ShopLocation> {
+    readonly displayLatLng: L.LatLng;
+    readonly behind: readonly ShopDot<S>[];
 }
 
 /**
@@ -174,95 +173,134 @@ export interface ShopDotGroups<S extends ShopLocation> {
  * @param map - Results map
  * @param group - Overlapping dots and their anchor pixel
  * @param zoom - Current map zoom
- * @param behind - Map of dots with hidden remainder
- * @param displayed - Map of each shown shop to its displayed LatLng
+ * @param visible - Output map of visible dots
+ * @param displayed - Output map of each shown shop to its displayed LatLng
  */
 function expandDotGroup<S extends ShopLocation>(
     map: L.Map,
     group: DotGroup<ShopDot<S>>,
     zoom: number,
-    behind: Map<ShopDot<S>, readonly ShopDot<S>[]>,
+    visible: Map<ShopDot<S>, VisibleDot<S>>,
     displayed: Map<S, L.LatLng>,
 ): void {
     const slots = expandGridOffsets(group.items.length, SHOP_EXPAND_STEP_PX);
     for (const [index, slot] of slots.entries()) {
         const dot = group.items[index];
         if (!dot) { continue; }
-        const latLng = map.unproject(leaflet().point(group.at.x + slot.dx, group.at.y + slot.dy), zoom);
-        dot.marker.setLatLng(latLng);
-        showDot(dot, slot.behind);
-        displayed.set(dot.shop, latLng);
-        behind.set(dot, slot.behind > 0 ? group.items.slice(slots.length) : []);
+        const displayLatLng = map.unproject(leaflet().point(group.at.x + slot.dx, group.at.y + slot.dy), zoom);
+        visible.set(dot, { displayLatLng, behind: slot.behind > 0 ? group.items.slice(slots.length) : [] });
+        displayed.set(dot.shop, displayLatLng);
     }
-    for (const dot of group.items.slice(slots.length)) { hideDot(dot); }
 }
 
 /**
- * Show the shops' dots, hiding those that would overlap a better one when
- * zoomed out, or expanding them into a centered grid once zoomed in to
- * {@link SHOP_EXPAND_MIN_ZOOM}. They are sorted out again when the zoom or
- * the selected shop changes; pans keep them.
+ * Resolve which shop dots show at a given zoom without touching the DOM
  * @param map - Results map
- * @param options - Dots, size, which shows first, and what clicks do
- * @returns Functions that sort the dots out again
+ * @param ordered - Dots in ranking order
+ * @param zoom - Current map zoom
+ * @param collide - Overlap distance in pixels
+ * @returns Visible dots and displayed positions
+ */
+function layoutDots<S extends ShopLocation>(
+    map: L.Map,
+    ordered: readonly ShopDot<S>[],
+    zoom: number,
+    collide: number,
+): { readonly visible: Map<ShopDot<S>, VisibleDot<S>>; readonly displayed: Map<S, L.LatLng> } {
+    const visible = new Map<ShopDot<S>, VisibleDot<S>>();
+    const displayed = new Map<S, L.LatLng>();
+    const expand = zoom >= SHOP_EXPAND_MIN_ZOOM;
+    for (const group of groupNearby(ordered, dot => map.project(dot.latLng, zoom), collide)) {
+        const [first, ...rest] = group.items;
+        if (!first) { continue; }
+        if (rest.length === 0 || !expand) {
+            visible.set(first, { displayLatLng: first.latLng, behind: rest });
+            displayed.set(first.shop, first.latLng);
+        } else {
+            expandDotGroup(map, group, zoom, visible, displayed);
+        }
+    }
+    return { visible, displayed };
+}
+
+/**
+ * Lazily create a shop dot's Leaflet marker on first appearance in the viewport
+ * @param dot - Shop dot record
+ * @param onClick - Click handler reading current hidden group members
+ * @returns The dot's Leaflet marker
+ */
+function ensureDotMarker<S extends ShopLocation>(dot: ShopDot<S>, onClick: () => void): L.Marker {
+    if (dot.marker) { return dot.marker; }
+    const marker = dot.createMarker();
+    marker.on('click', onClick);
+    dot.marker = marker;
+    return marker;
+}
+
+/**
+ * Virtualized shop dots (ADR-070): only visible group leaders (or expanded grid
+ * slots when zoomed in to {@link SHOP_EXPAND_MIN_ZOOM}) inside the padded
+ * viewport have Leaflet markers attached. Hidden and off-screen shops hold no
+ * DOM nodes, keeping pan and zoom smooth even with thousands of shops.
+ * @param map - Results map
+ * @param options - Layer, dots, size, priority, and click handler
+ * @returns Functions that keep the dots in sync with the map view
  */
 export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options: ShopDotGroupsOptions<S>): ShopDotGroups<S> {
-    const { dots } = options;
-    const origin = new Map(dots.map(dot => [dot, dot.marker.getLatLng()]));
+    const { layer, dots } = options;
+    const attached = new Set<ShopDot<S>>();
+    const elementToShop = new WeakMap<Element, S>();
     let shownAt: number | undefined;
     let selected: S | undefined;
-    /** The dots hidden behind each shown one */
-    let behind = new Map<ShopDot<S>, readonly ShopDot<S>[]>();
-    /** Current displayed LatLng of each visible shop */
+    let visible = new Map<ShopDot<S>, VisibleDot<S>>();
     let displayed = new Map<S, L.LatLng>();
-
-    const latLngOf = (dot: ShopDot<S>): L.LatLng => origin.get(dot) ?? dot.marker.getLatLng();
 
     const ranked = (prioritizeSelected: boolean): ShopDot<S>[] => dots
         .map((dot, index) => ({ dot, index, rank: prioritizeSelected && dot.shop === selected ? Number.NEGATIVE_INFINITY : options.priority(dot.shop) }))
         .toSorted((a, b) => a.rank - b.rank || a.index - b.index)
         .map(({ dot }) => dot);
 
-    const sortOut = (zoom: number): void => {
-        shownAt = zoom;
-        behind = new Map();
-        displayed = new Map();
-        const expand = zoom >= SHOP_EXPAND_MIN_ZOOM;
-        for (const group of groupNearby(ranked(!expand), dot => map.project(latLngOf(dot), zoom), options.collide ?? COLLIDE_PX)) {
-            const [first, ...rest] = group.items;
-            if (!first) { continue; }
-            if (rest.length === 0 || !expand) {
-                const pos = latLngOf(first);
-                first.marker.setLatLng(pos);
-                showDot(first, rest.length);
-                displayed.set(first.shop, pos);
-                behind.set(first, rest);
-                for (const dot of rest) {
-                    dot.marker.setLatLng(latLngOf(dot));
-                    hideDot(dot);
-                }
-            } else {
-                expandDotGroup(map, group, zoom, behind, displayed);
-            }
+    const onDotClick = (dot: ShopDot<S>): void => {
+        const hidden = visible.get(dot)?.behind ?? [];
+        options.onSelectShop(dot.shop, { pan: hidden.length === 0 });
+        if (hidden.length > 0) {
+            openDotGroup(map, [dot, ...hidden].map(item => ({ shop: item.shop, latLng: item.latLng })), options);
         }
     };
 
-    for (const dot of dots) {
-        dot.marker.on('click', () => {
-            // Read before the selection sorts the dots out again
-            const hidden = behind.get(dot) ?? [];
-            // The dot is its shop's own, "+N" or not: the press selects it, so the card never describes another shop
-            options.onSelectShop(dot.shop, { pan: hidden.length === 0 });
-            if (hidden.length > 0) {
-                openDotGroup(map, [dot, ...hidden].map(item => ({ shop: item.shop, latLng: latLngOf(item) })), options);
+    const syncVisible = (): void => {
+        const near = map.getBounds().pad(DRAW_AHEAD);
+        for (const dot of attached) {
+            const shown = visible.get(dot);
+            if (!shown || !near.contains(shown.displayLatLng)) {
+                if (dot.marker) { layer.removeLayer(dot.marker); }
+                attached.delete(dot);
             }
-        });
-    }
+        }
+        for (const [dot, { displayLatLng, behind }] of visible) {
+            if (!near.contains(displayLatLng)) { continue; }
+            const marker = ensureDotMarker(dot, () => { onDotClick(dot); });
+            if (!marker.getLatLng().equals(displayLatLng)) { marker.setLatLng(displayLatLng); }
+            if (!attached.has(dot)) {
+                layer.addLayer(marker);
+                attached.add(dot);
+            }
+            const element = marker.getElement();
+            if (element) { elementToShop.set(element, dot.shop); }
+            syncDotBehind(element, behind.length);
+        }
+    };
+
+    const sortOut = (zoom: number): void => {
+        shownAt = zoom;
+        ({ visible, displayed } = layoutDots(map, ranked(zoom < SHOP_EXPAND_MIN_ZOOM), zoom, options.collide ?? COLLIDE_PX));
+        syncVisible();
+    };
 
     return {
         update(always = false) {
             const zoom = map.getZoom();
-            if (always || zoom !== shownAt) { sortOut(zoom); }
+            if (always || zoom !== shownAt) { sortOut(zoom); } else { syncVisible(); }
         },
         setSelected(shop) {
             if (shop === selected) { return; }
@@ -270,5 +308,6 @@ export function createShopDotGroups<S extends ShopLocation>(map: L.Map, options:
             if (shownAt !== undefined) { sortOut(shownAt); }
         },
         positionOf: shop => displayed.get(shop),
+        shopOf: element => elementToShop.get(element),
     };
 }

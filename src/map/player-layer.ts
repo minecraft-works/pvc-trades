@@ -58,8 +58,17 @@ interface Entry {
     player: Player;
     readonly marker: L.Marker;
     readonly edge: HTMLElement;
+    readonly edgeLabel: HTMLElement | undefined;
+    readonly markerLabel: HTMLElement | undefined;
     /** Label side class last applied, to avoid needless DOM writes */
     labelClass: string;
+    lastLat: number;
+    lastLng: number;
+    lastHeading: string | undefined;
+    lastEdgeTransform: string;
+    lastEdgeSize: number;
+    lastEdgeAngle: number;
+    lastEdgeFlipped: boolean;
 }
 
 /** Where the map is on screen: the edge markers' geometry */
@@ -84,30 +93,40 @@ interface EdgeMarkerParameters {
 }
 
 /**
- * Move an edge marker to its place on the rim and point its name inward.
- * Positions are set with a transform, which the browser can update every
- * frame without re-laying out the page.
+ * Move an edge marker to its place on the rim and point its name inward,
+ * skipping DOM writes for any property that has not changed (ADR-070).
  *
- * @param edgeMarker - Element from {@link createEdgeMarker}
+ * @param entry - Player entry holding the edge marker and cached state
  * @param parameters - Edge marker configuration
  */
-function updateEdgeMarker(edgeMarker: HTMLElement, parameters: EdgeMarkerParameters): void {
+function updateEdgeMarker(entry: Entry, parameters: EdgeMarkerParameters): void {
     const { angle, centerX, centerY, edge, visibleRadiusMapUnits, playerCoords, mapCenter } = parameters;
     const distance = Math.hypot(playerCoords.lng - mapCenter.lng, playerCoords.lat - mapCenter.lat);
     const size = getEdgeMarkerSize(distance, visibleRadiusMapUnits);
 
     const offset = rimPoint(angle, edge);
-    const edgeX = (centerX + offset.x).toFixed(1);
-    const edgeY = (centerY + offset.y).toFixed(1);
-    edgeMarker.style.transform = `translate3d(${edgeX}px, ${edgeY}px, 0) translate(-50%, -50%)`;
-    edgeMarker.style.width = `${size}px`;
-    edgeMarker.style.height = `${size}px`;
+    const transform = `translate3d(${(centerX + offset.x).toFixed(1)}px, ${(centerY + offset.y).toFixed(1)}px, 0) translate(-50%, -50%)`;
+    if (transform !== entry.lastEdgeTransform) {
+        entry.lastEdgeTransform = transform;
+        entry.edge.style.transform = transform;
+    }
+    if (size !== entry.lastEdgeSize) {
+        entry.lastEdgeSize = size;
+        entry.edge.style.width = `${size}px`;
+        entry.edge.style.height = `${size}px`;
+    }
 
-    const nameLabel = edgeMarker.querySelector<HTMLElement>('.player-name');
+    const nameLabel = entry.edgeLabel;
     if (!nameLabel) { return; }
     const { degrees, flipped } = getEdgeLabelRotation(angle, edge);
-    nameLabel.style.setProperty('--label-angle', `${degrees}deg`);
-    nameLabel.classList.toggle('label-radial-end', flipped);
+    if (degrees !== entry.lastEdgeAngle) {
+        entry.lastEdgeAngle = degrees;
+        nameLabel.style.setProperty('--label-angle', `${degrees}deg`);
+    }
+    if (flipped !== entry.lastEdgeFlipped) {
+        entry.lastEdgeFlipped = flipped;
+        nameLabel.classList.toggle('label-radial-end', flipped);
+    }
 }
 
 /**
@@ -115,21 +134,19 @@ function updateEdgeMarker(edgeMarker: HTMLElement, parameters: EdgeMarkerParamet
  * The marker appears at the edge of the visible map area, pointing toward the
  * player, with the name running inward toward the map centre.
  *
- * @param parameters - Edge marker configuration
- * @returns The created edge marker DOM element
+ * @param name - Player name
+ * @returns The created edge marker DOM element and its label child
  */
-function createEdgeMarker(parameters: EdgeMarkerParameters): HTMLElement {
-    const edgeMarker = document.createElement('div');
-    edgeMarker.className = 'player-edge-marker';
-    edgeMarker.title = parameters.player.name;
+function createEdgeMarker(name: string): { readonly edge: HTMLElement; readonly edgeLabel: HTMLElement } {
+    const edge = document.createElement('div');
+    edge.className = 'player-edge-marker';
+    edge.title = name;
 
-    const nameLabel = document.createElement('span');
-    nameLabel.className = 'player-name label-radial';
-    nameLabel.textContent = parameters.player.name;
-    edgeMarker.append(nameLabel);
-
-    updateEdgeMarker(edgeMarker, parameters);
-    return edgeMarker;
+    const edgeLabel = document.createElement('span');
+    edgeLabel.className = 'player-name label-radial';
+    edgeLabel.textContent = name;
+    edge.append(edgeLabel);
+    return { edge, edgeLabel };
 }
 
 /**
@@ -172,15 +189,26 @@ function createEntry(player: Player, layer: L.LayerGroup, rim: HTMLElement, zInd
     // Player selection runs on pointerup; stop click from bubbling to map ground-deselect
     marker.on('click', (event) => { leaflet().DomEvent.stopPropagation(event); });
 
-    const edge = createEdgeMarker({
-        player, angle: 0, centerX: 0, centerY: 0, edge: { x: 0, y: 0 }, visibleRadiusMapUnits: 1,
-        playerCoords: { lat: 0, lng: 0 }, mapCenter: { lat: 0, lng: 0 },
-    });
+    const { edge, edgeLabel } = createEdgeMarker(player.name);
     edge.title = `Go to ${player.name}`;
     edge.dataset['player'] = player.name;
     setVisible(edge, false);
     rim.append(edge);
-    return { player, marker, edge, labelClass: '' };
+    return {
+        player,
+        marker,
+        edge,
+        edgeLabel,
+        markerLabel: markerElement?.querySelector<HTMLElement>('.player-name') ?? undefined,
+        labelClass: '',
+        lastLat: Number.NaN,
+        lastLng: Number.NaN,
+        lastHeading: undefined,
+        lastEdgeTransform: '',
+        lastEdgeSize: -1,
+        lastEdgeAngle: Number.NaN,
+        lastEdgeFlipped: false,
+    };
 }
 
 /**
@@ -195,6 +223,21 @@ function applySelection(entry: Entry, selected: string | undefined): void {
 }
 
 /**
+ * Update a player marker's heading beam only when the yaw changed
+ * @param entry - Player entry
+ * @param element - Marker DOM element
+ * @param yaw - Current yaw in degrees, or undefined
+ */
+function syncPlayerHeading(entry: Entry, element: HTMLElement | undefined, yaw: number | undefined): void {
+    if (!element) { return; }
+    const heading = yaw === undefined ? undefined : `${(yaw + YAW_TO_BEAM_DEGREES).toFixed(1)}deg`;
+    if (heading === entry.lastHeading) { return; }
+    entry.lastHeading = heading;
+    element.classList.toggle('leaflet-player-marker--no-heading', heading === undefined);
+    if (heading !== undefined) { element.style.setProperty('--heading', heading); }
+}
+
+/**
  * Show the players on the map at their place, names placed so they don't overlap
  * @param map - Leaflet map
  * @param onMap - Players on the map and where they are
@@ -206,22 +249,19 @@ function placeOnMap(map: L.Map, onMap: RimSplit<Entry>['onMap'], getHeading?: (p
         return { name: item.player.name, screenX: point.x, screenY: point.y };
     }));
     for (const [index, { item: entry, coords }] of onMap.entries()) {
-        entry.marker.setLatLng(coords);
+        if (coords.lat !== entry.lastLat || coords.lng !== entry.lastLng) {
+            entry.lastLat = coords.lat;
+            entry.lastLng = coords.lng;
+            entry.marker.setLatLng(coords);
+        }
         const element = entry.marker.getElement();
         setVisible(element, true);
         setVisible(entry.edge, false);
-        if (element) {
-            const yaw = getHeading?.(entry.player);
-            element.classList.toggle('leaflet-player-marker--no-heading', yaw === undefined);
-            if (yaw !== undefined) {
-                element.style.setProperty('--heading', `${(yaw + YAW_TO_BEAM_DEGREES).toFixed(1)}deg`);
-            }
-        }
+        syncPlayerHeading(entry, element, getHeading?.(entry.player));
         const labelClass = layouts[index]?.cssClass ?? '';
         if (labelClass !== entry.labelClass) {
             entry.labelClass = labelClass;
-            const label = element?.querySelector('.player-name');
-            if (label) { label.className = labelClass ? `player-name ${labelClass}` : 'player-name'; }
+            if (entry.markerLabel) { entry.markerLabel.className = labelClass ? `player-name ${labelClass}` : 'player-name'; }
         }
     }
 }
@@ -246,7 +286,7 @@ function placeOnRim(onRim: RimSplit<Entry>['onRim'], geometry: RimGeometry, sele
     const spread = spreadRimAngles(onRim.map(entry => entry.angle), named, { named: EDGE_LABEL_HEIGHT_PX / innerRadius, dot: EDGE_DOT_GAP_PX / nearest });
     for (const [index, { item: entry, coords, angle }] of onRim.entries()) {
         setVisible(entry.marker.getElement(), false);
-        updateEdgeMarker(entry.edge, { ...geometry, player: entry.player, angle: spread[index] ?? angle, playerCoords: coords });
+        updateEdgeMarker(entry, { ...geometry, player: entry.player, angle: spread[index] ?? angle, playerCoords: coords });
         const unnamed = !named[index];
         if (entry.edge.classList.contains('is-unnamed') !== unnamed) { entry.edge.classList.toggle('is-unnamed', unnamed); }
         setVisible(entry.edge, true);

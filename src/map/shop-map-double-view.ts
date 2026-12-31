@@ -12,7 +12,7 @@ import type { BookmarkDraft, BookmarkItem } from '../bookmarks/bookmark-item.js'
 import { WORLDS } from '../constants/game.js';
 import { shouldDisableAnimations } from '../rendering/animations.js';
 import { mapCoordsAcrossWorlds, syncCameraAcrossWorlds } from './dual-map-sync.js';
-import { moveAsApp, onUserMove, setViewAsApp } from './map-camera.js';
+import { moveAsApp, onUserMove, setViewAsApp, setViewDuringSync } from './map-camera.js';
 import { fromLeafletCoordsRelative, getWorldMaxSpan, toLeafletCoordsRelative } from './map-math.js';
 import { placeOf } from './map-view-entry.js';
 import type { PlayerFeed } from './player-feed.js';
@@ -91,15 +91,17 @@ interface DoubleMapState {
  * Uses `setViewAsApp` so the target's `onUserMove` listener ignores the mirrored move.
  * @param source - Pane whose camera just moved
  * @param target - Pane to mirror onto
+ * @param duringDrag - True while dragging so secondary `moveend` work defers until drag end
+ * @returns True when the target map's view actually moved
  */
-function mirrorCamera(source: LinkedPane, target: LinkedPane): void {
+function mirrorCamera(source: LinkedPane, target: LinkedPane, duringDrag = false): boolean {
     const look = readMapLook(source.session.map, source.worldId, source.center);
     const synced = syncCameraAcrossWorlds(look, source.worldId, target.worldId, {
         min: target.session.map.getMinZoom(),
         max: target.session.map.getMaxZoom(),
     });
     const latLng = toLeafletCoordsRelative(synced.x, synced.z, target.center.tileX, target.center.tileZ, TILE_CONFIG.tileSize);
-    setViewAsApp(target.session.map, latLng, synced.zoom);
+    return duringDrag ? setViewDuringSync(target.session.map, latLng, synced.zoom) : setViewAsApp(target.session.map, latLng, synced.zoom);
 }
 
 /**
@@ -132,6 +134,7 @@ function mirrorZoomAnimation(source: LinkedPane, target: LinkedPane, event: L.Zo
 function bindCameraSync(primary: LinkedPane, secondary: LinkedPane, signal: AbortSignal): void {
     let driver: LinkedPane | undefined;
     let zoomAnimating = false;
+    let deferredSync = false;
     const wire = (source: LinkedPane, target: LinkedPane): (() => void) => {
         const stopUser = onUserMove(source.session.map, () => { driver = source; });
         const onZoomAnim = (event: L.ZoomAnimEvent): void => {
@@ -143,13 +146,17 @@ function bindCameraSync(primary: LinkedPane, secondary: LinkedPane, signal: Abor
             if (driver === source) { zoomAnimating = false; }
         };
         const onMove = (): void => {
-            if (driver === source && !zoomAnimating) { mirrorCamera(source, target); }
+            if (driver === source && !zoomAnimating && mirrorCamera(source, target, true)) { deferredSync = true; }
         };
         const onEnd = (): void => {
             if (driver !== source) { return; }
-            if (!zoomAnimating) { mirrorCamera(source, target); }
+            if (!zoomAnimating) {
+                const moved = mirrorCamera(source, target, false);
+                if (!moved && deferredSync) { target.session.map.fire('moveend'); }
+            }
             driver = undefined;
             zoomAnimating = false;
+            deferredSync = false;
         };
         source.session.map.on('zoomanim', onZoomAnim);
         source.session.map.on('zoomend', onZoomEnd);

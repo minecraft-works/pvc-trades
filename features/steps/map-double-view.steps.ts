@@ -187,3 +187,38 @@ Then('the Overworld minZoom should be lower than the Nether minZoom', async ({ p
         return netherMinZoom !== undefined && overworldMinZoom !== undefined && overworldMinZoom < netherMinZoom;
     }).toBe(true);
 });
+
+When('I zoom the Overworld pane to detail level and pan far away', async ({ page }) => {
+    await page.evaluate(() => {
+        const map = (globalThis as unknown as { __leafletMap?: { setView: (c: [number, number], z: number, o?: { animate: boolean }) => void } }).__leafletMap;
+        map?.setView([0, 0], 0, { animate: false });
+    });
+    const detailTiles = page.locator(`${PRIMARY_PANE} .leaflet-tilesLevel4-pane img.leaflet-image-layer`);
+    await expect.poll(() => detailTiles.count()).toBeGreaterThan(0);
+    await page.evaluate(() => {
+        const imgs = [...document.querySelectorAll<HTMLImageElement>('#map-pane-primary .leaflet-tilesLevel4-pane img.leaflet-image-layer')];
+        (globalThis as unknown as { __initialDetailTileSrcs?: string[] }).__initialDetailTileSrcs = imgs.map(img => img.src);
+        const map = (globalThis as unknown as { __leafletMap?: { setView: (c: [number, number], z: number, o?: { animate: boolean }) => void } }).__leafletMap;
+        // Move 25,000 blocks east at detail zoom so every earlier detail tile is far outside the padded viewport
+        map?.setView([0, 25_000], 0, { animate: false });
+    });
+});
+
+function earlierDetailTilesPruned(): boolean {
+    const initial = new Set((globalThis as unknown as { __initialDetailTileSrcs?: string[] }).__initialDetailTileSrcs);
+    if (initial.size === 0) { return false; }
+    const images = document.querySelectorAll<HTMLImageElement>('#map-pane-primary .leaflet-tilesLevel4-pane img.leaflet-image-layer');
+    if (images.length === 0) { return false; }
+    for (const img of images) {
+        if (initial.has(img.src)) { return false; }
+    }
+    return true;
+}
+
+Then('the Overworld pane should have pruned its earlier detail tiles', async ({ page }) => {
+    await expect.poll(() => page.evaluate(earlierDetailTilesPruned)).toBe(true);
+});
+
+Then('the Nether pane should still be visible', async ({ page }) => {
+    await expect(page.locator(SECONDARY_PANE)).toBeVisible();
+});

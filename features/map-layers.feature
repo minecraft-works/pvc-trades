@@ -63,12 +63,12 @@ Feature: Map layers
     Then the results map shows 0 shop dots
     When I turn the "Players" layer on
     And I turn the "Player shops" layer on
-    Then the results map shows 2 shop dots
     And there should be an edge marker pointing toward "Alice"
     And the Map view's map is the one I marked, its tiles in place
     And the Map view looks where I left it
     When I show all on the map
-    Then the Map view no longer looks where I left it
+    Then the results map shows 2 shop dots
+    And the Map view no longer looks where I left it
     And the Layers menu is closed, its button focused
 
   @map @layers @collectables
@@ -215,3 +215,14 @@ Feature: Map layers
     And I tap the placed "Nerchius Poop" on the map
     Then the Collectables view shows "Nerchius Poop" in front of me, its place button focused
     And the collectables' filter is on "Placed"
+
+  @map @layers @map-art
+  Scenario: Map art thumbnails on the map use bounded thumbnail canvases
+    Given a map art shop sells "Sunset", "Unsent" and the bundle "Garden"
+    And players sent "Sunset" from a shop and "Chess" on its own, seen in two item frames
+    And the app is open
+    When I choose the "Map" tab
+    And I show the "Art" layer on the map as "Placed"
+    And I show all on the map
+    Then the map draws the picture "Chess"
+    And every placed map art canvas on the map is at most 64 pixels wide and tall

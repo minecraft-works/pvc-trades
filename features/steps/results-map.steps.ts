@@ -393,3 +393,15 @@ Then('the shop dots move with the map while it zooms', async ({ page }) => {
     });
     expect(rules).toEqual([]);
 });
+
+Then('the map container should not carry the {string} custom property', async ({ page }, property: string) => {
+    const value = await page.locator('#map-container').evaluate((element, name) => element.style.getPropertyValue(name), property);
+    expect(value).toBe('');
+});
+
+Then('the map should attach fewer than {int} shop dot markers in the DOM', async ({ page }, limit: number) => {
+    await expect(page.locator('#map-container .shop-dot-marker').first()).toBeVisible();
+    const count = await page.locator('#map-container .shop-dot-marker').count();
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(limit);
+});
