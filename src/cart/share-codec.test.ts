@@ -81,7 +81,7 @@ describe('encodeShare and decodeShare', () => {
 
     test('refuses to encode a link that decoders would refuse as too long', async () => {
         // Random keys do not compress, so 60 of them exceed the limit
-        const keys = fc.sample(fc.string({ minLength: SHARE.MAX_KEY_CHARS, maxLength: SHARE.MAX_KEY_CHARS }), { seed: 1, numRuns: SHARE.MAX_ITEMS });
+        const keys = await fc.sample(fc.string({ minLength: SHARE.MAX_KEY_CHARS, maxLength: SHARE.MAX_KEY_CHARS }), { seed: 1, numRuns: SHARE.MAX_ITEMS });
         const items = keys.map((key): [string, number] => [key, 1]);
         expect(await encodeShare({ i: items })).toBeUndefined();
     });
@@ -155,7 +155,7 @@ describe('properties', { timeout: PROPERTY_TIMEOUT_MS }, () => {
         .map((order): SharePayload => (order ? { ...base, o: order } : base)));
 
     test('decode(encode(x)) is x', async () => {
-        await fc.assert(fc.asyncProperty(payload, async value => {
+        await fc.assert(fc.property(payload, async value => {
             const text = await encodeShare(value);
             expect(text).toBeDefined();
             expect(await decodeShare(text ?? '')).toEqual(structuredClone(value));
@@ -163,11 +163,11 @@ describe('properties', { timeout: PROPERTY_TIMEOUT_MS }, () => {
     });
 
     test('decoding garbage never throws', async () => {
-        await expect(fc.assert(fc.asyncProperty(fc.string({ maxLength: 300 }), expectRefused), { numRuns: 300 })).resolves.toBeUndefined();
+        await expect(fc.assert(fc.property(fc.string({ maxLength: 300 }), expectRefused), { numRuns: 300 })).resolves.toBeUndefined();
     });
 
     test('decoding garbage behind a valid version never throws', async () => {
-        const property = fc.asyncProperty(fc.constantFrom('1z.', '1j.'), fc.string({ unit: 'binary', maxLength: 200 }), async (version, rest) => {
+        const property = fc.property(fc.constantFrom('1z.', '1j.'), fc.string({ unit: 'binary', maxLength: 200 }), async (version, rest) => {
             await expectRefused(version + rest);
             await expectRefused(version + toBase64Url(Uint8Array.from(rest, character => character.codePointAt(0) ?? 0)));
         });
