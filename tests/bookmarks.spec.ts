@@ -72,6 +72,14 @@ test.describe('Personal bookmarks', () => {
         await expect(page.locator('.bookmark-row')).toHaveCount(1);
         await expect(page.locator('.bookmark-row-label')).toHaveText('Iron farm');
         await expect(page.locator('#bookmarks-badge')).toHaveText('1');
+        // Badge stays anchored to the top-right corner of #open-bookmarks (not escaped to the header)
+        const badgeBox = await page.locator('#bookmarks-badge').boundingBox();
+        const buttonBox = await page.locator('#open-bookmarks').boundingBox();
+        if (!badgeBox || !buttonBox) { throw new Error('Bookmarks button or badge missing'); }
+        expect(badgeBox.x).toBeGreaterThanOrEqual(buttonBox.x - 8);
+        expect(badgeBox.x).toBeLessThanOrEqual(buttonBox.x + buttonBox.width + 8);
+        expect(badgeBox.y).toBeGreaterThanOrEqual(buttonBox.y - 8);
+        expect(badgeBox.y).toBeLessThanOrEqual(buttonBox.y + buttonBox.height + 8);
 
         // Edit label in place (top Add row stays untouched)
         await page.click('.bookmark-row button[title="Edit bookmark"]');

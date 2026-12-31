@@ -416,7 +416,8 @@ mark {
     opacity: 1;
 }
 
-/* Cart and watchlist buttons carry a count badge */
+/* Bookmarks, watchlist and cart buttons carry a count badge */
+#open-bookmarks,
 #open-watchlist,
 #open-cart {
     position: relative;
