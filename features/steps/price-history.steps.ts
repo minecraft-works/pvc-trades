@@ -289,3 +289,64 @@ Then('no trade row shows a trend arrow', async ({ page }) => {
     await expect(page.locator('.trade-row').first()).toBeVisible();
     await expect(page.locator(TREND_ICON)).toHaveCount(0);
 });
+
+Then('the price chart shows Y-axis and X-axis ticks', async ({ page }) => {
+    const slot = page.locator(HISTORY_SLOT);
+    await expect(slot.locator('.sparkline-y-tick').first()).toBeVisible();
+    expect(await slot.locator('.sparkline-y-tick').count()).toBeGreaterThanOrEqual(2);
+    expect(await slot.locator('.sparkline-x-tick').count()).toBeGreaterThanOrEqual(2);
+    expect(await slot.locator('svg.trade-detail-sparkline line.sparkline-grid').count()).toBeGreaterThanOrEqual(2);
+});
+
+When('I hover near the left side of the price chart', async ({ page }) => {
+    const plot = page.locator(`${HISTORY_SLOT} .sparkline-plot`);
+    await expect(plot).toBeVisible();
+    const box = await plot.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) { return; }
+    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+});
+
+When('I move the pointer off the price chart', async ({ page }) => {
+    await page.mouse.move(0, 0);
+});
+
+When('I focus the price chart and press ArrowLeft', async ({ page }) => {
+    const plot = page.locator(`${HISTORY_SLOT} .sparkline-plot`);
+    await expect(plot).toBeVisible();
+    await plot.focus();
+    await page.keyboard.press('ArrowLeft');
+});
+
+When('I press Escape on the price chart', async ({ page }) => {
+    await page.keyboard.press('Escape');
+});
+
+When('I tap the left side of the price chart', async ({ page }) => {
+    const plot = page.locator(`${HISTORY_SLOT} .sparkline-plot`);
+    await expect(plot).toBeVisible();
+    const box = await plot.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) { return; }
+    await plot.dispatchEvent('pointerdown', {
+        pointerId: 1,
+        pointerType: 'touch',
+        clientX: box.x + box.width * 0.2,
+        clientY: box.y + box.height / 2,
+        buttons: 1,
+    });
+});
+
+Then('the price chart shows a sampled median of {string}', async ({ page }, median: string) => {
+    const slot = page.locator(HISTORY_SLOT);
+    await expect(slot.locator('.sparkline-crosshair')).toBeVisible();
+    await expect(slot.locator('.sparkline-dot')).toBeVisible();
+    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toContainText(`Median ${median}`);
+});
+
+Then('the price chart shows the summary range again', async ({ page }) => {
+    const slot = page.locator(HISTORY_SLOT);
+    await expect(slot.locator('.sparkline-crosshair')).toHaveCount(0);
+    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toHaveCount(0);
+    await expect(slot.locator('.trade-detail-history-range').first()).toContainText('Low ');
+});

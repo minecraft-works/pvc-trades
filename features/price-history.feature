@@ -70,3 +70,30 @@ Feature: Price history in the trade details
   Scenario: No trend arrows when the price trends are unavailable
     Given the price trends are unavailable
     Then no trade row shows a trend arrow
+
+  @price-history
+  Scenario: The price chart shows axes and samples prices along the x-axis
+    Given the history service reports a price that fell 12 % this week
+    When I open the details of the enchanted diamond sword
+    Then the price chart shows Y-axis and X-axis ticks
+    When I hover near the left side of the price chart
+    Then the price chart shows a sampled median of "16"
+    When I move the pointer off the price chart
+    Then the price chart shows the summary range again
+
+  @price-history
+  Scenario: The price chart can be sampled with the keyboard
+    Given the history service reports a price that fell 12 % this week
+    When I open the details of the enchanted diamond sword
+    And I focus the price chart and press ArrowLeft
+    Then the price chart shows a sampled median of "15"
+    When I press Escape on the price chart
+    Then the trade details dialog should be visible
+    And the price chart shows the summary range again
+
+  @price-history
+  Scenario: The price chart can be sampled by touch
+    Given the history service reports a price that fell 12 % this week
+    When I open the details of the enchanted diamond sword
+    And I tap the left side of the price chart
+    Then the price chart shows a sampled median of "16"
