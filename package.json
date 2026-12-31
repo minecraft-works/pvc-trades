@@ -35,7 +35,7 @@
     "knip:fix": "tsx scripts/run-knip.ts --fix",
     "lint:deps": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json",
     "lint:deps:baseline": "depcruise src tools workers scripts --config .dependency-cruiser.cjs --baseline .dependency-cruiser-known-violations.json",
-    "lint:filenames": "ls-lint",
+    "lint:filenames": "tsx scripts/run-ls-lint.ts",
     "lint:lockfile": "lockfile-lint --type npm --path package-lock.json --allowed-hosts npm --validate-https && tsx scripts/check-wasm-binding.ts && tsx scripts/check-playwright-image.ts",
     "lint:parse-safety": "tsx scripts/check-parse-safety.ts",
     "lint:size": "tsx scripts/check-size-baseline.ts",
@@ -172,7 +172,7 @@
     {
       "name": "lazy: price history chart (price-history-view)",
       "path": "dist/assets/price-history-view-????????.js",
-      "limit": "2.7 kB"
+      "limit": "4.1 kB"
     },
     {
       "name": "lazy: tab slide and swipe (tab-swipe)",

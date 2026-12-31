@@ -32,7 +32,7 @@ async function waitForMapSettled(page: Page): Promise<{ lat: number; lng: number
     await expect.poll(async () => {
         const current = await readMapState(page);
         if (!current) { return false; }
-        const same = previous !== undefined && current.lat === previous.lat && current.lng === previous.lng && current.zoom === previous.zoom;
+        const same = current.lat === previous?.lat && current.lng === previous.lng && current.zoom === previous.zoom;
         previous = current;
         if (same) { settled = current; }
         return same;
