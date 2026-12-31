@@ -595,7 +595,7 @@ test.describe('CSS Layout - Sorting', () => {
         await dealHeader.click(); // the default asc → desc
         await expect(dealHeader).toHaveText('↓Deal');
 
-        await expect(page.locator('.trade-row .col.dev')).toHaveText(['+33%', '−33%', '—']);
+        await expect(page.locator('.trade-row .col.dev')).toHaveText(['+100%', '0%', '—']);
     });
 
     test('sort arrow appears before label for right-aligned columns', async ({ page }) => {

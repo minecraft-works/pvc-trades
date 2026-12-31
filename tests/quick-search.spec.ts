@@ -116,16 +116,17 @@ test.describe('Trade filters', () => {
     test.beforeEach(async ({ page }) => { await openApp(page); });
 
     test('deals only keeps trades at least 75% below market', async ({ page }) => {
-        // Beef from four independent shops: 1, 4, 8 and 8 emeralds (median 6)
+        // Beef from four independent shops: a 1-stock steal at 1 emerald alongside stocked 8-emerald shops (reasonable price 8)
+        const offers = [[1, 1], [8, 10], [8, 10], [8, 10]] as const;
         await openApp(page, '', {
-            data: [1, 4, 8, 8].map((price, index) => ({
+            data: offers.map(([price, stock], index) => ({
                 location: `${index * 1000}.0, 64.0, 0.0`, world: 'world', shopOwner: `Owner${index}`,
-                recipes: [recipe('COOKED_BEEF', 1, EMERALD_TYPE, price)],
+                recipes: [{ ...recipe('COOKED_BEEF', 1, EMERALD_TYPE, price), stock }],
             })),
         });
         await turnOnInMenu(page, 'Deals');
         await expect(page.locator(ROW)).toHaveCount(1);
-        await expect(page.locator(`${ROW} .dev`)).toHaveText(['−83%']);
+        await expect(page.locator(`${ROW} .dev`)).toHaveText(['−77%']);
         await expect(page).toHaveURL(/[?&]filters=deals/);
 
         await page.keyboard.press('Alt+Digit1');
@@ -140,7 +141,7 @@ test.describe('Trade filters', () => {
         expect(names).toHaveLength(4);
         expect(new Set(names).size).toBe(4);
         const beefRow = page.locator(ROW).filter({ hasText: 'Cooked beef' });
-        await expect(beefRow.locator('.dev')).toHaveText('−38%');
+        await expect(beefRow.locator('.dev')).toHaveText('−11%');
     });
 
     test('the Paying menu only offers categories and biomes, straight away', async ({ page }) => {
