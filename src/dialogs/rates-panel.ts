@@ -12,7 +12,9 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
 import { renderTemplate } from '../rendering/render.js';
+import { getConfig } from '../stores/config-store.js';
 import { getValuationSettings } from '../stores/valuation-settings.js';
+import type { BlockConversions } from '../valuation/block-conversions.js';
 import { type CurrencyGraph, getCoreCurrencies } from '../valuation/currency-graph.js';
 import {
     calculateEquivalents, describeAnswer, describeEquivalent, type Equivalent, formatEquivalent,
@@ -36,11 +38,17 @@ let lastQuestion: RateQuestion | undefined;
 
 /** What the panel needs to render */
 interface PanelContext {
-    readonly lists: { readonly currencies: readonly string[]; readonly core: readonly string[] };
+    readonly lists: { readonly currencies: readonly string[]; readonly core: readonly string[]; readonly blockConversions: Readonly<BlockConversions> };
+    /** Configured history Worker base URL, if enabled */
+    readonly historyUrl: string | undefined;
+    /** Currency whose inline 30-day chart is currently open, if any */
+    readonly expanded: string | undefined;
     /** Change the question */
     readonly ask: (change: Partial<RateQuestion>) => void;
     /** Make a row's currency the source, and go back up to the question */
     readonly pick: (currency: string) => void;
+    /** Toggle the inline 30-day history chart for a currency row */
+    readonly toggleHistory: (currency: string) => void;
 }
 
 /**
@@ -111,11 +119,28 @@ function sidesTemplate(context: PanelContext, question: RateQuestion): TemplateR
     </div>`;
 }
 
+const CHART_ICON = html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5h12M3 10l3-3 2.5 2L13 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function historyButtonTemplate(
+    context: PanelContext,
+    currency: string,
+    name: string,
+    isOpen: boolean,
+    disabled: boolean
+): TemplateResult {
+    const label = disabled ? `No rate history for ${name}` : `30-day rate history for ${name}`;
+    return html`<button type="button" class="calc-history-btn" data-history-currency=${currency}
+        ?disabled=${disabled} aria-label=${label} aria-expanded=${isOpen ? 'true' : 'false'} title=${label}
+        @click=${() => { if (!disabled) { context.toggleHistory(currency); } }}>${CHART_ICON}</button>`;
+}
+
 /**
  * A currency's row: its name, and what the amount is worth in it as the
  * figure ("1 per 72 Diamond" the other way round), on one line whichever way
  * it reads, so typing an amount never changes the rows' height; tapping it
- * makes it the source
+ * makes it the source. When price history is enabled, a chart button toggles
+ * the 30-day exchange rate graph inline under the row (disabled when the row
+ * has no rate on the selected side).
  * @param context - What a tap does
  * @param row - Row
  * @param question - Current question
@@ -126,13 +151,17 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
     const shown = formatEquivalent(row.value, question.amount);
     const words = shown.kind === 'ratio' ? describeEquivalent(row, question) : '';
     const title = [words, row.explanation].filter(Boolean).join('. ');
-    return html`<li><button type="button" class="dialog-row calc-row" data-currency=${row.currency} data-kind=${shown.kind}
+    const showHistory = Boolean(context.historyUrl);
+    const historyDisabled = row.value === undefined;
+    const isOpen = showHistory && !historyDisabled && context.expanded === row.currency;
+    const ratioUnit = shown.kind === 'ratio' ? html` <span class="calc-unit">${currencyDisplayName(question.source)}</span>` : nothing;
+    const historySlot = isOpen ? html`<div class="calc-history-slot" data-history-slot=${row.currency}></div>` : nothing;
+    return html`<li class="calc-item"><div class="calc-item-line"><button type="button" class="dialog-row calc-row" data-currency=${row.currency} data-kind=${shown.kind}
             ?data-estimate=${row.estimate} title=${`Show what ${formatRate(question.amount)} ${name} is worth`}
             @click=${() => { context.pick(row.currency); }}>
         <span class="dialog-row-main"><span class="dialog-row-title calc-name">${name}</span></span>
-        <span class="dialog-row-figures calc-value" title=${title === '' ? nothing : title}><span class="dialog-row-figure">${row.estimate ? '≈' : ''}${shown.text}${shown.kind === 'ratio'
-            ? html` <span class="calc-unit">${currencyDisplayName(question.source)}</span>` : nothing}</span></span>
-    </button></li>`;
+        <span class="dialog-row-figures calc-value" title=${title === '' ? nothing : title}><span class="dialog-row-figure">${row.estimate ? '≈' : ''}${shown.text}${ratioUnit}</span></span>
+    </button>${showHistory ? historyButtonTemplate(context, row.currency, name, isOpen, historyDisabled) : nothing}</div>${historySlot}</li>`;
 }
 
 /**
@@ -143,12 +172,14 @@ function rowTemplate(context: PanelContext, row: Equivalent, question: RateQuest
  */
 export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void {
     const settings = getValuationSettings();
+    const historyUrl = getConfig().historyUrl;
     const lists = {
         currencies: listRateCurrencies(graph, settings.coreBlocks, settings.blockConversions),
         core: getCoreCurrencies(settings),
         blockConversions: settings.blockConversions,
     };
     let question: RateQuestion = { source: pickSource(lists.currencies, lastQuestion?.source), amount: lastQuestion?.amount ?? 1, side: lastQuestion?.side ?? 'buy' };
+    let expanded: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const announce = (rows: readonly Equivalent[]): void => {
@@ -159,18 +190,42 @@ export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void
         }, ANNOUNCE_DELAY_MS);
     };
 
+    const loadExpandedChart = (allRows: readonly Equivalent[]): void => {
+        if (!expanded || !historyUrl) { return; }
+        const target = expanded;
+        const row = allRows.find(entry => entry.currency === target);
+        const slot = panel.querySelector<HTMLElement>(`.calc-history-slot[data-history-slot="${CSS.escape(target)}"]`);
+        if (!row || !slot) { return; }
+        void import('./rate-history-view.js').then(async ({ renderRateHistory }) => {
+            if (expanded !== target || !slot.isConnected) { return; }
+            await renderRateHistory(slot, {
+                historyUrl,
+                question,
+                target,
+                currentValue: row.value,
+                blockConversions: lists.blockConversions,
+            });
+        });
+    };
+
     const update = (): readonly Equivalent[] => {
         const rows = calculateEquivalents(graph, question, lists);
-        renderTemplate(html`${questionTemplate(context, question)}${sidesTemplate(context, question)}
-            <ul class="dialog-rows calc-rows" aria-label="What it is worth">${rows.core.map(row => rowTemplate(context, row, question))}</ul>
-            ${rows.other.length > 0 ? html`<ul class="dialog-rows calc-rows calc-other" aria-label="Server currencies">${rows.other.map(row => rowTemplate(context, row, question))}</ul>` : nothing}
+        const viewContext: PanelContext = { ...context, expanded };
+        renderTemplate(html`${questionTemplate(viewContext, question)}${sidesTemplate(viewContext, question)}
+            <ul class="dialog-rows calc-rows" aria-label="What it is worth">${rows.core.map(row => rowTemplate(viewContext, row, question))}</ul>
+            ${rows.other.length > 0 ? html`<ul class="dialog-rows calc-rows calc-other" aria-label="Server currencies">${rows.other.map(row => rowTemplate(viewContext, row, question))}</ul>` : nothing}
             <p id="rates-announce" class="visually-hidden" aria-live="polite"></p>`, panel);
-        return [...rows.core, ...rows.other];
+        const allRows = [...rows.core, ...rows.other];
+        loadExpandedChart(allRows);
+        return allRows;
     };
 
     const context: PanelContext = {
         lists,
+        historyUrl,
+        expanded: undefined,
         ask: (change) => {
+            if (change.source !== undefined && change.source !== question.source) { expanded = undefined; }
             question = { ...question, ...change };
             lastQuestion = question;
             announce(update());
@@ -179,6 +234,10 @@ export function renderRatesPanel(panel: HTMLElement, graph: CurrencyGraph): void
             context.ask({ source: currency });
             panel.scrollTo({ top: 0 });
             panel.querySelector<HTMLElement>('#rates-source')?.focus({ preventScroll: true });
+        },
+        toggleHistory: (currency) => {
+            expanded = expanded === currency ? undefined : currency;
+            update();
         },
     };
     update();

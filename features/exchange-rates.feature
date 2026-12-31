@@ -13,7 +13,6 @@ Feature: Exchange rates
     And the rates read:
       | Currency        | Worth            |
       | Netherite ingot | 1 per 72 Diamond |
-      | Diamond block   | 1 per 9 Diamond  |
       | Emerald block   | 16.7             |
       | Emerald         | 150              |
       | Bb coin         | 8                |
@@ -25,7 +24,6 @@ Feature: Exchange rates
     And the rates read:
       | Currency        | Worth             |
       | Netherite ingot | 1 per 144 Diamond |
-      | Diamond block   | 1 per 9 Diamond   |
       | Emerald block   | 16                |
       | Emerald         | 144               |
       | Bb coin         | —                 |
@@ -36,11 +34,10 @@ Feature: Exchange rates
     Then the rates read:
       | Currency        | Worth            |
       | Netherite ingot | 1 per 72 Diamond |
-      | Diamond block   | 1                |
       | Emerald block   | 150              |
       | Emerald         | 1,350            |
       | Bb coin         | 72               |
-    And a screen reader hears the rates "Buying: 9 Diamond is worth 1 Netherite ingot for every 72 Diamond, 1 Diamond block"
+    And a screen reader hears the rates "Buying: 9 Diamond is worth 1 Netherite ingot for every 72 Diamond, 150 Emerald block"
 
   Scenario: Values below 1 read the other way round, never as long decimals
     Then "Netherite ingot" reads "1 per 72 Diamond", explained as "1 Netherite ingot for every 72 Diamond"
@@ -97,3 +94,19 @@ Feature: Exchange rates
     When I open the exchange rates dialog
     And I tap "Playtime certificate"
     Then "Diamond block" reads a rate between 16 and 18
+
+  Scenario: Each rate row can expand its 30-day currency-graph history, even for composed pairs
+    Given exchange rate history is available for playtime certificates in emeralds
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    And I open the rate history for "Emerald block"
+    Then the rate history chart for "Emerald block" shows "30-day rate (Buying)"
+    When I choose "Selling"
+    Then the rate history chart for "Emerald block" shows "30-day rate (Selling)"
+
+  Scenario: Rate history shows a quiet note when the history service cannot be reached
+    Given market price history cannot be reached and playtime certificates are stocked deeply at 16 diamond blocks
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    And I open the rate history for "Diamond block"
+    Then the rate history chart for "Diamond block" shows "No 30-day rate history yet for this pair."

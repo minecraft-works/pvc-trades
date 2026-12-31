@@ -22,6 +22,7 @@ import { createD1Client, type D1Client } from './history/d1-client';
 import { canSignMapPictures, signMapPictures } from './history/map-signatures';
 import { canTwinMapPictures, twinMapPictures } from './history/map-twins';
 import { collectLiveReasonablePrices, MARKET_PRICES_TABLE, readMarketPriceState, toMarketPriceMap } from './history/market-prices';
+import { RATE_POINT_TABLE } from './history/rate-history';
 import { buildShopDeals, readShopPlaces, SHOP_DEALS_TABLE } from './history/shop-deals';
 import { missingTables, runSnapshot, type SnapshotResult } from './history/snapshot-job';
 import { inStockKeys, type RecordTradesResult, TRADE_SEEN_TABLE } from './history/trade-seen';
@@ -105,7 +106,7 @@ if (process.argv.includes('--dry-run')) {
         token: requireEnvironment('HISTORY_D1_TOKEN'),
     });
     const missing = await missingTables(client);
-    const optionalTables = new Set<string>([TRADE_SEEN_TABLE, SHOP_DEALS_TABLE, MARKET_PRICES_TABLE]);
+    const optionalTables = new Set<string>([TRADE_SEEN_TABLE, SHOP_DEALS_TABLE, MARKET_PRICES_TABLE, RATE_POINT_TABLE]);
     const priceTablesMissing = missing.filter(name => !optionalTables.has(name));
     if (priceTablesMissing.length > 0) {
         // Secrets set before the first Worker deploy: not a failure, every hourly run would fail until then
@@ -126,18 +127,29 @@ if (process.argv.includes('--dry-run')) {
             // Migration 0020 not applied yet: the smoothed market prices once "Deploy Workers" has run
             console.log(`::notice::The history database has no ${MARKET_PRICES_TABLE} table yet; not recording smoothed market prices.`);
         }
+        const recordRates = !missing.includes(RATE_POINT_TABLE);
+        if (!recordRates) {
+            // Migration 0021 not applied yet: the currency rate history once "Deploy Workers" has run
+            console.log(`::notice::The history database has no ${RATE_POINT_TABLE} table yet; not recording currency rate history.`);
+        }
         const now = Date.now();
         const ts = Math.floor(now / 1000 / 3600) * 3600;
         const previousMarketPrices = recordSmoothed ? await readMarketPriceState(client) : undefined;
+        const nextPrices = previousMarketPrices
+            ? updateSmoothedPrices(previousMarketPrices, collectLiveReasonablePrices(trades, settings), ts)
+            : undefined;
+        const historyPriceMap = nextPrices ? toMarketPriceMap(nextPrices) : undefined;
+        const smoothedValuation = (recordDeals || recordRates)
+            ? buildValuation(trades, settings, historyPriceMap)
+            : undefined;
         let deviations = recordDeals ? processed.data.deviations : undefined;
-        if (recordDeals && previousMarketPrices) {
-            const nextPrices = updateSmoothedPrices(previousMarketPrices, collectLiveReasonablePrices(trades, settings), ts);
-            const smoothedValuation = buildValuation(trades, settings, toMarketPriceMap(nextPrices));
+        if (recordDeals && smoothedValuation && nextPrices) {
             const getDeviation = createDeviationCalculator(smoothedValuation, settings);
             deviations = trades.map(trade => getDeviation(trade));
         }
+        const currencyGraph = recordRates ? smoothedValuation?.currencies : undefined;
         const result = await runSnapshot({
-            client, trades, deviations, shopPlaces, minShops, settings, trackTrades, now, previousMarketPrices,
+            client, trades, deviations, shopPlaces, minShops, settings, trackTrades, now, previousMarketPrices, currencyGraph,
             model: HISTORY_MODEL_VERSION, recordMarketPrices: recordSmoothed,
         });
         for (const line of describeRun(result)) { console.log(line); }

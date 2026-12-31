@@ -75,6 +75,9 @@ async function applyRetention(database: D1Database, now: number): Promise<void> 
         database.prepare(DELETE_VANISHED_POINTS).bind(cutoff, ...slicePairs, MAX_PAIR_DELETES_PER_RUN),
         database.prepare(DELETE_EMPTY_PAIRS).bind(...slicePairs, MAX_PAIR_DELETES_PER_RUN),
         database.prepare('DELETE FROM snapshot WHERE ts < ?1 AND ts NOT IN (SELECT min(ts) FROM snapshot GROUP BY model)').bind(cutoff),
+        database.prepare(`DELETE FROM rate_point WHERE ts < ?1
+            AND ts < (SELECT max(kept.ts) FROM rate_point kept
+                WHERE kept.from_currency = rate_point.from_currency AND kept.to_currency = rate_point.to_currency AND kept.ts <= ?1)`).bind(cutoff),
     ]);
 }
 

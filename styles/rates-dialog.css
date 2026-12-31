@@ -111,3 +111,75 @@
     padding-top: 10px;
     border-top: 1px solid var(--color-border);
 }
+
+/* --- Rates: inline 30-day history chart toggle & panel (ADR-069) --- */
+
+.calc-item-line {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.calc-item-line .calc-row {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.calc-history-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+}
+
+.calc-history-btn:not(:disabled):hover,
+.calc-history-btn[aria-expanded="true"] {
+    background: var(--color-surface-hover, rgb(255 255 255 / 6%));
+    color: var(--color-text);
+}
+
+.calc-history-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+.calc-history-slot {
+    margin: 4px 0 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--color-surface-subtle, rgb(255 255 255 / 3%));
+    border: 1px solid var(--color-border);
+}
+
+.rate-history-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+}
+
+.rate-history-title {
+    color: var(--color-text-muted);
+}
+
+.rate-history-summary {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.rate-history-empty {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}

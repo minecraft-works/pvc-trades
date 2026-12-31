@@ -33,6 +33,12 @@ One unified market price model (`src/valuation/market-price.ts`) applied everywh
 - `src/data-loader/market-prices-fetch.ts` fetches `GET /market-prices` in parallel with shop data (best-effort, 4 s timeout).
 - `buildValuation(trades, settings, historyPrices)` blends each pair's live `reasonablePrice` with its historical smoothed price in log space (`5 %` live weight, `95 %` history). When `historyUrl` is unset, offline, or for a brand-new pair, it falls back seamlessly to the live `reasonablePrice`.
 
+### 4. Currency-graph rate history (`rate_point` & `GET /rate-history`)
+
+- Because many currency pairs in the Exchange Rates dialog have no direct trades (they are composed through the `CurrencyGraph`, e.g. Playtime certificate → Diamond → Emerald), `scripts/history-snapshot.ts` (`scripts/history/rate-history.ts`) also records the hourly Buy/Sell quotes of every connected `(from, to)` currency pair from the same unified `CurrencyGraph` into `rate_point(from_currency, to_currency, ts, buy, sell)` (`workers/history/migrations/0021_rate_history.sql`), writing only pairs that moved > 0.5 % (~5–20 rows/hour).
+- `workers/history` serves `GET /rate-history?from=<base>&to=<base>&days=<7|30|90|365>` (`workers/history/routes/rate-history.ts`), edge-cached per snapshot.
+- In the Exchange Rates dialog (`src/dialogs/rates-panel.ts`), each non-trivial currency row gets an inline chart toggle that lazily loads `src/dialogs/rate-history-view.ts` (via `src/history/rate-history-client.ts`) and renders the interactive 30-day sparkline scaled to the active side (Buying/Selling), amount, and block unit.
+
 ## Consequences
 
 - **Positive:** Exchange Rates and Deal % reflect the stocked going rate (e.g. Playtime cert ~16.1 / 12 db instead of 28 / 8 db) and resist single-shop buyout spikes. One price definition powers every feature. Existing `/history` charts stay intact.

@@ -41,6 +41,7 @@ import { COLLECTABLES_ROUTES } from './routes/collectables.js';
 import { respondHistory } from './routes/history.js';
 import { MAP_ART_ROUTES } from './routes/map-art.js';
 import { withoutQuery } from './routes/no-query.js';
+import { respondRateHistory } from './routes/rate-history.js';
 import { respondShopDeals } from './shop-deals.js';
 import { buildResponse } from './snapshot-answer.js';
 import { loadTrends, TRENDS_CACHE_CONTROL, TRENDS_SHAPE } from './trends.js';
@@ -61,6 +62,7 @@ const ALLOWED_METHODS = 'GET, OPTIONS';
 /** Answers without CORS headers, as stored in the edge cache; `fetch` adds them */
 const route = createRouter<Env>([
     { method: 'GET', path: '/history', handle: respondHistory },
+    { method: 'GET', path: '/rate-history', handle: respondRateHistory },
     // Reads only the latest snapshots, not a window of days
     {
         method: 'GET',

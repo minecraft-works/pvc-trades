@@ -92,7 +92,7 @@
     {
       "name": "lazy: exchange rates and opportunities (exchange-rates-dialog)",
       "path": "dist/assets/exchange-rates-dialog-????????.js",
-      "limit": "11.3 kB"
+      "limit": "11.5 kB"
     },
     {
       "name": "worker: trade chains (chain-scan.worker)",

@@ -148,8 +148,9 @@ export function pickSource(currencies: readonly string[], last: string | undefin
  */
 export function calculateEquivalents(graph: CurrencyGraph, question: RateQuestion, lists: RateLists): Equivalents {
     const coreKeys = new Set(lists.core.map(name => lower(name)));
+    const sourceBase = lower(toBaseUnit(question.source, 1, lists.blockConversions).name);
     const rows = lists.currencies
-        .filter(currency => lower(currency) !== lower(question.source))
+        .filter(currency => lower(toBaseUnit(currency, 1, lists.blockConversions).name) !== sourceBase)
         .map(currency => toEquivalent(graph, question, toBaseUnit(currency, 1, lists.blockConversions).amount, currency));
     const isCore = (row: SortedRow): boolean => coreKeys.has(lower(toBaseUnit(row.equivalent.currency, 1, lists.blockConversions).name));
     return {

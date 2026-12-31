@@ -113,12 +113,11 @@ describe('rate calculator', () => {
         });
     });
 
-    test('the same shops, seen from the diamond: values below 1 turn round as "1 per X"', () => {
+    test('the same shops, seen from the diamond: values below 1 turn round as "1 per X", and vanilla block compression is omitted', () => {
         // Shops selling 72 diamonds for a netherite ingot ask 1 ingot per 72 diamonds;
         // shops selling an ingot for 144 diamonds pay 1 ingot per 144 diamonds
         expect(read({ source: 'Diamond', amount: 1, side: 'buy' }).core).toEqual([
             ['Netherite ingot', '1 per 72', false],
-            ['Diamond block', '1 per 9', false],
             ['Emerald block', '2', false],
             ['Emerald', '18', false],
         ]);
@@ -126,16 +125,15 @@ describe('rate calculator', () => {
         expect(read({ source: 'Diamond', amount: 1, side: 'buy' }).other).toEqual([['Sunflower', '8', false]]);
     });
 
-    test('scales with the amount; blocks are exactly 9 of their base', () => {
+    test('scales with the amount; blocks scale by 9 without showing their own base unit', () => {
         expect(read({ source: 'Diamond block', amount: 2, side: 'buy' }).core).toEqual([
             ['Netherite ingot', '¼', false],
-            ['Diamond', '18', false],
             ['Emerald block', '36', false],
             ['Emerald', '324', false],
         ]);
         expect(read({ source: 'Diamond', amount: 10, side: 'buy' }).core.slice(0, 2)).toEqual([
             ['Netherite ingot', '1 per 72', false],
-            ['Diamond block', '1.11', false],
+            ['Emerald block', '20', false],
         ]);
     });
 
@@ -171,7 +169,7 @@ describe('rate calculator', () => {
         const lists = { currencies: listRateCurrencies(graph, CORE_BLOCKS, SETTINGS.blockConversions), core: getCoreCurrencies(SETTINGS), blockConversions: SETTINGS.blockConversions };
         const diamond: RateQuestion = { source: 'Diamond', amount: 1, side: 'buy' };
         expect(describeAnswer(diamond, calculateEquivalents(graph, diamond, lists).core))
-            .toBe('Buying: 1 Diamond is worth 1 Netherite ingot for every 72 Diamond, 1 Diamond block for every 9 Diamond');
+            .toBe('Buying: 1 Diamond is worth 1 Netherite ingot for every 72 Diamond, 2 Emerald block');
         const netherite: RateQuestion = { source: 'Netherite ingot', amount: 1, side: 'sell' };
         const rows = calculateEquivalents(graph, netherite, lists);
         expect(describeAnswer(netherite, rows.core)).toBe('Selling: 1 Netherite ingot is worth 8 Diamond block, 72 Diamond');

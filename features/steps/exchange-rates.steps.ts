@@ -216,3 +216,43 @@ Then('{string} reads a rate between {int} and {int}', async ({ page }, currency:
     expect(value).toBeGreaterThanOrEqual(low);
     expect(value).toBeLessThanOrEqual(high);
 });
+
+Given('exchange rate history is available for playtime certificates in emeralds', async ({ page }) => {
+    resetShops();
+    const now = Math.floor(Date.now() / 1000);
+    await page.route(`${HISTORY_URL}/market-prices`, async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ v: 1, at: now, prices: {} }) });
+    });
+    await page.route(`${HISTORY_URL}/rate-history*`, async route => {
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+                from: 'playtime certificate [efficiency 1]',
+                to: 'emerald',
+                start: now - 30 * 86_400,
+                end: now,
+                points: [
+                    [now - 20 * 86_400, 27_000, 18_000],
+                    [now - 10 * 86_400, 25_000, 17_000],
+                    [now - 86_400, 22_000, 16_000],
+                ],
+            }),
+        });
+    });
+    await mockConfigRoute(page, { historyUrl: HISTORY_URL });
+    await page.route(SHOPS_OR_DATA_ROUTE_REGEX, async route => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: playtimeCertShops() }) });
+    });
+    await page.goto('./');
+    await expect(page.locator('.trade-row').first()).toBeVisible({ timeout: 10_000 });
+});
+
+When('I open the rate history for {string}', async ({ page }, currency: string) => {
+    await page.getByRole('button', { name: `30-day rate history for ${currency}` }).click();
+});
+
+Then('the rate history chart for {string} shows {string}', async ({ page }, currency: string, text: string) => {
+    const slot = page.locator(`.calc-history-slot[data-history-slot="${currency}"]`);
+    await expect(slot).toContainText(text);
+});
