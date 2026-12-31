@@ -222,7 +222,7 @@
     "eslint-plugin-regexp": "^3.3.3",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "eslint-plugin-unicorn": "^80.0.0",
+    "eslint-plugin-unicorn": "^81.0.2",
     "eslint-plugin-unused-imports": "^4.4.1",
     "fast-check": "^4.11.1",
     "htmlhint": "^1.9.2",
