@@ -15,6 +15,8 @@ import { BlockXZ, BlockY, Coordinate, Count, Integer, Name64, Name128, WORLD_IDS
 /** The collections an account holds */
 export const SYNC_COLLECTIONS = ['cart', 'route', 'progress', 'watchlist', 'hidden', 'prefs', 'bookmarks'] as const;
 
+const SYNC_COLLECTION_SET: ReadonlySet<string> = new Set(SYNC_COLLECTIONS);
+
 /** A collection of an account */
 export type SyncCollection = (typeof SYNC_COLLECTIONS)[number];
 
@@ -166,7 +168,7 @@ export const ReceivedEntrySchema = v.object({
  * @returns True for a {@link SyncCollection}
  */
 export function isSyncCollection(name: string): name is SyncCollection {
-    return SYNC_COLLECTIONS.some(collection => collection === name);
+    return SYNC_COLLECTION_SET.has(name);
 }
 
 /**
