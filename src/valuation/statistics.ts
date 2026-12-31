@@ -1,8 +1,8 @@
 /**
  * Statistical Functions for Price Analysis
  *
- * Provides median calculation, independent-shop counting, and trusted
- * item-value lookup with block-conversion fallbacks.
+ * Provides independent-shop counting and trusted item-value lookup (using
+ * `reasonablePrice` from ADR-069) with block-conversion fallbacks.
  *
  * @module valuation/statistics
  */
@@ -10,6 +10,7 @@
 import type { Coordinates } from '../types.js';
 import type { BlockConversions } from './block-conversions.js';
 import { toBaseUnit } from './item-identity.js';
+import { reasonablePrice } from './market-price.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
 export interface PriceEntry {
@@ -52,9 +53,11 @@ interface CachedStat {
     readonly value: number | undefined;
 }
 
-const medianCache = new WeakMap<readonly unknown[], CachedStat>();
 const independentShopsCache = new WeakMap<readonly unknown[], CachedStat>();
 const combinedShopsCache = new WeakMap<ItemValueEntry, CachedStat & { readonly sellLength: number }>();
+
+/** Symmetric upper quantile for shop buy-back (sell-side) prices: `1 - 0.20` */
+const SELL_SIDE_QUANTILE = 0.8;
 
 function cached(
     cache: WeakMap<readonly unknown[], CachedStat>,
@@ -72,36 +75,6 @@ function cached(
 // ============================================================================
 // Public API
 // ============================================================================
-
-/**
- * Calculate median of price values.
- * Handles both PriceEntry objects and raw numbers.
- *
- * @param array - Array of price entries or numbers
- * @returns Median value, or undefined for empty array
- *
- * @example
- * median([10, 20, 30])           // 20
- * median([{price: 10}, {price: 20}]) // 15
- * median([])                     // undefined
- */
-export function median(array: readonly PriceEntry[] | readonly number[]): number | undefined {
-    if (array.length === 0) { return undefined; }
-    return cached(medianCache, array, 0, () => computeMedian(array));
-}
-
-function computeMedian(array: readonly PriceEntry[] | readonly number[]): number | undefined {
-    const prices = array.map(p => typeof p === 'object' ? p.price : p);
-    const sorted: readonly number[] = prices.toSorted((a, b) => a - b);
-    const mid = Math.floor(sorted.length / 2);
-    if (sorted.length % 2) {
-        return sorted[mid];
-    }
-    const lower = sorted[mid - 1];
-    const upper = sorted[mid];
-    if (lower === undefined || upper === undefined) { return undefined; }
-    return (lower + upper) / 2;
-}
 
 /**
  * Count independent shops. Shops within shopClusterDistance blocks of each
@@ -241,17 +214,17 @@ function isCoreCurrency(itemKey: string, settings: ValuationSettings): boolean {
         block.toLowerCase() === itemKey || toBaseUnit(block, 1, settings.blockConversions).name.toLowerCase() === itemKey);
 }
 
-function getMedianValue(
+function getReasonableValue(
     buyPrices: readonly PriceEntry[],
     sellPrices: readonly PriceEntry[]
 ): number | undefined {
-    const buy = median(buyPrices);
-    const sell = median(sellPrices);
+    const buy = reasonablePrice(buyPrices);
+    const sell = reasonablePrice(sellPrices, SELL_SIDE_QUANTILE);
     if (buy !== undefined && sell !== undefined) { return (buy + sell) / 2; }
     return buy ?? sell;
 }
 
-/** What decides whether an entry's median can be trusted */
+/** What decides whether an entry's market value can be trusted */
 interface EntryTrust {
     /** Whether the item is a core block subject to per-side trust rules */
     readonly isCoreBlock: boolean;
@@ -263,11 +236,11 @@ interface EntryTrust {
 }
 
 /**
- * Median value of an entry, if the entry has enough independent evidence.
- * For core blocks only sides backed by enough independent shops contribute,
- * so a lone outlier on one side cannot skew the average with the
- * well-supported side. Other items need `minItemShops` independent shops
- * across both sides (ADR-018).
+ * Stock-weighted reasonable value of an entry (ADR-069), if the entry has
+ * enough independent evidence. For core blocks only sides backed by enough
+ * independent shops contribute, so a lone outlier on one side cannot skew the
+ * average with the well-supported side. Other items need `minItemShops`
+ * independent shops across both sides (ADR-018).
  * @param entry - Item value entry with buy/sell prices
  * @param trust - Whether it is a core block, the shops required and the settings
  * @returns Emerald value, or undefined if not trusted
@@ -276,9 +249,9 @@ function getEntryValue(entry: ItemValueEntry, trust: EntryTrust): number | undef
     const { isCoreBlock, minShops, minItemShops, settings } = trust;
     if (!isCoreBlock) {
         if (countCombinedShops(entry, settings) < minItemShops) { return undefined; }
-        return getMedianValue(entry.buyPrices, entry.sellPrices);
+        return getReasonableValue(entry.buyPrices, entry.sellPrices);
     }
-    return getMedianValue(
+    return getReasonableValue(
         countIndependentShops(entry.buyPrices, settings) >= minShops ? entry.buyPrices : [],
         countIndependentShops(entry.sellPrices, settings) >= minShops ? entry.sellPrices : []
     );

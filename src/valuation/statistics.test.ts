@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { TEST_SETTINGS } from '../test-fixtures.js';
-import { countIndependentShops, getTrustedItemValue, type ItemValues, median, type PriceEntry } from './statistics.js';
+import { countIndependentShops, getTrustedItemValue, type ItemValues, type PriceEntry } from './statistics.js';
 
 // String constants to avoid duplication
 const COOKED_BEEF = 'cooked beef';
@@ -12,12 +12,10 @@ const DIAMOND_BLOCK_TITLE = 'Diamond Block';
 describe('cached statistics', () => {
     test('reflect prices appended after an earlier call', () => {
         const prices: PriceEntry[] = [{ price: 1, x: 0, y: 64, z: 0 }];
-        expect(median(prices)).toBe(1);
         expect(countIndependentShops(prices, TEST_SETTINGS)).toBe(1);
 
         prices.push({ price: 3, x: 1000, y: 64, z: 0 });
 
-        expect(median(prices)).toBe(2);
         expect(countIndependentShops(prices, TEST_SETTINGS)).toBe(2);
     });
 });
@@ -77,7 +75,7 @@ describe('getTrustedItemValue', () => {
         expect(getTrustedItemValue('emerald block', values, TEST_SETTINGS)).toBe(9);
     });
 
-    test('returns median for trusted item', () => {
+    test('returns stock-weighted reasonable price for trusted item', () => {
         const values: ItemValues = new Map([['diamond', {
             name: 'Diamond',
             buyPrices: [
@@ -87,7 +85,7 @@ describe('getTrustedItemValue', () => {
             ],
             sellPrices: []
         }]]);
-        expect(getTrustedItemValue('diamond', values, TEST_SETTINGS)).toBe(11);
+        expect(getTrustedItemValue('diamond', values, TEST_SETTINGS)).toBeCloseTo(10.1, 5);
     });
 
     test('non-core item from a single shop has no trusted value', () => {
@@ -98,7 +96,7 @@ describe('getTrustedItemValue', () => {
         }]]);
         // Both listings are within the cluster distance: one independent shop
         expect(getTrustedItemValue(COOKED_BEEF, values, TEST_SETTINGS)).toBeUndefined();
-        expect(getTrustedItemValue(COOKED_BEEF, values, TEST_SETTINGS, { minItemShops: 1 })).toBe(2.5);
+        expect(getTrustedItemValue(COOKED_BEEF, values, TEST_SETTINGS, { minItemShops: 1 })).toBe(2);
     });
 
     test('non-core item from two independent shops is trusted', () => {
@@ -189,36 +187,5 @@ describe('getTrustedItemValue - advanced cases', () => {
         // Only 2 nearby shops for a core block (diamond block)
         // Should not trust with only 2 clustered shops
         expect(getTrustedItemValue('diamond block', values, TEST_SETTINGS, { minShops: 3 })).toBeUndefined();
-    });
-});
-
-describe('median', () => {
-    test('returns null for empty array', () => {
-        expect(median([])).toBeUndefined();
-    });
-
-    test('returns single value', () => {
-        expect(median([{ price: 5, x: 0, y: 0, z: 0 }])).toBe(5);
-    });
-
-    test('returns middle value for odd count', () => {
-        expect(median([
-            { price: 1, x: 0, y: 0, z: 0 },
-            { price: 3, x: 0, y: 0, z: 0 },
-            { price: 5, x: 0, y: 0, z: 0 }
-        ])).toBe(3);
-    });
-
-    test('returns average of two middle values for even count', () => {
-        expect(median([
-            { price: 1, x: 0, y: 0, z: 0 },
-            { price: 2, x: 0, y: 0, z: 0 },
-            { price: 3, x: 0, y: 0, z: 0 },
-            { price: 4, x: 0, y: 0, z: 0 }
-        ])).toBe(2.5);
-    });
-
-    test('handles number array', () => {
-        expect(median([1, 2, 3])).toBe(2);
     });
 });

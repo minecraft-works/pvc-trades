@@ -22,7 +22,17 @@
  * @module valuation/market-price
  */
 
-import type { PriceEntry } from './statistics.js';
+/** One priced shop listing for stock-weighted market pricing */
+export interface StockedPrice {
+    readonly price: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Shop owner; prices from one owner share the per-owner weight cap */
+    readonly owner?: string | undefined;
+    /** Units of the result item available in stock (Infinity for admin shops); defaults to 1 when omitted */
+    readonly stock?: number | undefined;
+}
 
 /** Quantile of available stock from cheapest up that sets a pair's reasonable price */
 const MARKET_PRICE_QUANTILE = 0.2;
@@ -94,17 +104,17 @@ function isPositiveFinite(value: number | undefined): value is number {
     return value !== undefined && Number.isFinite(value) && value > 0;
 }
 
-function ownerKey(entry: PriceEntry): string {
+function ownerKey(entry: StockedPrice): string {
     return entry.owner ? entry.owner.toLowerCase() : `${String(entry.x)},${String(entry.y)},${String(entry.z)}`;
 }
 
-function entryStock(entry: PriceEntry, infiniteStock: number): number {
+function entryStock(entry: StockedPrice, infiniteStock: number): number {
     const { stock } = entry;
     if (stock === undefined) { return 1; }
     return Number.isFinite(stock) ? Math.max(1, stock) : infiniteStock;
 }
 
-function maxFiniteStock(entries: readonly PriceEntry[]): number {
+function maxFiniteStock(entries: readonly StockedPrice[]): number {
     let maximum = 0;
     for (const entry of entries) {
         if (entry.stock !== undefined && Number.isFinite(entry.stock) && entry.stock > maximum) {
@@ -134,7 +144,7 @@ function capOwnerWeights(ownerTotals: ReadonlyMap<string, number>, capShare: num
     return weights;
 }
 
-function buildWeightedEntries(entries: readonly PriceEntry[], capShare: number): readonly WeightedPrice[] {
+function buildWeightedEntries(entries: readonly StockedPrice[], capShare: number): readonly WeightedPrice[] {
     const infiniteStock = maxFiniteStock(entries);
     const ownerTotals = new Map<string, number>();
     for (const entry of entries) {
@@ -184,7 +194,7 @@ function interpolateWeightedQuantile(weighted: readonly WeightedPrice[], quantil
  * @returns Reasonable unit price, or undefined for an empty array
  */
 export function reasonablePrice(
-    entries: readonly PriceEntry[],
+    entries: readonly StockedPrice[],
     quantile: number = MARKET_PRICE_QUANTILE,
     capShare: number = MARKET_PRICE_OWNER_CAP
 ): number | undefined {

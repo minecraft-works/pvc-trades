@@ -47,7 +47,7 @@ function offer(result: string, amount: number, cost: string, price: number, opti
 const OPTIONS = { minShops: 2, maxNameLength: 128 };
 
 describe('summarizeMarket', () => {
-    test('records the median, minimum, offers and independent shops per pair in base units', () => {
+    test('records the stock-weighted reasonable price, minimum, offers and independent shops per pair in base units', () => {
         const rows = summarizeMarket([
             offer('ELYTRA', 1, 'DIAMOND', 12, { x: 0 }),
             offer('ELYTRA', 1, 'DIAMOND', 16, { x: 100 }),
@@ -55,7 +55,22 @@ describe('summarizeMarket', () => {
             offer('ELYTRA', 1, 'DIAMOND_BLOCK', 2, { x: 200 }),
         ], TEST_SETTINGS, OPTIONS);
 
-        expect(rows).toEqual([{ item: 'elytra', currency: 'diamond', median: 16, min: 12, offers: 3, shops: 3 }]);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ item: 'elytra', currency: 'diamond', min: 12, offers: 3, shops: 3 });
+        // Stock-weighted lower quantile (q = 0.20) across equal-weight shops at 12, 16, 18
+        expect(rows[0]?.median).toBeCloseTo(12.4, 5);
+    });
+
+    test('favours deeply stocked competitive offers over overpriced low-stock listings', () => {
+        const rows = summarizeMarket([
+            offer('ELYTRA', 1, 'DIAMOND', 16, { x: 0, stock: 40 }),
+            offer('ELYTRA', 1, 'DIAMOND', 18, { x: 100, stock: 20 }),
+            offer('ELYTRA', 1, 'DIAMOND', 32, { x: 200, stock: 2 }),
+            offer('ELYTRA', 1, 'DIAMOND', 64, { x: 300, stock: 1 }),
+        ], TEST_SETTINGS, OPTIONS);
+
+        expect(rows[0]?.median).toBeGreaterThanOrEqual(16);
+        expect(rows[0]?.median).toBeLessThan(18);
     });
 
     test('leaves out sold-out offers, two-item costs and pairs without enough independent shops', () => {
@@ -69,7 +84,7 @@ describe('summarizeMarket', () => {
             offer('SAND', 32, 'EMERALD', 1, { x: 500, owner: 'bob' }),
         ], TEST_SETTINGS, OPTIONS);
 
-        expect(rows).toEqual([{ item: 'elytra', currency: 'diamond', median: 13, min: 12, offers: 2, shops: 2 }]);
+        expect(rows).toEqual([{ item: 'elytra', currency: 'diamond', median: 12, min: 12, offers: 2, shops: 2 }]);
     });
 
     test('sorts rows and skips names longer than the limit', () => {

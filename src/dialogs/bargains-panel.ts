@@ -80,7 +80,7 @@ function buildCard(bargain: Bargain, list: BargainList, host: { readonly deps: B
         </div>
         <p class="bargain-trade">${tradeLineTemplate({ give: story.give, get: story.get }, itemExtras(trade))}
             <span class="flip-step-shop">at <button type="button" class="flip-shop" title="${title} · show on map" @click=${() => { deps.openShop(trade); }}>${shop}</button></span></p>
-        <p class="flip-meta" title="The usual price is the median of what the other owners ask, each at their cheapest">${meta.join(' · ')}</p>
+        <p class="flip-meta" title="The usual price is the stock-weighted market price of what the other owners ask">${meta.join(' · ')}</p>
     </li>`;
 }
 

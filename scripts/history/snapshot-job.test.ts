@@ -54,16 +54,16 @@ describe('runSnapshot', () => {
         const first = await runSnapshot({ client, trades: market([['ELYTRA', 14], ['TRIDENT', 20]]), now: NOW + 5000, model: 1, minShops: 2, settings: TEST_SETTINGS });
         const ts = first.ts;
 
-        const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 16]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
+        const second = await runSnapshot({ client, trades: market([['ELYTRA', 14, 12]]), now: NOW + HOUR, model: 1, minShops: 2, settings: TEST_SETTINGS });
 
         expect(ts % 3600).toBe(0);
         expect(first).toEqual({ ts, pairs: 2, changed: 2, keyframe: true, skipped: false, trades: { appeared: 4, gone: 0, baseline: true, skipped: false, inStock: 4, recorded: 0 } });
-        // Bob's Elytra at 16 is another trade than at 14
+        // Bob's Elytra at 12 is another trade than at 14
         expect(second).toEqual({ ts: ts + 3600, pairs: 1, changed: 2, keyframe: false, skipped: false, trades: { appeared: 1, gone: 3, baseline: false, skipped: false, inStock: 2, recorded: 4 } });
         expect(points(database)).toEqual([
             { ts, item: 'elytra', median: 14, offers: 2 },
             { ts, item: 'trident', median: 20, offers: 2 },
-            { item: 'elytra', ts: ts + 3600, median: 15, offers: 2 },
+            { item: 'elytra', ts: ts + 3600, median: 12, offers: 2 },
             { item: 'trident', ts: ts + 3600, median: null, offers: 0 },
         ]);
         expect(database.rows('SELECT ts, model, trades, pairs, changed FROM snapshot ORDER BY ts')).toEqual([

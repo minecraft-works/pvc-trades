@@ -22,8 +22,9 @@ import type { Trade } from '../types.js';
 import type { BlockConversions } from './block-conversions.js';
 import { isSameShopOrOwner } from './flips.js';
 import { getPairKey, getPairPrice, type PairLot } from './item-identity.js';
+import { reasonablePrice } from './market-price.js';
 import { presentAmount } from './rate-presentation.js';
-import { median } from './statistics.js';
+import type { PriceEntry } from './statistics.js';
 
 /** An offer far below what the other owners ask */
 export interface Bargain {
@@ -115,15 +116,24 @@ function cheapest(offers: readonly Offer[]): Offer | undefined {
  * @param best - The offer they are compared with
  * @returns Prices per item, one per other owner (or ownerless shop)
  */
-function otherOwnersPrices(offers: readonly Offer[], best: Offer): readonly number[] {
-    const byOwner = new Map<string, number>();
+function otherOwnersEntries(offers: readonly Offer[], best: Offer): { readonly entries: readonly PriceEntry[]; readonly owners: number } {
+    const owners = new Set<string>();
+    const entries: PriceEntry[] = [];
     for (const offer of offers) {
         if (isSameShopOrOwner(offer.trade, best.trade)) { continue; }
-        const { trade } = offer;
+        const { trade, lot } = offer;
         const owner = trade.shopOwner?.toLowerCase() ?? `${String(trade.x)},${String(trade.y)},${String(trade.z)},${trade.world}`;
-        byOwner.set(owner, Math.min(byOwner.get(owner) ?? Number.POSITIVE_INFINITY, offer.lot.price));
+        owners.add(owner);
+        entries.push({
+            price: lot.price,
+            x: trade.x,
+            y: trade.y,
+            z: trade.z,
+            owner: trade.shopOwner,
+            stock: trade.displayStock === Number.POSITIVE_INFINITY ? Number.POSITIVE_INFINITY : trade.displayStock * lot.resultAmount,
+        });
     }
-    return [...byOwner.values()];
+    return { entries, owners: owners.size };
 }
 
 function isValuable(lot: PairLot, options: BargainOptions): boolean {
@@ -135,8 +145,8 @@ function isValuable(lot: PairLot, options: BargainOptions): boolean {
 function evaluate(offers: readonly Offer[], options: BargainOptions): Bargain | undefined {
     const best = cheapest(offers);
     if (!best || !isValuable(best.lot, options)) { return undefined; }
-    const others = otherOwnersPrices(offers, best);
-    const usualPrice = median(others);
+    const others = otherOwnersEntries(offers, best);
+    const usualPrice = reasonablePrice(others.entries);
     const costValue = options.getValue(best.lot.costName);
     const itemValue = options.getValue(best.lot.resultName);
     if (usualPrice === undefined || costValue === undefined || itemValue === undefined) { return undefined; }
@@ -149,7 +159,7 @@ function evaluate(offers: readonly Offer[], options: BargainOptions): Bargain | 
     if (discount < (options.minDiscount ?? DEFAULTS.minDiscount)
         || savingValue < (options.minSaving ?? DEFAULTS.minSaving) * options.diamondValue) { return undefined; }
     const samePrice = offers.filter(offer => offer !== best && Math.abs(offer.lot.price - lot.price) <= SAME_PRICE * lot.price).length;
-    return { usualPrice, discount, saving, savingValue, samePrice, lot, trade: best.trade, owners: others.length };
+    return { usualPrice, discount, saving, savingValue, samePrice, lot, trade: best.trade, owners: others.owners };
 }
 
 /**

@@ -31,7 +31,7 @@ import { getRegex, highlightSegments, matchesQuery } from './search/text-match.j
 import { type FilterResult, filterTrade } from './search/trade-filter.js';
 import { getTileCoords } from './tile-coords.js';
 import type { Item, Trade } from './types.js';
-import { median } from './valuation/statistics.js';
+import { reasonablePrice } from './valuation/market-price.js';
 
 // Configure fast-check globally: 500 runs per property
 beforeAll(() => {
@@ -223,16 +223,19 @@ describe('parseLocation properties', () => {
 // Tier 2: Math/Geometry Functions
 // ============================================================================
 
-describe('median properties', () => {
-    test('result is within bounds of input array', async () => {
+const priceEntry = (price: number, index: number) => ({ price, x: index * 100, y: 64, z: 0, stock: 10 });
+
+describe('reasonablePrice properties', () => {
+
+    test('result is within bounds of input prices', async () => {
         await fc.assert(
             fc.property(
-                fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true }), { minLength: 1 }),
+                fc.array(fc.double({ min: 0.01, max: 1e6, noNaN: true }), { minLength: 1, maxLength: 20 }),
                 (numbers) => {
-                    const result = median(numbers);
+                    const result = reasonablePrice(numbers.map(priceEntry));
                     expect(result).toBeDefined();
-                    expect(result).toBeGreaterThanOrEqual(Math.min(...numbers));
-                    expect(result).toBeLessThanOrEqual(Math.max(...numbers));
+                    expect(result).toBeGreaterThanOrEqual(Math.min(...numbers) - 1e-9);
+                    expect(result).toBeLessThanOrEqual(Math.max(...numbers) + 1e-9);
                 }
             )
         );
@@ -240,42 +243,28 @@ describe('median properties', () => {
 
     test('single element returns itself', async () => {
         await fc.assert(
-            fc.property(fc.double({ min: -1e6, max: 1e6, noNaN: true }), (number_) => {
-                expect(median([number_])).toBe(number_);
+            fc.property(fc.double({ min: 0.01, max: 1e6, noNaN: true }), (number_) => {
+                expect(reasonablePrice([priceEntry(number_, 0)])).toBe(number_);
             })
         );
     });
 
     test('returns undefined for empty array', () => {
-        expect(median([])).toBeUndefined();
-    });
-
-    test('two elements returns average', async () => {
-        await fc.assert(
-            fc.property(
-                fc.double({ min: -1e6, max: 1e6, noNaN: true }),
-                fc.double({ min: -1e6, max: 1e6, noNaN: true }),
-                (a, b) => {
-                    expect(median([a, b])).toBeCloseTo((a + b) / 2, 10);
-                }
-            )
-        );
+        expect(reasonablePrice([])).toBeUndefined();
     });
 
     test('order does not affect result', async () => {
         await fc.assert(
             fc.property(
-                fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true, noDefaultInfinity: true }), { minLength: 1, maxLength: 20 }),
+                fc.array(fc.double({ min: 0.01, max: 1e6, noNaN: true, noDefaultInfinity: true }), { minLength: 1, maxLength: 20 }),
                 (numbers) => {
-                    // Use fast-check's shuffled array instead of Math.random
-                    const reversed = [...numbers].toReversed();
-                    const forward = median(numbers);
-                    const backward = median(reversed);
+                    const entries = numbers.map(priceEntry);
+                    const forward = reasonablePrice(entries);
+                    const backward = reasonablePrice([...entries].toReversed());
                     if (forward === undefined || backward === undefined) {
-                        throw new Error('median of a non-empty array must be defined');
+                        throw new Error('reasonablePrice of a non-empty array must be defined');
                     }
-                    // Add 0 to coerce -0 to +0 before comparing
-                    expect(forward + 0).toEqual(backward + 0);
+                    expect(forward).toBeCloseTo(backward, 9);
                 }
             )
         );

@@ -137,11 +137,11 @@ describe('golden market', () => {
             values: digest(values),
             summary: digest(summarizeMarket(trades, TEST_SETTINGS, { minShops: 2, maxNameLength: 128 })),
         }).toEqual({
-            deviations: '0f06ef7a5de7e1e3',
+            deviations: 'e5148b1d6dd4d59d',
             prices: 'f81db590beb77473',
             quotes: 'd7137c99e4e5f2fb',
-            values: '3ac145c428bcd17e',
-            summary: '5f2be1cd1b981250',
+            values: '0115b6e83bea2b6d',
+            summary: 'f76c85bb2bfdafda',
         });
     });
 });

@@ -10,7 +10,8 @@
 import { isEstimate } from '../src/search/deviation';
 import { createDeviationCalculator } from '../src/search/deviation-calculator';
 import { getPairPrice } from '../src/valuation/item-identity';
-import { countIndependentShops, median as appMedian } from '../src/valuation/statistics';
+import { reasonablePrice as appMedian } from '../src/valuation/market-price';
+import { countIndependentShops } from '../src/valuation/statistics';
 import { loadMarket } from './price-index/load-market';
 import { fitCurrencySlopes, fitPotentials, type PriceEdge, type SlopeFit } from './price-index/price-graph';
 import { median, quantile } from './price-index/price-index';

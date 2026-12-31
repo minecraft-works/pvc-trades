@@ -1,10 +1,11 @@
 /**
  * Market Summary
  *
- * The median unit price of every item per currency, as the price history
- * records it (ADR-029). Built from the same in-stock pair prices and
- * independent-shop counts as the deviation model (ADR-018, ADR-019), so a
- * recorded median is the median a trade is judged against.
+ * The stock-weighted competitive unit price of every item per currency, as the
+ * price history records it (ADR-029, ADR-069). Built from the same in-stock
+ * pair prices, `reasonablePrice()`, and independent-shop counts as the
+ * valuation model (ADR-018, ADR-019, ADR-069), so a recorded price matches
+ * what Exchange Rates and Deal % use.
  *
  * @module valuation/market-summary
  */
@@ -13,7 +14,8 @@ import { isTradable } from '../library.js';
 import type { Trade } from '../types.js';
 import { getPairKey } from './item-identity.js';
 import { calculatePairPrices } from './item-values.js';
-import { countIndependentShops, median } from './statistics.js';
+import { reasonablePrice } from './market-price.js';
+import { countIndependentShops } from './statistics.js';
 import { toValuationInput, type TradeInput } from './trade-input.js';
 import type { ValuationSettings } from './valuation-settings.js';
 
@@ -23,7 +25,7 @@ export interface MarketRow {
     readonly item: string;
     /** Lowercase valuation name of the item paid, in base units */
     readonly currency: string;
-    /** Median currency units per item unit; undefined once the pair has vanished */
+    /** Stock-weighted competitive price (ADR-069) in currency units per item unit; undefined once vanished */
     readonly median: number | undefined;
     /** Lowest price per item unit; undefined once the pair has vanished */
     readonly min: number | undefined;
@@ -76,7 +78,7 @@ export function summarizeMarket(trades: readonly Trade[], settings: ValuationSet
             rows.push({
                 ...pair,
                 shops,
-                median: median(prices),
+                median: reasonablePrice(prices),
                 min: Math.min(...prices.map(entry => entry.price)),
                 offers: prices.length,
             });

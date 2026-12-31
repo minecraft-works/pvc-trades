@@ -341,7 +341,7 @@ Then('the price chart shows a sampled median of {string}', async ({ page }, medi
     const slot = page.locator(HISTORY_SLOT);
     await expect(slot.locator('.sparkline-crosshair')).toBeVisible();
     await expect(slot.locator('.sparkline-dot')).toBeVisible();
-    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toContainText(`Median ${median}`);
+    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toContainText(`Market ${median}`);
 });
 
 Then('the price chart shows the summary range again', async ({ page }) => {

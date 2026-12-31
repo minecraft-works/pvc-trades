@@ -139,7 +139,7 @@ function formatSampleReadout(sample: SparklineSample, unit: string): string {
     const time = formatDateTime(sample.ts);
     if (sample.median === undefined) { return `${time} · No data`; }
     const cheapest = sample.min === undefined ? '' : ` · Cheapest ${formatAmount(sample.min)}`;
-    return `${time} · Median ${formatAmount(sample.median)} ${unit}${cheapest}`;
+    return `${time} · Market ${formatAmount(sample.median)} ${unit}${cheapest}`;
 }
 
 /** Precomputed geometry and static text for one opened price history chart */
@@ -179,7 +179,7 @@ function buildChartModel(
     const scale: SparklineSampleOptions = { from: history.from, to: history.to, low: chart.low, high: chart.high, height: HEIGHT, reference: displayPrice, padding: PADDING };
     const unit = currencyDisplayName(displayUnit.name);
     const latest = valueAt(history.points, history.to) ?? history.points.findLast(point => point.median !== undefined)?.median;
-    const heading = `${String(HISTORY.DEFAULT_DAYS)}-day median ${formatAmount(latest)} ${unit}`;
+    const heading = `${String(HISTORY.DEFAULT_DAYS)}-day market price ${formatAmount(latest)} ${unit}`;
     const hourly = hourChange(history.points, { to: history.to, snapshot: options.snapshot, row: options.hourTrend, minShops: options.minShops });
     const hour = describeChange(hourly, '1 hour');
     const changes = recentChanges(history, options.minShops);

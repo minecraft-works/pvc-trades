@@ -52,8 +52,12 @@ describe('findBargains', () => {
 
     test('a price most owners ask is no bargain, and other shops at it are counted', () => {
         expect(findBargains([elytra('Ann', 10), elytra('Ben', 10), elytra('Cy', 10), elytra('Dee', 20)], OPTIONS)).toEqual([]);
-        const [bargain] = findBargains([elytra('Ann', 10), elytra('Ben', 10), elytra('Cy', 20), elytra('Dee', 20), elytra('Eve', 20)], OPTIONS);
-        expect(bargain).toMatchObject({ usualPrice: 20, samePrice: 1 });
+        const [bargain] = findBargains([
+            elytra('Ann', 10), elytra('Ben', 10, { stock: 1 }),
+            elytra('Cy', 20, { stock: 20 }), elytra('Dee', 20, { stock: 20 }), elytra('Eve', 20, { stock: 20 }),
+        ], OPTIONS);
+        expect(bargain).toMatchObject({ samePrice: 1 });
+        expect(bargain?.usualPrice).toBeGreaterThan(15);
     });
 
     test('the seller\'s own dearer shops do not make the usual price', () => {

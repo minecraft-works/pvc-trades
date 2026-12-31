@@ -13,17 +13,18 @@ In a posted-price chest-shop economy, the unweighted median of all in-stock list
 
 ## Decision
 
-One unified market price model (`src/valuation/market-price.ts`) applied everywhere — Exchange Rates, Deal %, Price Graph / yardsticks, Bulk planner, Trade chains, and `shop-deals` for the game mod:
+One unified market price model (`src/valuation/market-price.ts`) applied everywhere — Exchange Rates, Deal %, Item Values (`getTrustedItemValue`), Price Graph / yardsticks, Item Price History (`summarizeMarket` / `price_point`), Bargains (`findBargains`), Bulk planner, Trade chains, and `shop-deals` for the game mod. The old unweighted `median()` function has been removed from `src/valuation/statistics.ts` so no valuation path can fall back to it:
 
 ### 1. Per-snapshot stock-weighted competitive price (`reasonablePrice`)
 
 - `TradeInput` and `PriceEntry` carry `stock` (available units of `resultItem` in base units: `displayStock × resultAmount`, or `Infinity` for admin shops).
 - For every `(result, cost)` pair, compute the **stock-weighted interpolated lower quantile** (`q = 0.20`) with a **per-owner weight cap** (`25 %` of total weight in multi-owner markets; infinite admin stock is capped to the market's largest finite stock and subject to the same 25 % owner cap).
-- Because every market is keyed by `(result, cost)`, the same formula is symmetric: Buying `A` with `B` reads `reasonablePrice(a|b)` (competitive low ask), and Selling `A` for `B` reads `1 / reasonablePrice(b|a)` (competitive high bid).
+- Because every market is keyed by `(result, cost)`, the same formula is symmetric: Buying `A` with `B` reads `reasonablePrice(a|b)` (competitive low ask, `q = 0.20`), and Selling `A` for `B` reads `1 / reasonablePrice(b|a)` (competitive high bid; for emerald-valued `sellPrices` in `getTrustedItemValue`, the symmetric upper quantile `q = 0.80`).
+- `findBargains()` compares the cheapest offer against `reasonablePrice()` of the other owners' in-stock offers, so overpriced low-stock listings cannot manufacture false bargains.
 
-### 2. 30-day smoothing via hourly EMA (`market_prices`)
+### 2. 30-day smoothing via hourly EMA (`market_prices`) & unified item price history
 
-- Existing `price_point` rows (`median`, `min`, `offers`, `shops`) and `HISTORY_MODEL_VERSION` stay untouched so `/history` charts and `/trends` keep their full history without a reset.
+- `summarizeMarket()` (`src/valuation/market-summary.ts`) also records `reasonablePrice()` into `price_point` (keeping `HISTORY_MODEL_VERSION` unchanged so `/history` charts keep their existing 30-day history without a reset while new hourly snapshots record the stock-weighted competitive price).
 - A new 1-row D1 table `market_prices(id = 1, ts, body, state)` (`workers/history/migrations/0020_market_prices.sql`) stores the hourly exponential moving average in log-price space with a **14-day half-life** (`τ ≈ 20.2 days`, `α = 1 − exp(−Δt / τ)`). Absent pairs keep their last smoothed price and drop out after **30 days** unseen.
 - Updating takes **1 D1 read + 1 D1 write per hour** in `scripts/history-snapshot.ts` (`scripts/history/market-prices.ts`). `scripts/history-snapshot.ts` also passes the smoothed prices into `buildValuation()` for `shop-deals`.
 - `workers/history` serves `body` as is on `GET /market-prices` (`workers/history/market-prices.ts`, same 1-row read + isolate/edge cache pattern as `GET /shop-deals` in ADR-046).
