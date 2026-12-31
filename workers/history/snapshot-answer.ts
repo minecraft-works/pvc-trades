@@ -11,7 +11,7 @@ import { matchesEtag } from '../shared/http.js';
 import type { D1Database } from './d1.js';
 
 /** Version of the valuation model; must match HISTORY_MODEL_VERSION in src/constants/history-snapshot.ts */
-const MODEL_VERSION = 1;
+const MODEL_VERSION = 2;
 
 /** The cache lifetime of an answer, unless it names its own */
 const CACHE_CONTROL = 'public, max-age=900, stale-while-revalidate=3600';

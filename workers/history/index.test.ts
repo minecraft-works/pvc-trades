@@ -56,7 +56,7 @@ describe('history worker', () => {
 
     test('marks answers cacheable per origin for the browser and Workers Caching, errors not', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
 
         const answer = await worker.fetch(request('item=elytra&currency=diamond'), env);
         const error = await worker.fetch(request('item='), env);
@@ -68,13 +68,13 @@ describe('history worker', () => {
 
     test('pins every header of each kind of answer', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         const cors = { 'vary': 'Origin', 'access-control-allow-origin': SITE, 'access-control-expose-headers': 'Date' };
         const fetchFrom = (path: string, init: RequestInit = {}) => worker.fetch(new Request(`https://pvc-history.test${path}`, { headers: { Origin: SITE }, ...init }), env);
         const jsonError = { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' };
 
         const answer = await fetchFrom('/history?item=elytra&currency=diamond');
-        const etag = `"${String(NOW)}-1"`;
+        const etag = `"${String(NOW)}-2"`;
         const current = await fetchFrom('/history?item=elytra&currency=diamond', { headers: { Origin: SITE, 'If-None-Match': etag } });
         const index = await fetchFrom('/map-art');
         const indexEtag = index.headers.get('ETag') ?? '';
@@ -119,7 +119,7 @@ describe('history worker', () => {
     test('hourly runs outside the retention hour delete nothing', async () => {
         const { database, env } = setup();
         const old = NOW - 800 * DAY;
-        snapshots(database, 1, old - DAY, NOW);
+        snapshots(database, 2, old - DAY, NOW);
         pair(database, 1, 'sand', 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
 
         for (let hour = 4; hour < 27; hour++) {
@@ -174,7 +174,7 @@ describe('trends', () => {
         const { database, env } = setup();
         const now = nextSnapshot();
         snapshots(database, 0, now - 60 * DAY);
-        snapshots(database, 1, now - 50 * DAY, now - 2 * HOUR, now - HOUR, now);
+        snapshots(database, 2, now - 50 * DAY, now - 2 * HOUR, now - HOUR, now);
         const cases: readonly (readonly [string, readonly (readonly [number, number | null, number])[]])[] = [
             ['falling', [[now - 40 * DAY, 15, 3], [now - 3 * DAY, 14, 3], [now, 13.2, 3]]],
             ['rising', [[now - 10 * DAY, 10, 2], [now, 10.4, 2]]],
@@ -216,7 +216,7 @@ describe('trends', () => {
     test('follows the cheapest price, not the median: a dear shop closing is no drop', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - 2 * HOUR, now - HOUR, now);
+        snapshots(database, 2, now - 2 * HOUR, now - HOUR, now);
         const cases: readonly (readonly [string, number, number, number, number])[] = [
             // item, median before, median now, cheapest before, cheapest now
             ['dear shop closed', 10, 8, 5, 5],
@@ -237,7 +237,7 @@ describe('trends', () => {
         const { database, env } = setup();
         const now = nextSnapshot();
         snapshots(database, 0, now - 9 * DAY);
-        snapshots(database, 1, now - 2 * DAY, now);
+        snapshots(database, 2, now - 2 * DAY, now);
         pairWithShops(database, 1, 'elytra', [[now - 8 * DAY, 30, 3], [now - 2 * DAY, 10, 3], [now, 12, 3]]);
 
         const response = await worker.fetch(trendsRequest(), env);
@@ -250,7 +250,7 @@ describe('trends', () => {
         const { database, env } = setup();
         const now = nextSnapshot();
         snapshots(database, 0, now - 9 * DAY);
-        snapshots(database, 1, now - 5 * HOUR, now - HOUR, now);
+        snapshots(database, 2, now - 5 * HOUR, now - HOUR, now);
 
         const response = await worker.fetch(trendsRequest(), env);
         const body = await response.json() as TrendsAnswer;
@@ -262,7 +262,7 @@ describe('trends', () => {
     test('compares with the snapshot before a skipped one', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - 3 * HOUR, now - 2 * HOUR, now);
+        snapshots(database, 2, now - 3 * HOUR, now - 2 * HOUR, now);
         pairWithShops(database, 1, 'elytra', [[now - 10 * DAY, 10, 3], [now - 2 * HOUR, 12, 3], [now, 15, 3]]);
 
         expect(await trendsOf(env)).toEqual({ from: now - 2 * HOUR, to: now, trends: { 'elytra|diamond': 25 } });
@@ -271,7 +271,7 @@ describe('trends', () => {
     test('has no trends after a longer gap, without reading the points', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - 3 * HOUR, now);
+        snapshots(database, 2, now - 3 * HOUR, now);
         pairWithShops(database, 1, 'elytra', [[now - 10 * DAY, 10, 3], [now, 15, 3]]);
 
         expect(await trendsOf(env)).toEqual({ from: now - 3 * HOUR, to: now, trends: {} });
@@ -282,7 +282,7 @@ describe('trends', () => {
         const { database, env } = setup();
         const now = nextSnapshot();
         snapshots(database, 0, now - HOUR);
-        snapshots(database, 1, now);
+        snapshots(database, 2, now);
         pairWithShops(database, 1, 'elytra', [[now - HOUR, 10, 3], [now, 15, 3]]);
 
         expect(await trendsOf(env)).toEqual({ from: 0, to: now, trends: {} });
@@ -307,7 +307,7 @@ describe('trends', () => {
     test('is cacheable per snapshot for a few minutes and answers 304 to a current validator without reading the points', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now);
+        snapshots(database, 2, now);
         const first = await worker.fetch(trendsRequest(), env);
         const etag = first.headers.get('ETag') ?? '';
         database.executed.length = 0;
@@ -317,7 +317,7 @@ describe('trends', () => {
         expect(first.headers.get('Cache-Control')).toBe('public, max-age=300, stale-while-revalidate=60');
         expect(first.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
         expect(first.headers.get('Vary')).toBe('Origin');
-        expect(etag).toBe(`"${String(now)}-1-s4"`);
+        expect(etag).toBe(`"${String(now)}-2-s4"`);
         expect(second.status).toBe(304);
         expect(database.executed).toHaveLength(1);
     });
@@ -325,7 +325,7 @@ describe('trends', () => {
     test('reads the points once per snapshot', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - 2 * DAY, now - HOUR, now);
+        snapshots(database, 2, now - 2 * DAY, now - HOUR, now);
         pairWithShops(database, 1, 'elytra', [[now - 2 * DAY, 10, 3], [now, 12, 3]]);
 
         await worker.fetch(trendsRequest(), env);
@@ -354,7 +354,7 @@ describe('trends', () => {
     test('walks the pairs with primary-key lookups instead of scanning every price point', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - HOUR, now);
+        snapshots(database, 2, now - HOUR, now);
 
         await worker.fetch(trendsRequest(), env);
 
@@ -370,7 +370,7 @@ describe('trends', () => {
     test('reads only its windows, however long the history before them', async () => {
         const { database, env } = setup();
         const now = nextSnapshot();
-        snapshots(database, 1, now - 30 * DAY, now - HOUR, now);
+        snapshots(database, 2, now - 30 * DAY, now - HOUR, now);
         const early = hourlyHistory(database, { pairs: 20, points: 10_000, until: now });
 
         const times = await compareModelStarts(database, early, () => worker.fetch(trendsRequest(), env));
@@ -433,7 +433,7 @@ describe('snapshot workflow trigger', () => {
 
     test('an hour without a snapshot starts the workflow on main when no run is on its way', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - HOUR);
+        snapshots(database, 2, NOW - HOUR);
         const fetchMock = stubGitHub('active', [{ status: 'completed', created_at: iso(NOW - HOUR + 17 * 60) }]);
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
@@ -453,7 +453,7 @@ describe('snapshot workflow trigger', () => {
         const { database, env } = setup();
         const fetchMock = stubGitHub('active');
 
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         await worker.scheduled({ scheduledTime: RUN * 1000 }, withToken(env));
         await worker.scheduled({ scheduledTime: (NOW + 3599) * 1000 }, withToken(env));
         await worker.scheduled({ scheduledTime: (RUN + 5 * HOUR) * 1000 }, env);
@@ -468,7 +468,7 @@ describe('snapshot workflow trigger', () => {
         ['completed', NOW + 17 * 60],
     ])('does not start another run when the latest one is %s (created at %i)', async (status, created) => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - HOUR);
+        snapshots(database, 2, NOW - HOUR);
         const fetchMock = stubGitHub('active', [{ status, created_at: iso(created) }, { status: 'completed', created_at: iso(NOW - HOUR) }]);
         vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
@@ -479,7 +479,7 @@ describe('snapshot workflow trigger', () => {
 
     test('turns a workflow GitHub turned off for inactivity on again, and starts it', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - 70 * DAY);
+        snapshots(database, 2, NOW - 70 * DAY);
         const fetchMock = stubGitHub('disabled_inactivity');
         vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
@@ -501,7 +501,7 @@ describe('snapshot workflow trigger', () => {
     test('a failing GitHub API is logged and does not stop the retention', async () => {
         const { database, env } = setup();
         const old = NOW - 800 * DAY;
-        snapshots(database, 1, old - DAY, old);
+        snapshots(database, 2, old - DAY, old);
         pair(database, 1, 'sand', 'emerald', [[old - DAY, 1, 1], [old, 2, 1]]);
         const fetchMock = stubGitHub(500);
         const error = vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });

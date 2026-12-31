@@ -24,7 +24,7 @@ One unified market price model (`src/valuation/market-price.ts`) applied everywh
 
 ### 2. 30-day smoothing via hourly EMA (`market_prices`) & unified item price history
 
-- `summarizeMarket()` (`src/valuation/market-summary.ts`) also records `reasonablePrice()` into `price_point` (keeping `HISTORY_MODEL_VERSION` unchanged so `/history` charts keep their existing 30-day history without a reset while new hourly snapshots record the stock-weighted competitive price).
+- `summarizeMarket()` (`src/valuation/market-summary.ts`) also records `reasonablePrice()` into `price_point`, and `HISTORY_MODEL_VERSION` (along with `MODEL_VERSION` in `workers/history/snapshot-answer.ts`) is bumped to `2` so pre-ADR-069 unweighted-median history is excluded from `/history` and `/trends` rather than creating an artificial drop on the charts. The next hourly snapshot writes a clean keyframe under model `2`.
 - A new 1-row D1 table `market_prices(id = 1, ts, body, state)` (`workers/history/migrations/0020_market_prices.sql`) stores the hourly exponential moving average in log-price space with a **14-day half-life** (`τ ≈ 20.2 days`, `α = 1 − exp(−Δt / τ)`). Absent pairs keep their last smoothed price and drop out after **30 days** unseen.
 - Updating takes **1 D1 read + 1 D1 write per hour** in `scripts/history-snapshot.ts` (`scripts/history/market-prices.ts`). `scripts/history-snapshot.ts` also passes the smoothed prices into `buildValuation()` for `shop-deals`.
 - `workers/history` serves `body` as is on `GET /market-prices` (`workers/history/market-prices.ts`, same 1-row read + isolate/edge cache pattern as `GET /shop-deals` in ADR-046).

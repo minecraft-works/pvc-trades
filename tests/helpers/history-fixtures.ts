@@ -100,7 +100,7 @@ export async function compareModelStarts(database: D1Stub, early: number, send: 
     for (let round = 0; round < 5; round++) {
         for (const start of ['long', 'short'] as const) {
             database.exec(start === 'long'
-                ? `INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES (${String(early)}, 1, 100, 10, 1)`
+                ? `INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES (${String(early)}, 2, 100, 10, 1)`
                 : `DELETE FROM snapshot WHERE ts = ${String(early)}`);
             const started = performance.now();
             const response = await send();

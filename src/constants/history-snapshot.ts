@@ -31,4 +31,4 @@ export const HISTORY_SNAPSHOT = {
  * changes: the next snapshot records every trade under its new key as baseline,
  * not as new (ADR-034). workers/history/snapshot-answer.ts has a copy that must match.
  */
-export const HISTORY_MODEL_VERSION = 1;
+export const HISTORY_MODEL_VERSION = 2;

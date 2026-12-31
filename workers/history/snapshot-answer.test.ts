@@ -9,13 +9,13 @@ describe('answers per snapshot', () => {
     test('read the window of the current model\'s latest snapshots, with an entity tag per snapshot and shape', async () => {
         const { database } = setup();
         snapshots(database, 0, NOW - 20 * DAY);
-        snapshots(database, 1, NOW - 10 * DAY, NOW);
+        snapshots(database, 2, NOW - 10 * DAY, NOW);
         const load = vi.fn(() => Promise.resolve({ ok: true }));
 
         const response = await buildResponse(new Request(URL_OF), database, { days: 7, shape: 4, cacheControl: 'public, max-age=300', load });
 
         expect(load).toHaveBeenCalledWith({ to: NOW, from: NOW - 7 * DAY, start: NOW - 10 * DAY });
-        expect(response.headers.get('ETag')).toBe(`"${String(NOW)}-1-s4"`);
+        expect(response.headers.get('ETag')).toBe(`"${String(NOW)}-2-s4"`);
         expect(response.headers.get('Cache-Control')).toBe('public, max-age=300');
         expect(await response.json()).toEqual({ ok: true });
     });
@@ -27,16 +27,16 @@ describe('answers per snapshot', () => {
         const response = await buildResponse(new Request(URL_OF), database, { days: 30, load });
 
         expect(load).toHaveBeenCalledWith({ to: 0, from: 0, start: 0 });
-        expect(response.headers.get('ETag')).toBe('"0-1"');
+        expect(response.headers.get('ETag')).toBe('"0-2"');
         expect(response.headers.get('Cache-Control')).toBe('public, max-age=900, stale-while-revalidate=3600');
     });
 
     test('a current copy gets 304 without the body being read', async () => {
         const { database } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         const load = vi.fn(() => Promise.resolve({}));
 
-        const response = await buildResponse(new Request(URL_OF, { headers: { 'If-None-Match': `W/"${String(NOW)}-1"` } }), database, { days: 0, load });
+        const response = await buildResponse(new Request(URL_OF, { headers: { 'If-None-Match': `W/"${String(NOW)}-2"` } }), database, { days: 0, load });
 
         expect(response.status).toBe(304);
         expect(load).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe('answers per snapshot', () => {
 
     test('a URL naming another snapshot is sent on to the latest\'s, uncached and without reading the body', async () => {
         const { database } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         const load = vi.fn(() => Promise.resolve({}));
 
         const response = await buildResponse(new Request(`${URL_OF}?x=1&at=5`), database, { days: 0, at: 5, load });
@@ -57,7 +57,7 @@ describe('answers per snapshot', () => {
 
     test('finds the window in the snapshot index instead of scanning the snapshots', async () => {
         const { database } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
 
         await buildResponse(new Request(URL_OF), database, { days: 7, load: () => Promise.resolve({}) });
 

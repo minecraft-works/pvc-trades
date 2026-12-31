@@ -38,8 +38,8 @@ describe('GET /rate-history', () => {
     test('returns the holding step before the window and points inside it', async () => {
         const { database, env } = setup();
         database.exec(`INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES
-            (${String(TS - 40 * DAY)}, 1, 100, 10, 10),
-            (${String(TS)}, 1, 100, 10, 10)`);
+            (${String(TS - 40 * DAY)}, 2, 100, 10, 10),
+            (${String(TS)}, 2, 100, 10, 10)`);
         database.exec(`INSERT INTO rate_point(from_currency, to_currency, ts, buy, sell) VALUES
             ('playtime certificate [efficiency 1]', 'emerald', ${String(TS - 35 * DAY)}, 3000, 2000),
             ('playtime certificate [efficiency 1]', 'emerald', ${String(TS - 10 * DAY)}, 2800, 1900),

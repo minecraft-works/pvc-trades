@@ -25,7 +25,7 @@ function newTradesRequest(init: RequestInit = {}, path = '/new-trades'): Request
     return new Request(`https://pvc-history.test${path}`, { headers: { Origin: SITE }, ...init });
 }
 
-function snapshot(database: D1Stub, ts: number, model = 1): void {
+function snapshot(database: D1Stub, ts: number, model = 2): void {
     database.exec(`INSERT INTO snapshot(ts, model, trades, pairs, changed) VALUES (${String(ts)}, ${String(model)}, 100, 10, 1)`);
 }
 
@@ -77,7 +77,7 @@ describe('new trades', () => {
         expect(first.headers.get('Access-Control-Allow-Origin')).toBe(SITE);
         expect(first.headers.get('Access-Control-Expose-Headers')).toBe('Date');
         expect(first.headers.get('Vary')).toBe('Origin');
-        expect(etag).toBe(`"${String(now)}-1"`);
+        expect(etag).toBe(`"${String(now)}-2"`);
         expect(await again.json()).toEqual({ since: now - DAY, to: now, keys: ['x'] });
         expect(revalidated.status).toBe(304);
         expect(database.executed.filter(sql => sql.includes('FROM trade_seen'))).toHaveLength(1);

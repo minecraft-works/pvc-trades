@@ -28,7 +28,7 @@ describe('GET /history', () => {
 
     test('returns the window with the step that holds at its start, snapping days to a bucket', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - 40 * DAY, NOW);
+        snapshots(database, 2, NOW - 40 * DAY, NOW);
         pair(database, 1, 'elytra', 'diamond', [[NOW - 40 * DAY, 10, 3], [NOW - 20 * DAY, 12, 4], [NOW - DAY, null, 0]]);
 
         const response = await respondHistory(historyRequest('item=%20Elytra&currency=DIAMOND&days=5'), env);
@@ -44,7 +44,7 @@ describe('GET /history', () => {
     test('leaves out points recorded under an older model', async () => {
         const { database, env } = setup();
         snapshots(database, 0, NOW - 20 * DAY);
-        snapshots(database, 1, NOW - 10 * DAY, NOW);
+        snapshots(database, 2, NOW - 10 * DAY, NOW);
         pair(database, 1, 'elytra', 'diamond', [[NOW - 20 * DAY, 99, 3], [NOW - 10 * DAY, 14, 3]]);
 
         const body = await fetchJson('item=elytra&currency=diamond', env);
@@ -57,13 +57,13 @@ describe('GET /history', () => {
 
         expect(await fetchJson('item=elytra&currency=diamond', env)).toMatchObject({ points: [] });
         expect(await fetchJson('item=elytra', env)).toMatchObject({ series: [] });
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         expect(await fetchJson('item=elytra&currency=diamond', env)).toMatchObject({ points: [] });
     });
 
     test('without a currency, returns the three currencies with the most offers now', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - DAY, NOW);
+        snapshots(database, 2, NOW - DAY, NOW);
         pair(database, 1, 'elytra', 'diamond', [[NOW - DAY, 14, 9]]);
         pair(database, 2, 'elytra', 'emerald', [[NOW - DAY, 500, 2]]);
         pair(database, 3, 'elytra', 'netherite ingot', [[NOW - DAY, 2, 5]]);
@@ -79,7 +79,7 @@ describe('GET /history', () => {
 
     test('answers 304 to a current validator without reading the series', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW);
+        snapshots(database, 2, NOW);
         pair(database, 1, 'elytra', 'diamond', [[NOW, 14, 3]]);
         const first = await respondHistory(historyRequest('item=elytra&currency=diamond'), env);
         const etag = first.headers.get('ETag') ?? '';
@@ -87,14 +87,14 @@ describe('GET /history', () => {
 
         const second = await respondHistory(historyRequest('item=elytra&currency=diamond', { headers: { 'If-None-Match': `W/${etag}` } }), env);
 
-        expect(etag).toBe(`"${String(NOW)}-1"`);
+        expect(etag).toBe(`"${String(NOW)}-2"`);
         expect(second.status).toBe(304);
         expect(database.executed).toHaveLength(1);
     });
 
     test('a URL naming the latest snapshot gets its answer; another snapshot is sent on to it, uncached and without reading the points', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - DAY, NOW);
+        snapshots(database, 2, NOW - DAY, NOW);
         pair(database, 1, 'elytra', 'diamond', [[NOW - DAY, 14, 3]]);
         const plain = await fetchJson('item=elytra&currency=diamond', env);
         database.executed.length = 0;
@@ -117,7 +117,7 @@ describe('GET /history', () => {
 
     test('the history of a pair reads only its window, however long the history before it', async () => {
         const { database, env } = setup();
-        snapshots(database, 1, NOW - 30 * DAY, NOW);
+        snapshots(database, 2, NOW - 30 * DAY, NOW);
         const early = hourlyHistory(database, { pairs: 1, points: 400_000, until: NOW });
 
         const times = await compareModelStarts(database, early, () => respondHistory(historyRequest('item=item%201&currency=diamond&days=7'), env));
