@@ -33,7 +33,7 @@ Feature: Results map
     When I go back in the browser
     Then the results map stays at its zoom
     And the results map has no shop selected
-    When I go forward in the browser
+    When I click the dot for 4 shops
     Then the results map zooms in to expand the shops
     When I click the shop "Upper Elytras" on the map
     Then the map should show the shop "Upper Elytras" by "Upper Elytras Owner"
