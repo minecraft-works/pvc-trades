@@ -1,7 +1,7 @@
 /**
  * Unit tests for src/valuation/price-graph.ts
  */
-import fc from 'fast-check';
+import { array, assert, double, integer, property } from 'fast-check';
 import { describe, expect, test } from 'vitest';
 
 import { TEST_SETTINGS } from '../test-fixtures.js';
@@ -69,11 +69,11 @@ describe('buildMarketReferences', () => {
         expect(references.get('emerald|emerald')).toMatchObject({ price: 1, informed: false });
     });
 
-    test('consistent prices are recovered exactly, whatever the shrinkage', () => {
-        fc.assert(fc.property(
-            fc.array(fc.double({ min: 0.01, max: 100, noNaN: true }), { minLength: 3, maxLength: 3 }),
-            fc.double({ min: 0.05, max: 5, noNaN: true }),
-            fc.integer({ min: 1, max: 4 }),
+    test('consistent prices are recovered exactly, whatever the shrinkage', async () => {
+        await assert(property(
+            array(double({ min: 0.01, max: 100, noNaN: true }), { minLength: 3, maxLength: 3 }),
+            double({ min: 0.05, max: 5, noNaN: true }),
+            integer({ min: 1, max: 4 }),
             (values, shrinkage, count) => {
                 const [diamond = 1, sand = 1, cake = 1] = values;
                 const market = (price: number): PriceEntry[] => shops(...Array.from({ length: count }, () => price));

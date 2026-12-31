@@ -43,8 +43,8 @@ beforeAll(() => {
 // ============================================================================
 
 describe('matchesQuery properties', () => {
-    test('never throws on arbitrary unicode input', () => {
-        fc.assert(
+    test('never throws on arbitrary unicode input', async () => {
+        await fc.assert(
             fc.property(fc.string(), fc.string(), (text, query) => {
                 // Should not throw, just return boolean
                 expect(() => matchesQuery(text, query)).not.toThrow();
@@ -53,16 +53,16 @@ describe('matchesQuery properties', () => {
         );
     });
 
-    test('empty query matches everything', () => {
-        fc.assert(
+    test('empty query matches everything', async () => {
+        await fc.assert(
             fc.property(fc.string(), (text) => {
                 expect(matchesQuery(text, '')).toBe(true);
             })
         );
     });
 
-    test('text always matches itself', () => {
-        fc.assert(
+    test('text always matches itself', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length > 0),
                 (text) => {
@@ -76,8 +76,8 @@ describe('matchesQuery properties', () => {
     // 1. Normalized path: removes underscores/spaces, checks with includes()
     // 2. Word-split path: splits query by spaces, checks each word
     // Neither path does case folding - matching is CASE-SENSITIVE
-    test('normalized text includes normalized query', () => {
-        fc.assert(
+    test('normalized text includes normalized query', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length > 0),
                 (text) => {
@@ -90,8 +90,8 @@ describe('matchesQuery properties', () => {
 });
 
 describe('getRegex properties', () => {
-    test('never throws on any string input', () => {
-        fc.assert(
+    test('never throws on any string input', async () => {
+        await fc.assert(
             fc.property(
                 fc.string(), // Any string including special chars
                 (query) => {
@@ -101,8 +101,8 @@ describe('getRegex properties', () => {
         );
     });
 
-    test('returned regex matches the original query', () => {
-        fc.assert(
+    test('returned regex matches the original query', async () => {
+        await fc.assert(
             fc.property(
                 // Filter to non-empty alphanumeric to avoid edge cases with special chars
                 // (special chars ARE escaped, but for "matches original" we keep it simple)
@@ -115,8 +115,8 @@ describe('getRegex properties', () => {
         );
     });
 
-    test('wildcard * matches any characters', () => {
-        fc.assert(
+    test('wildcard * matches any characters', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length >= 2 && /^[a-z]+$/i.test(s)),
                 (text) => {
@@ -130,8 +130,8 @@ describe('getRegex properties', () => {
 });
 
 describe('formatName properties', () => {
-    test('output starts with uppercase letter', () => {
-        fc.assert(
+    test('output starts with uppercase letter', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length > 0 && /^[a-z]/i.test(s)),
                 (name) => {
@@ -145,8 +145,8 @@ describe('formatName properties', () => {
         );
     });
 
-    test('underscores are converted to spaces', () => {
-        fc.assert(
+    test('underscores are converted to spaces', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(fc.string().filter((s) => s.length > 0 && /^[a-z]+$/i.test(s)), { minLength: 2, maxLength: 4 }),
                 (words) => {
@@ -161,8 +161,8 @@ describe('formatName properties', () => {
 });
 
 describe('highlightSegments properties', () => {
-    test('segments spell out the input text', () => {
-        fc.assert(
+    test('segments spell out the input text', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length > 0),
                 fc.string().filter((s) => s.length > 0 && /^[a-z]+$/i.test(s)),
@@ -175,8 +175,8 @@ describe('highlightSegments properties', () => {
         );
     });
 
-    test('only matching segments are marked, and no segment is empty', () => {
-        fc.assert(
+    test('only matching segments are marked, and no segment is empty', async () => {
+        await fc.assert(
             fc.property(
                 fc.string().filter((s) => s.length > 0),
                 fc.string().filter((s) => s.length > 0 && /^[a-z]+$/i.test(s)),
@@ -193,8 +193,8 @@ describe('highlightSegments properties', () => {
 });
 
 describe('parseLocation properties', () => {
-    test('roundtrip for valid coordinates', () => {
-        fc.assert(
+    test('roundtrip for valid coordinates', async () => {
+        await fc.assert(
             fc.property(
                 fc.integer({ min: -30_000_000, max: 30_000_000 }),
                 fc.integer({ min: -64, max: 320 }),
@@ -210,8 +210,8 @@ describe('parseLocation properties', () => {
         );
     });
 
-    test('never throws on malformed input', () => {
-        fc.assert(
+    test('never throws on malformed input', async () => {
+        await fc.assert(
             fc.property(fc.string(), (input) => {
                 expect(() => parseLocation(input)).not.toThrow();
             })
@@ -224,8 +224,8 @@ describe('parseLocation properties', () => {
 // ============================================================================
 
 describe('median properties', () => {
-    test('result is within bounds of input array', () => {
-        fc.assert(
+    test('result is within bounds of input array', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true }), { minLength: 1 }),
                 (numbers) => {
@@ -238,8 +238,8 @@ describe('median properties', () => {
         );
     });
 
-    test('single element returns itself', () => {
-        fc.assert(
+    test('single element returns itself', async () => {
+        await fc.assert(
             fc.property(fc.double({ min: -1e6, max: 1e6, noNaN: true }), (number_) => {
                 expect(median([number_])).toBe(number_);
             })
@@ -250,8 +250,8 @@ describe('median properties', () => {
         expect(median([])).toBeUndefined();
     });
 
-    test('two elements returns average', () => {
-        fc.assert(
+    test('two elements returns average', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
@@ -262,8 +262,8 @@ describe('median properties', () => {
         );
     });
 
-    test('order does not affect result', () => {
-        fc.assert(
+    test('order does not affect result', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(fc.double({ min: -1e6, max: 1e6, noNaN: true, noDefaultInfinity: true }), { minLength: 1, maxLength: 20 }),
                 (numbers) => {
@@ -283,8 +283,8 @@ describe('median properties', () => {
 });
 
 describe('toOverworldEquivalent properties', () => {
-    test('nether coordinates are multiplied by 8', () => {
-        fc.assert(
+    test('nether coordinates are multiplied by 8', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
@@ -297,8 +297,8 @@ describe('toOverworldEquivalent properties', () => {
         );
     });
 
-    test('overworld coordinates are unchanged', () => {
-        fc.assert(
+    test('overworld coordinates are unchanged', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
@@ -311,8 +311,8 @@ describe('toOverworldEquivalent properties', () => {
         );
     });
 
-    test('world name matching is case-insensitive for nether', () => {
-        fc.assert(
+    test('world name matching is case-insensitive for nether', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
                 fc.double({ min: -1e6, max: 1e6, noNaN: true }),
@@ -328,8 +328,8 @@ describe('toOverworldEquivalent properties', () => {
 });
 
 describe('calculateRouteDistance properties', () => {
-    test('distance is symmetric (A to B equals B to A)', () => {
-        fc.assert(
+    test('distance is symmetric (A to B equals B to A)', async () => {
+        await fc.assert(
             fc.property(
                 fc.record({
                     x1: fc.double({ min: -1e5, max: 1e5, noNaN: true }),
@@ -349,8 +349,8 @@ describe('calculateRouteDistance properties', () => {
         );
     });
 
-    test('distance from point to itself is zero', () => {
-        fc.assert(
+    test('distance from point to itself is zero', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1e5, max: 1e5, noNaN: true }),
                 fc.double({ min: -1e5, max: 1e5, noNaN: true }),
@@ -362,8 +362,8 @@ describe('calculateRouteDistance properties', () => {
         );
     });
 
-    test('distance is always non-negative', () => {
-        fc.assert(
+    test('distance is always non-negative', async () => {
+        await fc.assert(
             fc.property(
                 fc.record({
                     x1: fc.double({ min: -1e5, max: 1e5, noNaN: true }),
@@ -380,8 +380,8 @@ describe('calculateRouteDistance properties', () => {
         );
     });
 
-    test('triangle inequality holds', () => {
-        fc.assert(
+    test('triangle inequality holds', async () => {
+        await fc.assert(
             fc.property(
                 fc.record({
                     x1: fc.double({ min: -1e4, max: 1e4, noNaN: true }),
@@ -404,8 +404,8 @@ describe('calculateRouteDistance properties', () => {
 });
 
 describe('getTileCoords properties', () => {
-    test('tile coords are consistent with offset', () => {
-        fc.assert(
+    test('tile coords are consistent with offset', async () => {
+        await fc.assert(
             fc.property(
                 fc.integer({ min: -100_000, max: 100_000 }),
                 fc.integer({ min: -100_000, max: 100_000 }),
@@ -421,8 +421,8 @@ describe('getTileCoords properties', () => {
         );
     });
 
-    test('adjacent coordinates have adjacent or same tiles', () => {
-        fc.assert(
+    test('adjacent coordinates have adjacent or same tiles', async () => {
+        await fc.assert(
             fc.property(
                 fc.integer({ min: -100_000, max: 100_000 }),
                 fc.integer({ min: -100_000, max: 100_000 }),
@@ -438,8 +438,8 @@ describe('getTileCoords properties', () => {
 });
 
 describe('getTileOffset properties', () => {
-    test('offset is always within tile bounds', () => {
-        fc.assert(
+    test('offset is always within tile bounds', async () => {
+        await fc.assert(
             fc.property(
                 fc.integer({ min: -100_000, max: 100_000 }),
                 fc.integer({ min: -100_000, max: 100_000 }),
@@ -457,8 +457,8 @@ describe('getTileOffset properties', () => {
 });
 
 describe('clampToCircle properties', () => {
-    test('output is always within or on radius', () => {
-        fc.assert(
+    test('output is always within or on radius', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1000, max: 1000, noNaN: true }),
                 fc.double({ min: -1000, max: 1000, noNaN: true }),
@@ -474,8 +474,8 @@ describe('clampToCircle properties', () => {
         );
     });
 
-    test('points inside circle are unchanged', () => {
-        fc.assert(
+    test('points inside circle are unchanged', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -100, max: 100, noNaN: true }),
                 fc.double({ min: -100, max: 100, noNaN: true }),
@@ -497,8 +497,8 @@ describe('clampToCircle properties', () => {
         );
     });
 
-    test('clamped flag is true only when point was outside', () => {
-        fc.assert(
+    test('clamped flag is true only when point was outside', async () => {
+        await fc.assert(
             fc.property(
                 fc.double({ min: -1000, max: 1000, noNaN: true }),
                 fc.double({ min: -1000, max: 1000, noNaN: true }),
@@ -514,8 +514,8 @@ describe('clampToCircle properties', () => {
 });
 
 describe('isNether properties', () => {
-    test('nether variants return true', () => {
-        fc.assert(
+    test('nether variants return true', async () => {
+        await fc.assert(
             fc.property(
                 fc.constantFrom('the_nether', 'THE_NETHER', 'nether', 'NETHER', 'world_nether', 'World_nether'),
                 (world) => {
@@ -525,8 +525,8 @@ describe('isNether properties', () => {
         );
     });
 
-    test('overworld variants return false', () => {
-        fc.assert(
+    test('overworld variants return false', async () => {
+        await fc.assert(
             fc.property(
                 fc.constantFrom('overworld', 'OVERWORLD', 'world', 'World', 'the_end', 'minecraft:overworld'),
                 (world) => {
@@ -538,8 +538,8 @@ describe('isNether properties', () => {
 });
 
 describe('getWorldId properties', () => {
-    test('output is one of three valid values', () => {
-        fc.assert(
+    test('output is one of three valid values', async () => {
+        await fc.assert(
             fc.property(fc.string(), (world) => {
                 const result = getWorldId(world);
                 expect(['overworld', 'the_nether', 'the_end']).toContain(result);
@@ -547,8 +547,8 @@ describe('getWorldId properties', () => {
         );
     });
 
-    test('nether keywords return the_nether', () => {
-        fc.assert(
+    test('nether keywords return the_nether', async () => {
+        await fc.assert(
             fc.property(
                 fc.constantFrom('nether', 'NETHER', 'the_nether', 'world_nether'),
                 (world) => {
@@ -573,8 +573,8 @@ const routePointArb = fc.record({
 }) as fc.Arbitrary<RoutePoint>;
 
 describe('nearestNeighborOrder properties', () => {
-    test('output is a valid permutation of indices', () => {
-        fc.assert(
+    test('output is a valid permutation of indices', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 1, maxLength: 20 }),
                 (points) => {
@@ -598,8 +598,8 @@ describe('nearestNeighborOrder properties', () => {
         expect(nearestNeighborOrder([], distributionMatrix)).toEqual([]);
     });
 
-    test('single point returns [0]', () => {
-        fc.assert(
+    test('single point returns [0]', async () => {
+        await fc.assert(
             fc.property(routePointArb, (point) => {
                 const distributionMatrix = buildDistanceMatrix([point]);
                 expect(nearestNeighborOrder([point], distributionMatrix)).toEqual([0]);
@@ -609,8 +609,8 @@ describe('nearestNeighborOrder properties', () => {
 });
 
 describe('twoOptOptimize properties', () => {
-    test('output distance is less than or equal to input distance', () => {
-        fc.assert(
+    test('output distance is less than or equal to input distance', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 3, maxLength: 15 }),
                 (points) => {
@@ -627,8 +627,8 @@ describe('twoOptOptimize properties', () => {
         );
     });
 
-    test('output is a valid permutation of input', () => {
-        fc.assert(
+    test('output is a valid permutation of input', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 3, maxLength: 15 }),
                 (points) => {
@@ -648,8 +648,8 @@ describe('twoOptOptimize properties', () => {
         );
     });
 
-    test('small inputs returned unchanged (< 3 elements)', () => {
-        fc.assert(
+    test('small inputs returned unchanged (< 3 elements)', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 0, maxLength: 2 }),
                 (points) => {
@@ -663,8 +663,8 @@ describe('twoOptOptimize properties', () => {
         );
     });
 
-    test('optimization is idempotent', () => {
-        fc.assert(
+    test('optimization is idempotent', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 3, maxLength: 10 }),
                 (points) => {
@@ -686,8 +686,8 @@ describe('twoOptOptimize properties', () => {
 // ============================================================================
 
 describe('buildDistanceMatrix properties', () => {
-    test('matrix is symmetric', () => {
-        fc.assert(
+    test('matrix is symmetric', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 2, maxLength: 10 }),
                 (points) => {
@@ -702,8 +702,8 @@ describe('buildDistanceMatrix properties', () => {
         );
     });
 
-    test('diagonal is zero', () => {
-        fc.assert(
+    test('diagonal is zero', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 1, maxLength: 10 }),
                 (points) => {
@@ -716,8 +716,8 @@ describe('buildDistanceMatrix properties', () => {
         );
     });
 
-    test('all values are non-negative', () => {
-        fc.assert(
+    test('all values are non-negative', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 1, maxLength: 10 }),
                 (points) => {
@@ -732,8 +732,8 @@ describe('buildDistanceMatrix properties', () => {
         );
     });
 
-    test('matrix size is points.length + 1', () => {
-        fc.assert(
+    test('matrix size is points.length + 1', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 0, maxLength: 10 }),
                 (points) => {
@@ -754,8 +754,8 @@ describe('calculateOrderDistance properties', () => {
         expect(calculateOrderDistance([], distributionMatrix)).toBe(0);
     });
 
-    test('result is non-negative', () => {
-        fc.assert(
+    test('result is non-negative', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(routePointArb, { minLength: 1, maxLength: 10 }),
                 (points) => {
@@ -797,8 +797,8 @@ const tradeArb = fc.constantFrom('Diamond', 'Emerald', 'Gold Ingot', 'Iron Ingot
 ) as fc.Arbitrary<Trade>;
 
 describe('filterTrade properties', () => {
-    test('empty queries match all non-zero stock trades', () => {
-        fc.assert(
+    test('empty queries match all non-zero stock trades', async () => {
+        await fc.assert(
             fc.property(
                 tradeArb.filter((t) => t.stock > 0),
                 (trade) => {
@@ -809,8 +809,8 @@ describe('filterTrade properties', () => {
         );
     });
 
-    test('zero stock trades never match', () => {
-        fc.assert(
+    test('zero stock trades never match', async () => {
+        await fc.assert(
             fc.property(
                 tradeArb.map((t) => ({ ...t, stock: 0 })),
                 (trade) => {
@@ -823,8 +823,8 @@ describe('filterTrade properties', () => {
 
     // NOTE: filterTrade uses matchesQuery which is CASE-SENSITIVE
     // Searching for 'diamond' will NOT match resultText 'Diamond'
-    test('exact case match returns defined result', () => {
-        fc.assert(
+    test('exact case match returns defined result', async () => {
+        await fc.assert(
             fc.property(
                 tradeArb.filter((t) => t.stock > 0),
                 (trade) => {
@@ -846,8 +846,8 @@ describe('sortResults properties', () => {
         displayAmount: fc.integer({ min: 1, max: 64 }),
     }) as fc.Arbitrary<FilterResult>;
 
-    test('length is preserved after sort', () => {
-        fc.assert(
+    test('length is preserved after sort', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(filterResultArb, { minLength: 0, maxLength: 20 }),
                 fc.constantFrom('result-amt', 'cost-amt', 'stock', 'dev'),
@@ -860,8 +860,8 @@ describe('sortResults properties', () => {
         );
     });
 
-    test('same elements after sort', () => {
-        fc.assert(
+    test('same elements after sort', async () => {
+        await fc.assert(
             fc.property(
                 fc.array(filterResultArb, { minLength: 1, maxLength: 10 }),
                 fc.constantFrom('result-amt', 'cost-amt', 'stock'),
