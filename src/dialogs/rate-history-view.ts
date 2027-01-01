@@ -6,7 +6,7 @@
  * @module dialogs/rate-history-view
  */
 
-import { html, nothing, type TemplateResult } from 'lit-html';
+import { html, nothing, svg, type TemplateResult } from 'lit-html';
 
 import { currencyDisplayName } from '../formatting.js';
 import type { HistoryPoint } from '../history/price-trend.js';
@@ -20,9 +20,9 @@ import type { BlockConversions } from '../valuation/block-conversions.js';
 import { toBaseUnit } from '../valuation/item-identity.js';
 import { formatEquivalent, formatRate, type RateQuestion } from '../valuation/rate-calculator.js';
 
-const WIDTH = 240;
-const HEIGHT = 56;
-const PADDING = 4;
+const WIDTH = 360;
+const HEIGHT = 80;
+const PADDING = 6;
 const DAYS = 30;
 const KEY_STEP = 1 / 30;
 
@@ -99,7 +99,7 @@ function chartTemplate(
     handlers: {
         readonly onPointerDown: (event: PointerEvent) => void;
         readonly onPointerMove: (event: PointerEvent) => void;
-        readonly onPointerLeave: () => void;
+        readonly onPointerLeave: (event: PointerEvent) => void;
         readonly onKeyDown: (event: KeyboardEvent) => void;
         readonly onBlur: () => void;
     }
@@ -108,23 +108,23 @@ function chartTemplate(
         <span class="rate-history-title">${model.heading}</span>
         <span class="rate-history-summary">${sample ? formatReadout(sample, model.targetName, model.amount) : model.summary}</span>
     </div>
-    <div class="price-chart-layout">
-        <div class="price-chart-y-axis" aria-hidden="true">
-            ${model.yTicks.map(tick => html`<span class="price-chart-y-tick" style="top:${String(tick.yPct)}%">${formatValue(tick.value, model.amount)}</span>`)}
+    <div class="trade-detail-chart">
+        <div class="sparkline-y-axis" aria-hidden="true">
+            ${model.yTicks.map(tick => html`<span class="sparkline-y-tick" style="top: ${String(tick.yPct)}%">${formatValue(tick.value, model.amount)}</span>`)}
         </div>
-        <div class="price-chart-plot" tabindex="0" role="img" aria-label="${model.heading}. ${model.summary}"
+        <div class="sparkline-plot" tabindex="0" role="img" aria-label="${model.heading}. ${model.summary}"
              @pointerdown=${handlers.onPointerDown} @pointermove=${handlers.onPointerMove}
              @pointerleave=${handlers.onPointerLeave} @keydown=${handlers.onKeyDown} @blur=${handlers.onBlur}>
-            <svg class="price-sparkline" viewBox="0 0 ${String(WIDTH)} ${String(HEIGHT)}" preserveAspectRatio="none" aria-hidden="true">
-                ${model.yTicks.map(tick => html`<line class="price-sparkline-grid" x1="0" y1="${String(tick.y)}" x2="${String(WIDTH)}" y2="${String(tick.y)}" />`)}
-                ${model.referenceY === undefined ? nothing : html`<line class="price-sparkline-ref" x1="0" y1="${String(model.referenceY)}" x2="${String(WIDTH)}" y2="${String(model.referenceY)}" />`}
-                <path class="price-sparkline-line" d="${model.chart.path}" />
+            <svg class="trade-detail-sparkline" viewBox="0 0 ${String(WIDTH)} ${String(HEIGHT)}" preserveAspectRatio="none" aria-hidden="true">
+                ${model.yTicks.map(tick => svg`<line class="sparkline-grid" x1="0" y1="${String(tick.y)}" x2="${String(WIDTH)}" y2="${String(tick.y)}"></line>`)}
+                ${model.referenceY === undefined ? nothing : svg`<line class="sparkline-reference" x1="0" y1="${String(model.referenceY)}" x2="${String(WIDTH)}" y2="${String(model.referenceY)}"></line>`}
+                <path class="sparkline-median" d="${model.chart.path}"></path>
             </svg>
-            ${sample ? html`<div class="price-chart-cursor" style="left:${String(sample.xPct)}%" aria-hidden="true"></div>` : nothing}
-            ${sample?.yPct === undefined ? nothing : html`<div class="price-chart-dot" style="left:${String(sample.xPct)}%;top:${String(sample.yPct)}%" aria-hidden="true"></div>`}
+            ${sample ? html`<div class="sparkline-crosshair" style="left: ${String(sample.xPct)}%" aria-hidden="true"></div>` : nothing}
+            ${sample?.yPct === undefined ? nothing : html`<div class="sparkline-dot" style="left: ${String(sample.xPct)}%; top: ${String(sample.yPct)}%" aria-hidden="true"></div>`}
         </div>
-        <div class="price-chart-x-axis" aria-hidden="true">
-            ${model.xTicks.map(tick => html`<span class="price-chart-x-tick" style="left:${String(tick.xPct)}%">${formatTickDate(tick.ts)}</span>`)}
+        <div class="sparkline-x-axis" aria-hidden="true">
+            ${model.xTicks.map(tick => html`<span class="sparkline-x-tick" style="left: ${String(tick.xPct)}%">${formatTickDate(tick.ts)}</span>`)}
         </div>
     </div>`;
 }
@@ -163,19 +163,28 @@ export async function renderRateHistory(slot: HTMLElement, options: RateHistoryV
     const draw = (): void => {
         const sample = fraction === undefined ? undefined : sampleSparkline(model.points, model.scale, fraction);
         renderTemplate(chartTemplate(model, sample, {
-            onPointerDown: (event) => { fraction = fractionOf(event); draw(); },
+            onPointerDown: (event) => {
+                if (event.pointerType !== 'mouse' && event.currentTarget instanceof HTMLElement) {
+                    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer no longer active */ }
+                }
+                fraction = fractionOf(event);
+                draw();
+            },
             onPointerMove: (event) => { if (event.pointerType === 'mouse' || event.buttons > 0) { fraction = fractionOf(event); draw(); } },
-            onPointerLeave: () => { fraction = undefined; draw(); },
+            onPointerLeave: (event) => { if (event.pointerType === 'mouse') { fraction = undefined; draw(); } },
             onBlur: () => { fraction = undefined; draw(); },
             onKeyDown: (event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) { return; }
-                event.preventDefault();
-                if (event.key === 'Escape') {
+                if (event.key === 'Escape' && fraction !== undefined) {
+                    event.preventDefault();
+                    event.stopPropagation();
                     fraction = undefined;
-                } else {
-                    const delta = event.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP;
-                    fraction = Math.min(1, Math.max(0, (fraction ?? 1) + delta));
+                    draw();
+                    return;
                 }
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') { return; }
+                event.preventDefault();
+                const delta = event.key === 'ArrowRight' ? KEY_STEP : -KEY_STEP;
+                fraction = Math.min(1, Math.max(0, (fraction ?? 1) + delta));
                 draw();
             },
         }), slot);

@@ -255,4 +255,14 @@ When('I open the rate history for {string}', async ({ page }, currency: string) 
 Then('the rate history chart for {string} shows {string}', async ({ page }, currency: string, text: string) => {
     const slot = page.locator(`.calc-history-slot[data-history-slot="${currency}"]`);
     await expect(slot).toContainText(text);
+    const chart = slot.locator('.trade-detail-chart');
+    if (await chart.count() > 0) {
+        const line = chart.locator('path.sparkline-median');
+        await expect(line).toBeVisible();
+        await expect(line).toHaveCSS('fill', 'none');
+        const svgLines = await chart.locator('line.sparkline-grid').evaluateAll(
+            elements => elements.every(element => element.namespaceURI === 'http://www.w3.org/2000/svg')
+        );
+        expect(svgLines).toBe(true);
+    }
 });

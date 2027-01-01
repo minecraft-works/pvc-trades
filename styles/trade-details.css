@@ -118,8 +118,8 @@
 
 .sparkline-y-axis {
     position: relative;
-    height: 112px;
-    min-width: 2.75rem;
+    height: var(--sparkline-height, 112px);
+    min-width: var(--sparkline-y-width, 2.75rem);
     font-size: 0.7rem;
     line-height: 1;
     color: var(--color-text-subtle);
@@ -136,7 +136,7 @@
 
 .sparkline-plot {
     position: relative;
-    height: 112px;
+    height: var(--sparkline-height, 112px);
     cursor: crosshair;
     touch-action: pan-y;
     border-radius: 2px;

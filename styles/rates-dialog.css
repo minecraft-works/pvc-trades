@@ -152,6 +152,9 @@
 }
 
 .calc-history-slot {
+    --sparkline-height: 80px;
+    --sparkline-y-width: 3.25rem;
+
     margin: 4px 0 8px;
     padding: 10px 12px;
     border-radius: 8px;
