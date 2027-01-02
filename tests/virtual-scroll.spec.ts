@@ -394,6 +394,39 @@ test.describe('Virtual Scrolling - Performance', () => {
         const rowCount = await page.locator('.trade-row').count();
         expect(rowCount).toBeLessThan(100);
     });
+
+    test('a refresh with trades added above keeps the middle trade by building only the rows in view, and scrolling on reuses rows', async ({ page }) => {
+        await mockShopData(page, LARGE_MOCK_DATA);
+        await page.setViewportSize(VIEWPORT);
+        await openApp(page);
+        await scrollWindow(page, { by: 3000 });
+        const middleKey = (): Promise<string | undefined> => page.evaluate(() => document.elementFromPoint(globalThis.innerWidth / 2, globalThis.innerHeight / 2)?.closest<HTMLElement>('.trade-row')?.dataset['tradeKey']);
+        const kept = await middleKey();
+        const shown = await page.locator('.trade-row').count();
+        // Count every trade row the list builds from here on
+        await page.evaluate(() => {
+            const created = { rows: 0 };
+            Object.assign(globalThis, { __createdRows: created });
+            new MutationObserver(records => {
+                for (const record of records) { created.rows += [...record.addedNodes].filter(node => node instanceof HTMLElement && node.classList.contains('trade-row')).length; }
+            }).observe(document.querySelector('#results') ?? document.body, { childList: true });
+        });
+        const createdRows = (): Promise<number> => page.evaluate(() => (globalThis as unknown as { __createdRows: { rows: number } }).__createdRows.rows);
+
+        // Two Diamond trades far cheaper than any: first in the Deal sort, the others' order unchanged
+        const cheap = { location: '1.0, 69.0, 1.0', world: 'world', recipes: [{ resultItem: { type: 'DIAMOND', name: 'Diamond', amount: 64 }, item1: { type: 'EMERALD', name: 'Emerald', amount: 1 }, stock: 50 }] };
+        await mockShopData(page, { data: [cheap, { ...cheap, location: '2.0, 69.0, 2.0' }, ...LARGE_MOCK_DATA.data] });
+        await page.evaluate(() => globalThis.refreshShopData());
+        await expect(page.locator('#table-container')).toHaveAttribute('aria-rowcount', String(LARGE_MOCK_DATA.data.length + 3));
+        expect(await middleKey(), 'The trade in the middle of the window stays there').toBe(kept);
+        // One build of the rows in view, plus the two the scroll with them brought in: never the whole list
+        expect(await createdRows(), 'A refresh builds only the rows in view').toBeLessThanOrEqual(shown + 2);
+
+        const afterRefresh = await createdRows();
+        await scrollWindow(page, { by: 320 });
+        // 320 px is about ten rows: the rows still in view are kept, not built again
+        expect(await createdRows() - afterRefresh, 'Scrolling builds only the rows coming into view').toBeLessThanOrEqual(12);
+    });
 });
 
 test.describe('Virtual Scrolling - CSS Properties', () => {

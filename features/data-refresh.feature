@@ -73,11 +73,9 @@ Feature: Data Refresh and New Items
     And the want field should contain "gold"
     And the want field's suggestions should be open
 
-  # Not built yet: the list keeps its scroll position (scrollY), not the trades in view, so trades listed above
-  # the one in the middle (new ones, at the refresh every minute) move it up out of the middle. Browsers anchor
-  # the scroll for content added above, but the virtual list's padding stands in for the rows and defeats it.
-  # Keeping the trade in view needs the refresh told apart from a new search, which should start at the top.
-  @refresh @touch @wip
+  # A refresh keeps the trade I look at, not the scroll position: trades listed above it push the page down with them
+  # (the virtual list's padding defeats the browser's own scroll anchoring, so the list anchors itself, ADR-007)
+  @refresh @touch
   Scenario: On a phone, new trades arriving above leave the trade my finger scrolled to in the middle of the window
     Given the shop data refreshes with 30 new trade(s)
     When I swipe the trades halfway down on a phone on its side

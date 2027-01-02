@@ -88,11 +88,41 @@ export function getVisibleRange(input: VisibleRangeInput): { start: number; end:
     return { start, end: Math.max(start, end) };
 }
 
+/**
+ * The row in the middle of the window, the one a reader looks at; only while
+ * the list's start is scrolled above the window's top (at the top, rows added
+ * above simply show)
+ * @param input - Where the list is and its rows
+ * @param input.listTop - The list's top relative to the window's top (negative: scrolled into it)
+ * @param input.viewportHeight - The window's height
+ * @param input.rowHeight - One row's height
+ * @param input.count - Number of rows
+ * @returns The row's index, or undefined at the top or without rows
+ *
+ * @example
+ * getMiddleRow({ listTop: -320, viewportHeight: 400, rowHeight: 32, count: 100 }); // 16
+ */
+export function getMiddleRow(input: { readonly listTop: number; readonly viewportHeight: number; readonly rowHeight: number; readonly count: number }): number | undefined {
+    const { listTop, viewportHeight, rowHeight, count } = input;
+    if (listTop >= 0 || count === 0 || rowHeight <= 0) { return undefined; }
+    return Math.min(count - 1, Math.floor((viewportHeight / 2 - listTop) / rowHeight));
+}
+
 export interface VirtualList<T> {
-    /** Replace the items; visible rows are rendered again */
-    setItems: (items: readonly T[]) => void;
+    /**
+     * Replace the items; visible rows are rendered again. With `keep`, the item
+     * in the middle of the window stays there when items come or go above it
+     * (found again by its key): the list scrolls by the rows it moved
+     */
+    setItems: (items: readonly T[], keep?: KeepInView<T>) => void;
     /** Remove listeners, rows and the scroll padding */
     destroy: () => void;
+}
+
+/** How {@link VirtualList.setItems} finds the item it keeps in place among the new items */
+export interface KeepInView<T> {
+    /** An item's identity, the same for the same thing in the old and the new items */
+    readonly keyOf: (item: T) => string;
 }
 
 /** Rows before the list inside its grid: the column header row */
@@ -189,6 +219,39 @@ function createRowMeasure(container: HTMLElement): RowMeasure {
     };
 }
 
+/** The item in the middle of the window before new items came: to find it again among them */
+interface KeptItem<T> {
+    readonly index: number;
+    readonly key: string;
+    readonly keyOf: (item: T) => string;
+}
+
+/**
+ * Note the item in the middle of the window, while the list is scrolled into
+ * @param container - The list's container
+ * @param list - Its items and row height
+ * @param list.items - The items shown
+ * @param list.rowHeight - One row's height
+ * @param keep - How an item is found again
+ * @returns The note, or undefined at the list's top
+ */
+function noteItemInMiddle<T>(container: HTMLElement, list: { readonly items: readonly T[]; readonly rowHeight: number }, keep: KeepInView<T>): KeptItem<T> | undefined {
+    const index = getMiddleRow({ listTop: container.getBoundingClientRect().top, viewportHeight: globalThis.innerHeight, rowHeight: list.rowHeight, count: list.items.length });
+    const item = index === undefined ? undefined : list.items[index];
+    return index === undefined || item === undefined ? undefined : { index, key: keep.keyOf(item), keyOf: keep.keyOf };
+}
+
+/**
+ * How many rows the noted item moved among the new items
+ * @param kept - The noted item
+ * @param items - The new items
+ * @returns Rows down (negative: up); 0 when it is gone
+ */
+function rowsMoved<T>(kept: KeptItem<T>, items: readonly T[]): number {
+    const index = items.findIndex(item => kept.keyOf(item) === kept.key);
+    return index === -1 ? 0 : index - kept.index;
+}
+
 /**
  * Render a long list into `container`, which scrolls with the window.
  * When the container sits in an ARIA grid, the grid gets `aria-rowcount` and
@@ -264,13 +327,18 @@ export function createVirtualList<T>(container: HTMLElement, renderItem: (item: 
     globalThis.addEventListener('resize', onResize);
 
     return {
-        setItems(next): void {
+        setItems(next, keep): void {
+            // Read before the items change: which item the reader looks at
+            const kept = keep && noteItemInMiddle(container, { items, rowHeight: rows.height() }, keep);
             items = next;
             grid?.setAttribute('aria-rowcount', String(items.length + HEADER_ROWS));
             if (rows.measured()) {
                 // The rows keep their height: only the list's start may need a nudge
                 rows.realign(container.getBoundingClientRect().top);
                 apply(currentRange(), true);
+                const moved = kept ? rowsMoved(kept, items) : 0;
+                // Scroll with the rows that came or went above, and draw the new place before the browser paints
+                if (moved !== 0) { globalThis.scrollBy({ top: moved * rows.height(), behavior: 'instant' }); update(); }
                 return;
             }
             apply(currentRange(), true);

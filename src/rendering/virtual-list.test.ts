@@ -1,8 +1,31 @@
 import { describe, expect, test } from 'vitest';
 
-import { alignToDevicePixels, getVisibleRange, snapToDevicePixels } from './virtual-list.js';
+import { alignToDevicePixels, getMiddleRow, getVisibleRange, snapToDevicePixels } from './virtual-list.js';
 
 const base = { viewportHeight: 640, rowHeight: 32, count: 1000, overscan: 10 };
+
+describe('getMiddleRow', () => {
+    const list = { viewportHeight: 400, rowHeight: 32, count: 100 };
+
+    test('is the row under the middle of the window when scrolled into the list', () => {
+        // The middle is 200 + 320 = 520 px into the list: row 16
+        expect(getMiddleRow({ ...list, listTop: -320 })).toBe(16);
+    });
+
+    test('is none while the list starts in the window: rows added above simply show', () => {
+        expect(getMiddleRow({ ...list, listTop: 0 })).toBeUndefined();
+        expect(getMiddleRow({ ...list, listTop: 120 })).toBeUndefined();
+    });
+
+    test('is the last row when the list ends above the middle', () => {
+        expect(getMiddleRow({ ...list, listTop: -5000 })).toBe(99);
+    });
+
+    test('is none without rows or a measured row height', () => {
+        expect(getMiddleRow({ ...list, count: 0, listTop: -320 })).toBeUndefined();
+        expect(getMiddleRow({ ...list, rowHeight: 0, listTop: -320 })).toBeUndefined();
+    });
+});
 
 describe('getVisibleRange', () => {
     test('list below the viewport top renders from the first row', () => {

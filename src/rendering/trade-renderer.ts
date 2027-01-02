@@ -31,7 +31,7 @@ import { createTradeContextMenu, type TradeContextMenu } from './trade-context-m
 import type { ItemSearch } from './trade-context-menu-view.js';
 import { createResultsSelection, setRowSelected } from './trade-renderer-selection.js';
 import { getDealDisplay, getFavoriteInfo, getRowTrend } from './trade-row-status.js';
-import { createVirtualList, type VirtualList } from './virtual-list.js';
+import { createVirtualList, type KeepInView, type VirtualList } from './virtual-list.js';
 
 /**
  * Dependencies injected from the host module.
@@ -59,12 +59,24 @@ export interface TradeRendererDeps {
     itemSearch: ItemSearch;
 }
 
+/** How a search's results are drawn */
+export interface RenderOptions {
+    /** The same search as the rows shown (new shop data, trends): keep the trade in the middle of the window in place */
+    readonly keepInView?: boolean;
+}
+
+/** The trade rows keep a trade in view by its key (the same trade in the old and the new shop data) */
+const KEEP_TRADE_IN_VIEW: KeepInView<FilterResult> = { keyOf: result => getTradeKey(result.trade) };
+
 /**
  * Public API returned by the factory.
  */
 export interface TradeRendererHandler {
-    /** Render trade results using virtual scrolling (the column header with the first drawing) */
-    renderResults: (results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint) => void;
+    /**
+     * Render trade results using virtual scrolling (the column header with the first drawing). With
+     * `keepInView` (the same search, new data), the trade in the middle of the window stays there
+     */
+    renderResults: (results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint, options?: RenderOptions) => void;
     /** Show a message in place of the rows (a load error, loading again): one row under the column header, as "No trades found" */
     showMessage: (content: TemplateResult) => void;
     /** Update sort arrow indicators in the header */
@@ -272,7 +284,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
         replaceContent(container, messageRowTemplate(content));
     }
 
-    function renderResults(results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint): void {
+    function renderResults(results: readonly FilterResult[], wantRegex: RegExp | undefined, giveRegex: RegExp | undefined, emptyHint?: EmptyResultsHint, options: RenderOptions = {}): void {
         const container = frame();
 
         currentResults = results;
@@ -297,7 +309,7 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             virtualList = createVirtualList(container, result => createTradeRowElement(result, deps, view, selection.has, bindMenu));
         }
         const list = virtualList;
-        keepFocusOnTrade(container, () => { list.setItems(results); });
+        keepFocusOnTrade(container, () => { list.setItems(results, options.keepInView === true ? KEEP_TRADE_IN_VIEW : undefined); });
     }
 
     return {

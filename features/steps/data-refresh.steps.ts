@@ -28,6 +28,28 @@ const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 /** Fetches made by the time the app finished loading */
 const fetchCountsAtLoad = new WeakMap<Page, number>();
 
+/** A trade row a scenario noted: its trade and its place in the list */
+interface NotedRow {
+    readonly key: string;
+    readonly index: number;
+}
+
+/** The trade row each scenario noted in the middle of the window */
+const notedRows = new WeakMap<Page, NotedRow>();
+
+/**
+ * The trade row in the middle of the window
+ * @param page - Page
+ * @returns Its trade key and its row index, or undefined when no row is there
+ */
+function rowInMiddle(page: Page): Promise<NotedRow | undefined> {
+    return page.evaluate(() => {
+        const row = document.elementFromPoint(globalThis.innerWidth / 2, globalThis.innerHeight / 2)?.closest<HTMLElement>('.trade-row');
+        const key = row?.dataset['tradeKey'];
+        return key === undefined ? undefined : { key, index: Number(row?.getAttribute('aria-rowindex')) };
+    });
+}
+
 /**
  * Add shops to the mocked feed and let the app refresh its data.
  * The dev build exposes refreshShopData(), which resolves once the new data
@@ -157,6 +179,23 @@ When('I scroll to view the new trade', async ({ page }) => {
     await page.locator(SELECTOR_NEW_TRADE).first().scrollIntoViewIfNeeded();
 });
 
+When('the shop data refreshes with 2 new trades listed first', async ({ page }) => {
+    // A little cheaper Gold Ingot than the rest (5 an emerald, not 4): the best deals, first in the Deal sort,
+    // without moving Gold Ingot's market price, and so the other trades' order
+    await refreshWithShops(page, [0, 1].map(index => newShop({
+        name: `Cheap Gold Shop ${String(index)}`,
+        location: `${String(-500 - index * 50)}.0, 64.0, -500.0`,
+        result: { type: 'GOLD_INGOT', name: 'Gold Ingot', amount: 5 },
+        cost: { type: 'EMERALD', name: 'Emerald', amount: 1 },
+    })));
+});
+
+When('I note the trade row in the middle of the window', async ({ page }) => {
+    const row = await rowInMiddle(page);
+    if (!row) { throw new Error('No trade row in the middle of the window'); }
+    notedRows.set(page, row);
+});
+
 When('I refresh the page', async ({ page }) => {
     await page.reload();
     await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
@@ -222,4 +261,13 @@ Then('the data should have been fetched again', async ({ page }) => {
 
 Then('I should see only {int} trades', async ({ page }, expectedCount: number) => {
     await expect(page.locator(SELECTOR_TRADE_ROW).filter({ visible: true })).toHaveCount(expectedCount);
+});
+
+Then('the same trade row should be in the middle of the window, {int} rows further down the list', async ({ page }, rows: number) => {
+    const noted = notedRows.get(page);
+    if (!noted) { throw new Error('No trade row noted'); }
+    expect(await rowInMiddle(page)).toEqual({ key: noted.key, index: noted.index + rows });
+    // And it stays there in the frames after
+    await waitForAnimationFrames(page);
+    expect(await rowInMiddle(page)).toEqual({ key: noted.key, index: noted.index + rows });
 });

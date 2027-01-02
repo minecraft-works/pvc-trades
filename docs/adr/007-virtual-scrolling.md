@@ -100,6 +100,30 @@ The list is the body of an ARIA grid (`#table-container`, `role="grid"`,
   `tests/grid-a11y.spec.ts` also checks the row attributes, the tab stop and the
   keyboard reach of a far row.
 
+### Keeping the trade in view through a refresh
+
+A browser keeps what the reader looks at in place when content comes in above
+it (scroll anchoring), but the list's top padding stands in for the rows above:
+when new shop data lists trades above the one in view, the padding grows and
+the anchoring sees nothing to keep, so the page kept its `scrollY` and the
+trades slid up under the reader (on a phone, under their finger), every minute.
+
+- **The list anchors itself:** `setItems(items, { keyOf })` notes the item in
+  the middle of the window before it replaces the items (`getMiddleRow()`, only
+  while the list is scrolled into: at its top, new rows simply show), finds it
+  again among the new ones by its key and scrolls by the rows it moved, then
+  draws the new place at once, before the browser paints. A trade that is gone
+  leaves the scroll as it was.
+- **Only for the same question:** the search (`search-sort.ts`) passes
+  `keepInView` when the fields' text, the scope, the sort and the header's
+  toggles are those of the rows shown, as at a refresh or when the trends
+  arrive. Another question is another list and starts where it always did.
+- **No cost on the scroll path:** the scroll handler is unchanged; a refresh
+  pays one extra `scrollBy` and moves the rows it brought in. The Performance
+  specs in `tests/virtual-scroll.spec.ts` check that such a refresh builds only
+  the rows in view and that scrolling on reuses rows; `data-refresh.feature`
+  checks the trade in the middle of a phone's window.
+
 ### Known limitation
 
 Rows outside the window do not exist, so a screen reader's browse mode cannot

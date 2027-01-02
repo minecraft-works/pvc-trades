@@ -54,7 +54,8 @@ export interface SearchSortDeps {
         results: readonly FilterResult[],
         wantRegex: Readonly<RegExp> | undefined,
         giveRegex: Readonly<RegExp> | undefined,
-        emptyHint?: EmptyResultsHint
+        emptyHint?: EmptyResultsHint,
+        options?: { readonly keepInView?: boolean }
     ) => void;
     /** Update sort arrow indicators in header (lazy: bound after renderer init) */
     updateSortArrows: () => void;
@@ -281,6 +282,21 @@ function createHighlighter(): (query: string) => Readonly<RegExp> | undefined {
     };
 }
 
+/**
+ * What the player asked, as opposed to the data it is asked of: the fields'
+ * text, the scope (replaced as a whole when it changes), the sort and the
+ * header's toggles. The same question over new shop data (a refresh, the
+ * trends arriving) keeps the trade the player looks at in place; another
+ * question is another list
+ * @param deps - The handler's dependencies
+ * @param sorts - The sort's columns
+ * @param toggles - The header's toggles
+ * @returns The question's parts, compared one by one
+ */
+function questionOf(deps: SearchSortDeps, sorts: ReadonlyMap<SortColumn, SortDirection>, toggles: HeaderToggles): readonly unknown[] {
+    return [deps.getInputValue('searchWant'), deps.getInputValue('searchGive'), deps.getScope(), [...sorts].join(';'), toggles.cartOnly, toggles.watched];
+}
+
 // ============================================================================
 // Factory
 // ============================================================================
@@ -298,6 +314,7 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
     const highlight = createHighlighter();
     let searchDebounceTimer: number | undefined;
     let last: LastSearch | undefined;
+    let lastQuestion: readonly unknown[] | undefined;
 
     function debouncedSearch(): void {
         if (searchDebounceTimer !== undefined) {
@@ -327,7 +344,10 @@ export function createSearchSortHandler(deps: SearchSortDeps): SearchSortHandler
         const results = scope.filters.bestPerItem ? pickBestResults(collected.results, deps.getDeviation()) : collected.results;
         const sortedResults = sortResults(results, sortState.sorts, deps.getDeviation(), origin);
         const hint = sortedResults.length === 0 ? describeEmptyResults(deps, scope, collected) : undefined;
-        deps.renderResults(sortedResults, wantRegex, giveRegex, hint);
+        const question = questionOf(deps, sortState.sorts, context.toggles);
+        const keepInView = lastQuestion !== undefined && question.every((part, index) => Object.is(part, lastQuestion?.[index]));
+        lastQuestion = question;
+        deps.renderResults(sortedResults, wantRegex, giveRegex, hint, { keepInView });
         deps.onSearched(sortedResults.length);
     }
 
