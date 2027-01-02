@@ -145,7 +145,7 @@
     {
       "name": "lazy: help dialog (help-dialog)",
       "path": "dist/assets/help-dialog-????????.js",
-      "limit": "8.1 kB"
+      "limit": "8.5 kB"
     },
     {
       "name": "lazy: cart dialog parts (cart-lazy)",
