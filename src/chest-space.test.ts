@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { getMaxStackSize, getMinimumSlots, isChestFull } from './chest-space.js';
+import { getMaxStackSize, getMinimumSlots, getUsesThatFit, isChestFull } from './chest-space.js';
 import { ADMIN_SHOP_OWNER } from './constants/game.js';
 import type { Item, Recipe } from './types.js';
 
 const item = (type: string, amount: number, extra: Partial<Item> = {}): Item => ({ type, name: '', amount, ...extra });
 const recipe = (result: Item, stock: number, pay = item('EMERALD', 1)): Recipe => ({ resultItem: result, item1: pay, stock });
+const uses = (shopOwner: string, recipes: Recipe[], traded: Recipe): number => getUsesThatFit({ shopOwner, recipes }, traded);
 
 describe('getMaxStackSize', () => {
     test.each([
@@ -40,6 +41,36 @@ describe('getMinimumSlots', () => {
             recipe(item('PAPER', 10, { lore: ['Signed'] }), 1),
         ] };
         expect(getMinimumSlots(books)).toBe(3);
+    });
+});
+
+describe('getUsesThatFit', () => {
+    test('caps a trade at what the free slots take of its payment', () => {
+        // 1591 diamonds (25 slots) and 178 × 10 blocks (28 slots): the free slot and the last stack's 12 spare take 76 blocks, six payments of 11
+        const sell = recipe(item('DIAMOND', 1), 1591, item('EMERALD_BLOCK', 11));
+        expect(uses('Larryy', [sell, recipe(item('EMERALD_BLOCK', 10), 178, item('DIAMOND', 1))], sell)).toBe(6);
+    });
+
+    test('gives the stock when the payments all fit', () => {
+        const sell = recipe(item('DIAMOND', 1), 100, item('EMERALD_BLOCK', 11));
+        expect(uses('Larryy', [sell], sell)).toBe(100);
+    });
+
+    test('is 0 when not even one payment fits', () => {
+        // 3456 diamonds fill 54 slots; selling one frees no slot for the emerald paid
+        const sell = recipe(item('DIAMOND', 1), 3456);
+        expect(uses('BuyerA', [sell], sell)).toBe(0);
+    });
+
+    test('counts the room what it sells frees', () => {
+        // 27 slots of cobblestone sold 64 for 1 diamond: every use frees a slot for more diamonds
+        const sell = recipe(item('COBBLESTONE', 64), 27, item('DIAMOND', 1));
+        expect(uses('BuyerA', [sell, recipe(item('SHULKER_BOX', 1), 27)], sell)).toBe(27);
+    });
+
+    test('leaves admin shops, whose stock is a placeholder, alone', () => {
+        const sell = recipe(item('COBBLESTONE', 1), 93_313, item('DIAMOND', 1));
+        expect(uses(ADMIN_SHOP_OWNER, [sell], sell)).toBe(93_313);
     });
 });
 

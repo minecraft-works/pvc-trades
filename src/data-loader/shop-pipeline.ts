@@ -12,18 +12,37 @@
 
 import * as v from 'valibot';
 
-import { isChestFull } from '../chest-space.js';
+import { getUsesThatFit, isChestFull } from '../chest-space.js';
 import { mergeIdenticalRecipes } from '../identical-trades.js';
 import { processTrade } from '../library.js';
 import { createDeviationCalculator } from '../search/deviation-calculator.js';
 import { getTradeKey } from '../trade-key.js';
-import type { Trade } from '../types.js';
+import type { Recipe, Shop, Trade } from '../types.js';
 import type { MarketPriceMap } from '../valuation/market-price.js';
 import { buildValuation } from '../valuation/valuation.js';
 import { toPriceTables } from '../valuation/valuation-model.js';
+import type { MappingRule } from './mapping-rules.js';
 import { withoutReportedAtPlayerShops } from './reported-shop-places.js';
 import { ShopDataSchema } from './shop-data-schema.js';
 import type { PipelineResult, PipelineSettings } from './shop-worker-protocol.js';
+
+/**
+ * Process one recipe with what its shop's chest leaves of it (ADR-038): a
+ * full chest, or no room for even one payment, marks it `chestFull`; room for
+ * only some payments caps its stock there and records the cap as `roomLimit`.
+ * @param recipe - Recipe of the shop
+ * @param shop - Its shop, with every recipe (what the chest holds)
+ * @param shopFull - Whether the shop's items alone fill the chest
+ * @param rules - Mapping rules
+ * @returns The trade
+ */
+function processTradeInChest(recipe: Readonly<Recipe>, shop: Readonly<Shop>, shopFull: boolean, rules: readonly MappingRule[]): Trade {
+    if (shopFull) { return { ...processTrade(recipe, shop, rules), chestFull: true }; }
+    const uses = getUsesThatFit(shop, recipe);
+    if (uses <= 0 && recipe.stock > 0) { return { ...processTrade(recipe, shop, rules), chestFull: true }; }
+    if (uses >= recipe.stock) { return processTrade(recipe, shop, rules); }
+    return { ...processTrade({ ...recipe, stock: uses }, shop, rules), roomLimit: uses };
+}
 
 /**
  * Parse, validate and process the shop data, then price it: trades with
@@ -50,10 +69,9 @@ export function processShopPayload(payload: string, settings: PipelineSettings, 
     const trades: Trade[] = [];
     const keys: string[] = [];
     for (const shop of withoutReportedAtPlayerShops(parsed.output.data)) {
-        const chestFull = isChestFull(shop);
+        const shopFull = isChestFull(shop);
         for (const recipe of mergeIdenticalRecipes(shop.recipes)) {
-            const processed = processTrade(recipe, shop, settings.rules);
-            const trade = chestFull ? { ...processed, chestFull } : processed;
+            const trade = processTradeInChest(recipe, shop, shopFull, settings.rules);
             trades.push(trade);
             keys.push(getTradeKey(trade));
         }

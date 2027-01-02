@@ -80,6 +80,10 @@ const SYMBOLS: HelpGroup = {
             more: 'The shop can\'t take your payment. Not counted in prices.',
         },
         { sample: cell('stock no-stock', '0'), name: 'Orange 0', caption: 'Sold out' },
+        {
+            sample: cell('stock in-stock', '6'), name: 'Stock of a nearly full chest', caption: 'Room for few trades',
+            more: 'The chest is nearly full, so it has room for only this many payments, fewer than the shop\u2019s stock. Hover the number.',
+        },
         { sample: cell('stock in-stock', '∞'), name: 'Infinity', caption: 'Admin shop', more: 'Unlimited stock' },
         { sample: html`<span class="info-icon">${icon('info')}</span>`, name: 'Info icon', caption: 'Details', more: 'Lore, enchantments and price history' },
         {
