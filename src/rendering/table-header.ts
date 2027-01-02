@@ -131,7 +131,7 @@ export function createTableHeader(deps: TableHeaderDeps): TableHeader {
             <span class="col header amt" role="columnheader" tabindex="0" data-col="cost-amt" data-label="#" aria-label="Cost amount" title="How many you pay per trade">#</span>
             <span class="col header" role="columnheader" tabindex="0" data-col="cost-name" data-label="Cost" title="What you pay">Cost</span>
             <span class="col header dev-header" role="columnheader" tabindex="0" data-col="dev" data-label="Deal" title="Price against the market price of shops selling the item for the same currency: − cheaper (green), + dearer (orange), ≈ estimate, — too few shops">Deal</span>
-            <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock" title="How many are left to buy (∞ admin shop; struck through: chest full)">Stock</span>
+            <span class="col header stock-header" role="columnheader" tabindex="0" data-col="stock" data-label="Stock" title="How many are left to buy, at most what the chest has room to be paid for (∞ admin shop; struck through: chest full)">Stock</span>
             <span class="col header distance-header" role="columnheader" tabindex="0" data-col="distance" data-label="Dist" title=${distanceTitle}>Dist</span>
             <span class="col cart-col-header" role="columnheader" tabindex="0" title="Show only trades in cart">${icon('cart')}<span class="visually-hidden">Cart</span></span>
         `);

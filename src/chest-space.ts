@@ -7,13 +7,14 @@
  * fill every slot of the largest container, there is no room for the payment
  * and the game refuses the trade ("This shop does not have enough storage
  * space"). Payments a shop does not sell back are not in the feed, so this
- * finds full chests but can never prove a chest has room.
+ * finds full chests but can never prove a chest has room. It can still tell
+ * how many payments the room left can take at most (`getUsesThatFit()`).
  *
  * @module chest-space
  */
 
 import { isAdminShop } from './search/shop-filter.js';
-import type { Item, Shop } from './types.js';
+import type { Item, Recipe, Shop } from './types.js';
 
 // Minecraft facts rather than tunable thresholds, kept here because everything in
 // src/constants/thresholds.ts lands in the initial bundle and only the shop data pipeline needs them
@@ -74,15 +75,104 @@ export function getStackKey(item: Readonly<Item>): string {
  * getMinimumSlots(trader); // 54
  */
 export function getMinimumSlots(shop: Readonly<Pick<Shop, 'recipes'>>): number {
-    const held = new Map<string, { readonly type: string; readonly count: number }>();
+    return countSlots(getHeldPiles(shop));
+}
+
+interface Pile {
+    readonly type: string;
+    readonly count: number;
+}
+
+function getHeldPiles(shop: Readonly<Pick<Shop, 'recipes'>>): ReadonlyMap<string, Pile> {
+    const held = new Map<string, Pile>();
     for (const recipe of shop.recipes) {
         const key = getStackKey(recipe.resultItem);
         const count = recipe.stock * recipe.resultItem.amount;
         if (count > (held.get(key)?.count ?? 0)) { held.set(key, { type: recipe.resultItem.type, count }); }
     }
+    return held;
+}
+
+function countSlots(piles: ReadonlyMap<string, Pile>): number {
     let slots = 0;
-    for (const { type, count } of held.values()) { slots += Math.ceil(count / getMaxStackSize(type)); }
+    for (const { type, count } of piles.values()) { slots += Math.ceil(count / getMaxStackSize(type)); }
     return slots;
+}
+
+/**
+ * What one use of a recipe adds to (or, sold, takes from) each pile of the chest
+ * @param recipe - The recipe
+ * @returns Change per pile: positive for what it is paid, negative for what it sells
+ */
+function getUseDeltas(recipe: Readonly<Recipe>): ReadonlyMap<string, Pile> {
+    const deltas = new Map<string, Pile>();
+    const add = (item: Readonly<Item>, sign: number): void => {
+        const key = getStackKey(item);
+        deltas.set(key, { type: item.type, count: (deltas.get(key)?.count ?? 0) + sign * item.amount });
+    };
+    add(recipe.resultItem, -1);
+    for (const paid of [recipe.item1, recipe.item2]) { if (paid) { add(paid, 1); } }
+    return deltas;
+}
+
+/**
+ * The slots the chest needs after `uses` trades of a recipe: what it sells shrinks, what it is paid grows
+ * @param piles - What the chest holds
+ * @param deltas - What one use adds to each pile
+ * @param uses - Trades made
+ * @returns Slots
+ */
+function slotsAfter(piles: ReadonlyMap<string, Pile>, deltas: ReadonlyMap<string, Pile>, uses: number): number {
+    const after = new Map(piles);
+    for (const [key, { type, count }] of deltas) {
+        after.set(key, { type, count: Math.max(0, (after.get(key)?.count ?? 0) + count * uses) });
+    }
+    return countSlots(after);
+}
+
+/**
+ * The trades after which a pile needs another slot: the only moments the
+ * chest can run out of room as the recipe is used again and again
+ * @param piles - What the chest holds
+ * @param deltas - What one use adds to each pile
+ * @param stock - How many uses the shop offers
+ * @returns Use counts, ascending, from 1
+ */
+function getSlotCrossings(piles: ReadonlyMap<string, Pile>, deltas: ReadonlyMap<string, Pile>, stock: number): readonly number[] {
+    const crossings = new Set<number>([1]);
+    for (const [key, { type, count: perUse }] of deltas) {
+        if (perUse <= 0) { continue; }
+        const held = piles.get(key)?.count ?? 0;
+        const size = getMaxStackSize(type);
+        for (let slots = Math.ceil(held / size); slots * size < held + perUse * stock; slots++) {
+            const uses = Math.floor((slots * size - held) / perUse) + 1;
+            if (uses >= 1 && uses <= stock) { crossings.add(uses); }
+        }
+    }
+    return [...crossings].toSorted((a, b) => a - b);
+}
+
+/**
+ * How often a recipe can still be traded, one after the other, before the
+ * chest has no room for the payment: the game then refuses with "not enough
+ * storage space". Only what the feed shows is counted (see the module note),
+ * so the real number can be lower, never higher.
+ * @param shop - Shop from the feed
+ * @param recipe - One of its recipes
+ * @returns Uses, from 0 (no room even for one payment) up to the recipe's stock
+ *
+ * @example
+ * // 53 of 54 slots held: a free slot and a last stack's spare room take the payments
+ * getUsesThatFit(exchange, sellDiamondForElevenBlocks); // 6
+ */
+export function getUsesThatFit(shop: Readonly<Pick<Shop, 'shopOwner' | 'recipes'>>, recipe: Readonly<Recipe>): number {
+    if (isAdminShop(shop) || recipe.stock <= 0) { return recipe.stock; }
+    const piles = getHeldPiles(shop);
+    const deltas = getUseDeltas(recipe);
+    for (const uses of getSlotCrossings(piles, deltas, recipe.stock)) {
+        if (slotsAfter(piles, deltas, uses) > CHEST_SLOTS) { return uses - 1; }
+    }
+    return recipe.stock;
 }
 
 /**
