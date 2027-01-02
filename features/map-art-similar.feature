@@ -161,3 +161,14 @@ Feature: Map art grouped by colour
     And I turn on Arrange and tap the pick circle of "Water 1"
     And I tap Move here of the fire pictures
     Then "Water 1" stands with the fire pictures, in a group made by hand
+
+  @map-art
+  Scenario: Moving a photo into a new group halfway down a gallery shows the moved photo
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll halfway down the Map Art page
+    And I pick a visible picture and put it in a new group
+    Then the moved photo is visible in the window, clear of the bars, with focus

@@ -86,3 +86,33 @@ Feature: Near copies of map art stacked
     And I choose "Unstack" on the stack
     And I open the Map Art page again
     Then "Sunset" and "Sunset (copy)" each show on their own
+
+  @map-art
+  Scenario: Stacking and unstacking halfway down a gallery keeps my place and shows the photo
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll halfway down the Map Art page
+    And I pick two visible pictures and stack them
+    Then the stacked photo is visible in the window, clear of the bars, with focus
+    And the page stayed near where I was
+    When I choose "Unstack" on the stack
+    Then the unstacked photo is visible in the window, clear of the bars, with focus
+    And the page stayed near where I was
+
+  @map-art
+  Scenario: Automatic hands a hand-unstacked photo back to automatic near-copy stacking
+    Given players sent "Sunset" and two near copies of it, and three pictures of water
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I choose "Unstack" on the photo "Sunset"
+    Then "Sunset", "Sunset (copy)" and "Sunset again" each show on their own
+    When I choose "Automatic" on the photo "Sunset"
+    And I choose "Automatic" on the photo "Sunset (copy)"
+    And I choose "Automatic" on the photo "Sunset again"
+    Then "Sunset" shows as a stack of 3, and its copies have no photo of their own
+    And the sync Worker was told to hand 1 photo back to automatic stacking

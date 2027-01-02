@@ -433,6 +433,7 @@ export default tseslint.config(
             'src/map-art/map-art-cards.ts',
             // The photos drawn a batch at a time, as the view scrolls, and the cancellable paint queue
             'src/map-art/map-art-batches-view.ts',
+            'src/map-art/map-art-reveal-view.ts',
             'src/map-art/map-art-paint-queue.ts',
             'src/map-art/map-art-placed-view.ts',
             // Arranging by hand: a dialog's state, the page's arrange mode, the requests with this browser's token

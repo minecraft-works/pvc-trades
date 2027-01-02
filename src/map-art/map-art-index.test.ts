@@ -186,4 +186,22 @@ describe('larger pictures', () => {
     test('refuses a piece whose cells don\'t fill its grid', () => {
         expect(v.safeParse(MapArtIndexSchema, { ...index, pieces: [{ ...index.pieces[0], width: 3 }] }).success).toBe(false);
     });
+
+    test('a piece without its own places inherits places from its maps, collapsing nearby frames into one', () => {
+        const wallA = { x: -6835, y: 66, z: 5848, world: 'overworld', at: 20 };
+        const wallANear = { x: -6834, y: 65, z: 5848, world: 'overworld', at: 15 };
+        const wallB = { x: -6894, y: 66, z: 5886, world: 'overworld', at: 25 };
+        const nether = { x: -6835, y: 66, z: 5848, world: 'the_nether', at: 10 };
+        const handMade: MapArtIndex = {
+            ...INDEX,
+            gallery: [
+                { hash: HASH, name: 'Top', places: [wallA], at: 20 },
+                { hash: CHESS, name: 'Side', places: [wallB, wallANear, nether], at: 25 },
+            ],
+            pieces: [{ key: KEY, name: 'Merged', places: [], at: 30, width: 2, height: 1, cells: [[HASH, 0], [CHESS, 0]] }],
+        };
+
+        const gallery = buildGallery(handMade, []);
+        expect(gallery[0]?.places).toEqual([wallB, wallA, nether]);
+    });
 });

@@ -121,3 +121,60 @@ Then('the sync Worker was told to stack {int} photos', ({ page }, count: number)
     expect(change?.photos).toHaveLength(count);
     expect(change?.to).toMatch(/^[0-9a-f]{16}$/u);
 });
+
+Then('the sync Worker was told to hand {int} photo(s) back to automatic stacking', ({ page }, count: number) => {
+    const change = syncRequests(page).stacked.at(-1);
+    expect(change?.photos).toHaveLength(count);
+    expect(change?.to).toBeUndefined();
+});
+
+When('I pick two visible pictures and stack them', async ({ page }) => {
+    const picked = await page.evaluate(() => {
+        const topBar = document.querySelector('#map-art-page .map-art-page-bar')?.getBoundingClientRect().bottom ?? 0;
+        const bottomBar = document.querySelector('#map-art-page .map-art-arrange-bar')?.getBoundingClientRect().top ?? globalThis.innerHeight;
+        const visible = [...document.querySelectorAll<HTMLElement>('#map-art-page .map-art-photo')].filter((item) => {
+            const rect = item.getBoundingClientRect();
+            const mid = (rect.top + rect.bottom) / 2;
+            return mid >= topBar && mid <= bottomBar;
+        });
+        return visible.slice(0, 2).map(item => item.dataset['hash'] ?? '');
+    });
+    expect(picked).toHaveLength(2);
+    for (const hash of picked) {
+        await page.locator(`${PAGE} .map-art-photo[data-hash="${hash}"] .map-art-card-select`).click();
+    }
+    await page.evaluate((hashes) => {
+        Object.assign(globalThis, { __arrangedAt: globalThis.scrollY, __stackedHashes: hashes });
+    }, picked);
+    await page.locator(`${PAGE} .map-art-arrange-bar .map-art-stack-go`).click();
+});
+
+Then('the {word} photo is visible in the window, clear of the bars, with focus', async ({ page }, kind: string) => {
+    const hashKey = kind === 'moved' ? '__movedHash' : '__frontHash';
+    const selector = kind === 'stacked'
+        ? `${PAGE} .map-art-photo[data-copies]`
+        : await page.evaluate((key) => {
+            const hash = (globalThis as unknown as Record<string, string | undefined>)[key] ?? '';
+            return `#map-art-page .map-art-photo[data-hash="${hash}"]`;
+        }, hashKey);
+    const card = page.locator(selector).first();
+    await expect(card).toBeVisible();
+    if (kind === 'stacked') {
+        await card.evaluate((element) => {
+            Object.assign(globalThis, { __frontHash: (element as HTMLElement).dataset['hash'] ?? '' });
+        });
+    }
+    await expect.poll(() => card.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const headerBottom = document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0;
+        const pageBarBottom = document.querySelector('#map-art-page .map-art-page-bar')?.getBoundingClientRect().bottom ?? 0;
+        const topClear = Math.max(0, headerBottom, pageBarBottom);
+        const arrangeBar = document.querySelector<HTMLElement>('#map-art-page .map-art-arrange-bar');
+        const bottomClear = arrangeBar && !arrangeBar.hidden ? arrangeBar.getBoundingClientRect().top : globalThis.innerHeight;
+        const open = element.querySelector('.map-art-photo-open');
+        return {
+            visible: rect.top >= topClear - 1 && rect.bottom <= bottomClear + 1,
+            focused: open !== null && document.activeElement === open,
+        };
+    })).toEqual({ visible: true, focused: true });
+});

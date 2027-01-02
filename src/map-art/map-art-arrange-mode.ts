@@ -146,7 +146,7 @@ function layoutOf(picture: GalleryPicture & { readonly piece: NonNullable<Galler
  * @param historyUrl - The history Worker
  * @param refresh - Draws the page again after a save
  */
-async function arrange(pictures: readonly GalleryPicture[], historyUrl: string, refresh: () => void): Promise<void> {
+async function arrange(pictures: readonly GalleryPicture[], historyUrl: string, refresh: (savedKey?: string) => void): Promise<void> {
     const index = await loadMapArtIndex(historyUrl);
     const maps = namedMaps(index, mapsOf(pictures));
     const larger = pictures.filter(picture => picture.piece);
@@ -164,7 +164,7 @@ async function arrange(pictures: readonly GalleryPicture[], historyUrl: string, 
  * @param historyUrl - The history Worker
  * @param refresh - Draws the page again after a save
  */
-function arrangeSelected(historyUrl: string, refresh: () => void): void {
+function arrangeSelected(historyUrl: string, refresh: (savedKey?: string) => void): void {
     void arrange([...selected.values()], historyUrl, refresh);
 }
 
@@ -174,7 +174,7 @@ function arrangeSelected(historyUrl: string, refresh: () => void): void {
  * @param historyUrl - The history Worker
  * @param refresh - Draws the page again after a save
  */
-export function rearrange(picture: GalleryPicture, historyUrl: string, refresh: () => void): void {
+export function rearrange(picture: GalleryPicture, historyUrl: string, refresh: (savedKey?: string) => void): void {
     void arrange([picture], historyUrl, refresh);
 }
 
@@ -223,7 +223,7 @@ export function arrangeToggleTemplate(redraw: () => void): TemplateResult {
  * @param groups - Grouped by colour: the group buttons
  * @returns Template
  */
-export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refresh: () => void, groups?: TemplateResult): TemplateResult {
+export function arrangeBarTemplate(redraw: () => void, historyUrl: string, refresh: (savedKey?: string) => void, groups?: TemplateResult): TemplateResult {
     const maps = mapsOf([...selected.values()]).length;
     const done = (event: Event): void => {
         const page = event.currentTarget instanceof HTMLElement ? event.currentTarget.closest('.map-art-page') : undefined;

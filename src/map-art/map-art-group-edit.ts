@@ -42,8 +42,8 @@ export interface GroupEditContext {
     readonly historyUrl: string;
     /** The photos picked in arrange mode */
     readonly picked: () => readonly GalleryPicture[];
-    /** Draws the page again after a change */
-    readonly refresh: () => void;
+    /** Draws the page again after a change, revealing the photo that moved */
+    readonly refresh: (savedKey?: string) => void;
 }
 
 /**
@@ -80,7 +80,7 @@ async function move(context: GroupEditContext, pictures: readonly GalleryPicture
     }
     const what = pictures.length === 1 ? '1 picture' : `${String(pictures.length)} pictures`;
     showToast({ message: target === 'auto' ? `${what} grouped by colour again.` : `Moved ${what}.` });
-    context.refresh();
+    context.refresh(pictures[0]?.hash);
 }
 
 /**
@@ -92,13 +92,14 @@ export function groupActions(context: GroupEditContext): GroupActions {
     return {
         moveHere: (index) => { void move(context, context.picked(), { index }); },
         ungroup: (id) => {
+            const first = context.groups.find(group => group.id === id)?.photos[0]?.hash;
             void ungroup(context.historyUrl, id).then((outcome) => {
                 if (outcome !== 'done') {
                     showToast({ message: describeOutcome(outcome), tone: 'alert' });
                     return;
                 }
                 showToast({ message: 'Ungrouped: the colours group these pictures again.' });
-                context.refresh();
+                context.refresh(first);
             });
         },
     };

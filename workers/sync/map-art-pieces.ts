@@ -79,6 +79,21 @@ async function handMadeOwner(database: D1Database, key: string, hashes: readonly
 }
 
 /**
+ * Carry over published places from any shown piece that a layout saved by hand is replacing
+ * @param database - Database
+ * @param key - The piece saved by hand
+ * @param hashes - Its pictures
+ * @returns Statement
+ */
+function copyOverlappingPlaces(database: D1Database, key: string, hashes: readonly string[]): D1PreparedStatement {
+    return database.prepare(`INSERT OR IGNORE INTO map_place (key, world, x, y, z, account, reported_at, pending)
+        SELECT ?1, mp.world, mp.x, mp.y, mp.z, mp.account, mp.reported_at, 0
+        FROM map_place mp JOIN map_piece p ON p.key = mp.key
+        WHERE mp.pending = 0 AND p.pending = 0 AND p.key <> ?1
+            AND p.key IN (SELECT key FROM map_piece_cell WHERE hash IN (SELECT value FROM json_each(?2)))`).bind(key, JSON.stringify(hashes));
+}
+
+/**
  * Take every other shown piece with any of these maps off the website: a layout saved by hand replaces them
  * @param database - Database
  * @param key - The piece saved by hand
@@ -173,17 +188,18 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
     if (missing.length > 0) { return { status: 'missing', missing }; }
     const key = await pieceKey(piece);
     const isTrusted = trusted.has(by);
+    const status = isTrusted ? 'published' : 'pending';
     const { seen } = piece;
     const byHand = submission.byHand === true;
     const owner = byHand ? undefined : await handMadeOwner(database, key, hashes);
     if (owner !== undefined) {
         // Its maps are in a picture laid out by hand: not shown, but the frame is a place of that picture
         if (seen) { await database.batch(placeStatements(database, [{ key: owner, ...seen }], { by, isTrusted, now })); }
-        return { status: isTrusted ? 'published' : 'pending' };
+        return { status };
     }
     const upsert = upsertPiece(database, submission, { key, isTrusted });
-    // A layout saved by hand replaces the others with its maps, and shows at the next GET
-    const byHandStatements = byHand ? [replaceOverlapping(database, key, hashes), rebuildIndexNow(database)] : [];
+    // A layout saved by hand carries over the places of replaced pieces, replaces them, and shows at the next GET
+    const byHandStatements = byHand ? [copyOverlappingPlaces(database, key, hashes), replaceOverlapping(database, key, hashes), rebuildIndexNow(database)] : [];
     await database.batch([
         ...byHandStatements,
         upsert,
@@ -192,9 +208,9 @@ export async function storeMapArtPiece(database: D1Database, submission: PieceSu
         ...(trusted.size > 0 ? [promotePieces(database, trusted)] : []),
         // Its top-left frame is a place it hangs; a layout arranged by hand may have none
         ...placeStatements(database, seen ? [{ key, ...seen }] : [], { by, isTrusted, now }),
-        ...tidyPlaces(database, trusted, { now, keys: seen ? [key] : [] }),
+        ...tidyPlaces(database, trusted, { now, keys: seen || byHand ? [key] : [] }),
     ]);
-    return { status: isTrusted ? 'published' : 'pending' };
+    return { status };
 }
 
 /** A piece a trusted account takes off the website */

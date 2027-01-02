@@ -212,14 +212,34 @@ export function photoMaps(picture: GalleryPicture): readonly string[] {
 }
 
 /**
+ * Places a piece without its own places inherits from its maps: newest first,
+ * collapsing frames within {@link NAME_DISTANCE} in the same world into one
+ * @param cells - The piece's cells
+ * @param galleryPlaces - Each gallery picture's places, by hash
+ * @returns Deduplicated places
+ */
+function cellPlaces(cells: readonly (readonly [string, number] | null)[], galleryPlaces: ReadonlyMap<string, readonly MapArtPlace[]>): readonly MapArtPlace[] {
+    const all = cells.flatMap(cell => (cell ? (galleryPlaces.get(cell[0]) ?? []) : [])).toSorted((a, b) => (b.at ?? 0) - (a.at ?? 0));
+    const kept: MapArtPlace[] = [];
+    for (const place of all) {
+        const near = kept.some(other => getWorldId(other.world) === getWorldId(place.world)
+            && Math.abs(other.x - place.x) <= NAME_DISTANCE && Math.abs(other.y - place.y) <= NAME_DISTANCE && Math.abs(other.z - place.z) <= NAME_DISTANCE);
+        if (!near) { kept.push(place); }
+    }
+    return kept;
+}
+
+/**
  * The published pieces as layouts
  * @param index - The document, already validated
  * @returns Its pieces, newest first, with their name, places and time, and no sales yet
  */
 function readPieces(index: Readonly<MapArtIndex>): readonly (GalleryPicture & { readonly piece: MapArtPiece })[] {
     const firsts = new Map(index.gallery.map(entry => [entry.hash, entry.first ?? entry.at]));
+    const galleryPlaces = new Map(index.gallery.map(entry => [entry.hash, entry.places]));
     return index.pieces.map(({ key, name, seen, places, at, width, height, cells }) => ({
-        name, seen, places, at,
+        name, seen, at,
+        places: places.length > 0 ? places : cellPlaces(cells, galleryPlaces),
         first: Math.min(at, ...cells.flatMap(cell => (cell ? [firsts.get(cell[0]) ?? at] : []))),
         hash: key,
         sales: [],

@@ -132,3 +132,100 @@ Feature: Arranging map art by hand
     Then the toast stands above the Arrange bar
     When I scroll the page to its top
     Then the toast stands above the Arrange bar
+
+  @map-art
+  Scenario: Saving an arranged picture keeps my place and shows the saved picture
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll halfway down the Map Art page
+    And I pick two visible pictures to arrange
+    And I drag the first map onto the middle of the grid
+    And I drag the next map to the right of it
+    And I save the picture as "Mid-gallery wall"
+    Then the page shows "Mid-gallery wall" as one picture of 2 × 1 maps
+    And "Mid-gallery wall" is visible in the window, clear of the bars
+    And the page stayed near where I was
+
+  @map-art
+  Scenario: Saving an arranged picture that moves in the order shows the saved picture in view
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I sort the map art by "Size"
+    And I turn on Arrange
+    And I scroll halfway down the Map Art page
+    And I pick two visible pictures to arrange
+    And I drag the first map onto the middle of the grid
+    And I drag the next map to the right of it
+    And I save the picture as "Big wall"
+    Then the page shows "Big wall" as one picture of 2 × 1 maps
+    And "Big wall" is visible in the window, clear of the bars
+
+  @map-art
+  Scenario: Merging a larger picture with a single map in Placed keeps the merged picture in Placed
+    Given players saw a wall of 1 × 2 maps and a single map "Extra" hanging in item frames
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I show only the map art placed in the world
+    And I turn on Arrange
+    And I pick "Wall"
+    And I pick "Extra"
+    And I open Arrange for the picked maps
+    And I press Enter on the first waiting map, 1 times
+    And I save the picture as "Merged wall"
+    Then the page shows "Merged wall" as one picture of 2 × 3 maps
+    And "Merged wall" is visible in the window, clear of the bars
+    And the page no longer shows "Wall"
+    And the page no longer shows "Extra"
+
+  @map-art
+  Scenario: Taking a map out of a larger picture and saving splits it back out on its own
+    Given players saw a wall of 3 × 1 maps, "Left", "Middle" and "Right", hanging in item frames
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I show only the map art placed in the world
+    And I fix the layout of "Wall"
+    And I press Delete on the third placed map
+    And I save the picture as "Shorter wall"
+    Then the sync Worker saved "Shorter wall" as 2 × 1 maps
+    And the sync Worker removed it
+    And the page shows "Shorter wall" as one picture of 2 × 1 maps
+    And "Shorter wall" is visible in the window, clear of the bars
+    And the page shows "Right" on its own
+    And the page no longer shows "Wall"
+
+  @map-art
+  Scenario: Merging two larger pictures replaces both with one combined picture in Placed
+    Given players saw two 1 × 2 walls, "Left half" and "Right half", hanging in item frames
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I show only the map art placed in the world
+    And I turn on Arrange
+    And I pick "Left half"
+    And I pick "Right half"
+    And I open Arrange for the picked maps
+    And I press Enter on the first waiting map, 4 times
+    And I save the picture as "Full wall"
+    Then the page shows "Full wall" as one picture of 4 × 4 maps
+    And "Full wall" is visible in the window, clear of the bars
+    And the page no longer shows "Left half"
+    And the page no longer shows "Right half"
+
+  @map-art
+  Scenario: Cancelling Arrange halfway down a gallery keeps my place
+    Given players sent 150 pictures, "Sunset" among them
+    And this browser is paired with a trusted account
+    And the app is open
+    When I open the Map Art page
+    And I turn on Arrange
+    And I scroll halfway down the Map Art page
+    And I pick two visible pictures to arrange
+    And I cancel the arrange dialog
+    Then the page stayed near where I was
