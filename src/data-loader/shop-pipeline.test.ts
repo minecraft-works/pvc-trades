@@ -84,4 +84,20 @@ describe('shop data pipeline', () => {
         // The reasonable price stays 8 emeralds (lower with the full shop), and the full shop is still judged against it
         expect(deviations.map(deviation => deviation?.percent)).toEqual([0, 0, 100, 100, -87]);
     });
+
+    test('caps the stock of a nearly full chest at the payments it still takes (ADR-038)', () => {
+        // 25 slots of diamonds and 28 of emerald blocks: the free slot and the last stack's 12 spare take 76 blocks, six payments of 11
+        const diamond = { type: 'DIAMOND', name: '', amount: 1 };
+        const blocks = { type: 'EMERALD_BLOCK', name: '', amount: 10 };
+        const exchange = { shopOwner: 'Larryy', location: '83.0, 69.0, -3477.0', world: 'world', recipes: [
+            { resultItem: diamond, item1: { ...blocks, amount: 11 }, stock: 1591 },
+            { resultItem: blocks, item1: diamond, stock: 178 },
+        ] };
+        const result = processShopPayload(JSON.stringify({ data: [exchange] }), TEST_SETTINGS);
+        if (result.kind !== 'processed') { throw new Error('expected processed data'); }
+        const [sold, bought] = result.data.trades;
+
+        expect([sold?.stock, sold?.roomLimit, sold?.chestFull]).toEqual([6, 6, undefined]);
+        expect([bought?.stock, bought?.roomLimit]).toEqual([178, undefined]);
+    });
 });

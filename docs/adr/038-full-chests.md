@@ -57,7 +57,30 @@ history already records. The check runs in the shop data worker and the
 snapshot job; the page only reads the flag, so the initial bundle only gains
 the cell text.
 
-### 3. Evidence (data of 2026-12-05, 1186 player shops)
+### 3. Room for only a few payments (nearly full chests)
+
+A chest short of 54 slots can still run out of room halfway through a
+shop's stock. `getUsesThatFit()` plays a recipe's uses one after the other:
+what the shop sells shrinks, what it is paid grows, and the items must fit
+54 slots at every use (checked where a pile needs another slot, so it is
+cheap). The last stack of a pile counts with its spare room; the freed room of
+what was sold counts too. The pipeline then:
+
+- gives no room even for the first payment: the trade is `chestFull`, as in §2;
+- gives room for fewer uses than the stock: the trade's `stock` (and
+  `displayStock`) is **capped** there and `roomLimit` records the cap, so
+  flips, chains, bargains, bulk plans, alerts and the stock-weighted prices
+  all see the quantity that can really be traded. The stock cell's tooltip
+  says so. The trade is not struck through.
+
+Larryy's exchange (83 69 −3477, 2026-12-22 to 2027-01): 1591 diamonds (25
+slots) and 178 × 10 blocks (28 slots): 53 slots. The free slot and the last
+stack's 12 spare take 76 blocks: 6 of the 1591 diamond trades, not a
+flip's +282 diamonds.
+
+The counts stay lower bounds, so the cap can still be too high, never too low.
+
+### 4. Evidence (data of 2026-12-05, 1186 player shops)
 
 - No player shop's items fill more than 54 slots, so the bound is never above
   the largest container. 8 shops fill exactly 54, with 28 trades in stock.

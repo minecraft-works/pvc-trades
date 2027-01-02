@@ -27,3 +27,9 @@ Feature: Shops with a full chest
     When I turn on the "Best per item" filter in the Buying menu
     Then the offer "64 Golden carrot for 1 Emerald" is not listed
     And the offer "16 Golden carrot for 1 Emerald block" is listed
+
+  Scenario: A nearly full chest takes only a few more payments
+    Given a shop with a nearly full chest sells diamonds for 11 Emerald blocks, and could hand out 3392
+    When I search for "Diamond" in the want field
+    Then the offer "1 Diamond for 11 Emerald block" shows room for only 5 trades
+    And the row of "1 Diamond for 11 Emerald block" is not struck through

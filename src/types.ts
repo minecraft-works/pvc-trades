@@ -92,6 +92,11 @@ export interface Trade {
      * refuses payment. Shown, but left out of prices, deals and alerts (ADR-038)
      */
     readonly chestFull?: boolean | undefined;
+    /**
+     * The chest has room for this many payments only, fewer than the stock the
+     * shop reports: `stock` is already capped to it (ADR-038)
+     */
+    readonly roomLimit?: number | undefined;
 }
 
 export interface Coordinates {

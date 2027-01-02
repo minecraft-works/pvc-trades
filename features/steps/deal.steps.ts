@@ -68,6 +68,18 @@ Then('the offer {string} shows a full chest', async ({ page }, description: stri
     await expect(row.locator('.col.dev')).toHaveClass(/\bchest-full\b/);
 });
 
+Given('a shop with a nearly full chest sells diamonds for {int} Emerald blocks, and could hand out {int}', async ({ page }, blocks: number, stock: number) => {
+    resetShops();
+    // 3392 diamonds fill 53 of the 54 slots: the free slot takes 64 blocks, five payments of 11
+    await openWithShops(page, { data: [shop([1, 'DIAMOND'], [blocks, 'EMERALD_BLOCK'], stock)] });
+});
+
+Then('the offer {string} shows room for only {int} trades', async ({ page }, description: string, trades: number) => {
+    const stock = offerRow(page, description).locator('.col.stock');
+    await expect(stock).toHaveText(String(trades));
+    await expect(stock).toHaveAttribute('title', `The chest is nearly full: room for ${String(trades)} trades only`);
+});
+
 Then('the offer {string} is listed', async ({ page }, description: string) => {
     await expect(offerRow(page, description)).toBeVisible();
 });
