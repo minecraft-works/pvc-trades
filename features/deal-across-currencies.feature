@@ -1,3 +1,6 @@
+# @no-touch: no control of its own; it only changes the Deal % the rows already show (worked out in the shop data worker), drawn the same on every screen
+# @no-keyboard: no control of its own; it only changes the Deal % the rows already show (worked out in the shop data worker)
+@no-touch @no-keyboard
 Feature: Deal % across currencies
   As a buyer
   I want an offer judged against the cheapest currency for its item
@@ -21,3 +24,11 @@ Feature: Deal % across currencies
   Scenario: A shop selling dirt renamed "Diamond" shows it as dirt
     When I search for "Diamond" in the want field
     Then the offer "1 Dirt for 1 Emerald" shows the item "Dirt" named "Diamond"
+
+  # With no rate between diamonds and emeralds the emerald shops can't be compared: the diamond
+  # offers are judged among themselves (with the rate, the Background's market makes it a bad deal)
+  @error
+  Scenario: Without an exchange rate, a diamond offer is compared with the other diamond shops
+    Given no shop trades diamonds for emeralds
+    When I search for "Golden carrot" in the want field
+    Then the deal tooltip of "64 Golden carrot for 1 Diamond" reads "Compared with other shops selling Golden carrot for Diamond"

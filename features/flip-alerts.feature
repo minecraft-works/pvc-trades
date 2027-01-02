@@ -124,3 +124,45 @@ Feature: Flip alert
     When the service worker asks to open the Opportunities dialog
     Then the Opportunities dialog shows 3 flips
     And the Buying search is empty
+
+  # Notifications were turned on in an earlier visit: only the browser's block keeps them off
+  @flip-alerts @notifications @error
+  Scenario: With notifications blocked in the browser, the bell still turns the alert on, in this page only, and says so
+    Given the browser blocks notifications
+    And notifications for price alerts are on
+    And I open the trade viewer
+    When I open the Opportunities dialog
+    And I turn on the flip alert
+    Then I should see the message "Flip alert on, in this page only: notifications are blocked in the browser."
+    And the flip alert bell says "Alerts on — in this page only (notifications blocked)"
+    When I close the Opportunities dialog
+    And a flip in "Coal" worth 12 Emerald appears
+    Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
+    And no system notification was shown
+
+  @flip-alerts @keyboard
+  Scenario: The bell works by keyboard, keeping the focus, and Escape gives it back to the Opportunities button
+    Given I open the trade viewer
+    When I open the Opportunities dialog with the keyboard
+    And I press Tab until the flip alert bell has the focus
+    And I press "Enter"
+    Then the flip alert bell is on
+    And the flip alert bell has the focus
+    And the flip alert has recorded the best flips
+    When I press "Escape"
+    Then the Opportunities button has the focus
+    When a flip in "Coal" worth 12 Emerald appears
+    Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
+
+  @flip-alerts @touch
+  Scenario: On a touch screen the bell is a tap, made for a finger, and the alert's Show a tap to the flips
+    Given I open the trade viewer
+    When I tap the Opportunities button
+    Then the flip alert bell is at least 44 pixels tall
+    When I tap the flip alert bell
+    Then the flip alert bell is on
+    When I tap the Opportunities dialog's close button
+    And a flip in "Coal" worth 12 Emerald appears
+    Then I see the flip alert "🔔 Top 3 flips changed. New: Coal +12 Emerald. Gone: Copper ingot +6 Emerald"
+    When I tap "Show" on the flip alert
+    Then the Opportunities dialog shows 4 flips

@@ -18,17 +18,6 @@ When('I click on the map area', async ({ page }) => {
     await map.click({ position: { x: 100, y: 100 } });
 });
 
-When('I click outside the map dialog', async ({ page }) => {
-    const dialog = page.locator(SELECTOR_MAP_DIALOG);
-    const box = await dialog.boundingBox();
-    if (!box) {
-        throw new Error('Map dialog not visible');
-    }
-    
-    // Click on the backdrop, halfway between the window's edge and the dialog
-    await page.mouse.click(box.x / 2, box.y + box.height / 2);
-});
-
 When('I mousedown on the map area', async ({ page }) => {
     const map = page.locator(SELECTOR_LEAFLET_MAP).first();
     const box = await map.boundingBox();
@@ -41,7 +30,7 @@ When('I mousedown on the map area', async ({ page }) => {
     await page.mouse.down();
 });
 
-When('I drag to outside the dialog', async ({ page }) => {
+When('I drag to outside the map', async ({ page }) => {
     const dialog = page.locator(SELECTOR_MAP_DIALOG);
     const box = await dialog.boundingBox();
     if (!box) {
@@ -52,21 +41,17 @@ When('I drag to outside the dialog', async ({ page }) => {
     await page.mouse.move(box.x / 2, box.y + box.height / 2);
 });
 
-When('I release the mouse outside the dialog', async ({ page }) => {
+When('I release the mouse outside the map', async ({ page }) => {
     // Release the mouse (mouseup)
     await page.mouse.up();
 });
 
-Then('the map dialog should remain open', async ({ page }) => {
+Then('the Map view should stay open', async ({ page }) => {
     const dialog = page.locator(SELECTOR_MAP_DIALOG);
     await expect(dialog).toBeVisible();
 });
 
-Then('the map dialog should be closed', async ({ page }) => {
+Then('the Map view should be closed', async ({ page }) => {
     const dialog = page.locator(SELECTOR_MAP_DIALOG);
     await expect(dialog).not.toBeVisible();
-});
-
-When('I close the map with its ✕', async ({ page }) => {
-    await page.locator('#close-map').click();
 });

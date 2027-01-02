@@ -1,4 +1,7 @@
-@full-chest
+# @no-error: a full chest is itself the shop's failure to trade, which every scenario here shows; the feature reads only the shop data's stock (its loading fails in data-refresh.feature), and the one nonsense stock, an admin shop's placeholder, is admin-shops.feature's @error scenario
+# @no-touch: no control of its own; it marks rows (struck through, "Chest full") the same on every screen and leaves them out of the Deals and Best per item filters
+# @no-keyboard: no control of its own; it marks rows and leaves them out of the Deals and Best per item filters
+@full-chest @no-error @no-touch @no-keyboard
 Feature: Shops with a full chest
   As a buyer
   I want to see when a shop's chest is too full to take my payment

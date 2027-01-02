@@ -14,6 +14,17 @@ import { setupMultiWorldDataMock } from '../../../tests/helpers/tile-map-mocks';
 const SYNC_DIALOG = '#sync-dialog';
 
 /**
+ * The page of a device
+ * @param device - "laptop" or "phone"
+ * @param page - The laptop
+ * @param phone - The phone
+ * @returns Its page
+ */
+export function deviceOf(device: string, page: Page, phone: Page): Page {
+    return device === 'phone' ? phone : page;
+}
+
+/**
  * Open the app with a sync server in the config
  * @param page - Device
  * @param server - The shared sync server

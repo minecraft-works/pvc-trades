@@ -22,6 +22,22 @@ Feature: Share a cart as a link
     And I click the share button
     Then the share sheet should have been given a link to the "Emerald for Diamond" trade
 
+  # A phone is where the share sheet is: the button and the import dialog's choices take a finger
+  @share @touch
+  Scenario: On a phone a tap hands the cart to the share sheet, and a tap imports a cart link
+    Given the browser has a system share sheet that records what it is given
+    And the app is loaded with mock shop data
+    And I add a trade to the cart
+    When I tap the cart button
+    Then the share button should be at least 44 pixels tall
+    When I tap the share button
+    Then the share sheet should have been given a link to the "Emerald for Diamond" trade
+    When I open a link to 3 of the "Diamond sword" trade
+    Then the import dialog's buttons should be at least 44 pixels tall
+    When I tap "Add to cart" in the import dialog
+    Then the cart should hold 3 of the "Diamond sword" trade
+    And the cart should hold 1 of the "Emerald for Diamond" trade
+
   @share
   Scenario: The share button is hidden while the cart is empty
     Given the app is loaded with mock shop data
@@ -30,7 +46,7 @@ Feature: Share a cart as a link
 
   # The browser may refuse the clipboard (no permission, a page that is not
   # secure, Safari once a share sheet was tried): the link is never lost
-  @share @copy
+  @share @copy @keyboard @error
   Scenario: A cart link the browser won't copy shows selected, to copy by hand
     Given the app is loaded with mock shop data
     And the browser refuses to copy
@@ -42,7 +58,7 @@ Feature: Share a cart as a link
     Then the copy dialog should be closed
     And the cart's Share button should have the focus
 
-  @share @copy
+  @share @copy @error
   Scenario: The copy dialog's Copy button tries the clipboard again
     Given the app is loaded with mock shop data
     And the browser refuses to copy
@@ -57,7 +73,7 @@ Feature: Share a cart as a link
     And the clipboard should hold what the copy dialog showed
     And the cart's Share button should have the focus
 
-  @share
+  @share @error
   Scenario: A cart link can be opened again when its code could not be loaded
     Given the app is loaded with mock shop data
     And the code for opening cart links cannot be loaded
@@ -136,7 +152,7 @@ Feature: Share a cart as a link
     And the address should have no cart fragment
     And the cart badge should show 2
 
-  @share
+  @share @error
   Scenario: An invalid cart link leaves my cart alone
     Given the app is loaded with mock shop data
     And I add a trade to the cart

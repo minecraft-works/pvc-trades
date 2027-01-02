@@ -42,9 +42,10 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
 | `npm run lint` | oxlint (via `scripts/run-oxlint.ts`, type-aware rules through `oxlint-tsgolint`) and cached multi-threaded ESLint in parallel; `lint:oxlint`, `lint:eslint`, `lint:fix` |
 | `npm run lint:size` | File and function size ratchet: 400 lines a file, 75 a function (specs 200 a test, other tests exempt); today's offenders in `.size-baseline.json`, which may only shrink (ADR-052) |
 | `npm run lint:tests` | Test-presence ratchet: a non-UI src/workers module without a sibling `.test.ts` fails unless listed in `scripts/test-presence-baseline.json` (shrink only, ADR-053) |
+| `npm run lint:scenarios` | Honest scenarios (`scripts/scenario-checks.ts`): a step definition that ignores a parameter (`_name`) or does nothing fails; every feature file needs an `@error`, `@touch` and `@keyboard` scenario, or a feature tag `@no-touch` (`-keyboard`, `-error`) with a comment `# @no-touch: <reason>` above `Feature:`, unless listed in `scripts/scenario-tags-baseline.json` (shrink only: `lint:scenarios:baseline`); `lint:scenarios:unused` (in `check`) also fails on a step no scenario uses |
 | `npm run lint:size:baseline` / `lint:deps:baseline` | Shrink a baseline after a fix (lowers or drops entries; never adds) |
-| `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety, file sizes, test presence |
-| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile (also: CI's Playwright image tag equals the installed `@playwright/test`), dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, coverage |
+| `npm run check:fast` | Push gate (~8 s): typecheck, unit tests, oxlint, stylelint, htmlhint, file names, parse safety, file sizes, test presence, scenario checks |
+| `npm run check` | Full gate, in parallel: typecheck, all linters, knip, file names, lockfile (also: CI's Playwright image tag equals the installed `@playwright/test`), dependency rules (src, tools, workers, scripts, with a known-violations baseline), parse safety, file sizes, test presence, scenario checks with unused steps, coverage |
 | `npm run contracts:generate` | Write `docs/contracts` (JSON Schemas, `constants.json`, route vectors) from `src/contracts` and the route code; commit the result (ADR-051) |
 | `npm run test:e2e` | Playwright-BDD scenarios + Playwright specs on the dev server; `E2E_PREVIEW=1` tests a `--mode e2e` build in `vite preview` (CI does) |
 | `npm run test:e2e:pwa` | Service worker tests against a preview build (`playwright.pwa.config.ts`) |
@@ -56,7 +57,9 @@ the app reads `public/data.json` instead of `dataUrl` (`npm run fetch-data` down
 | `npx tsx scripts/generate-item-textures.ts [version]` | Write `public/item-textures.json` from Mojang's client jar (downloaded once into `node_modules/.cache`); run it when the server moves to another Minecraft version (ADR-057) |
 
 - Worktrees side by side: `PORT=5199 npm run test:e2e` starts its own server (Playwright otherwise
-  reuses whatever runs on 5173, maybe another checkout; preview mode never reuses one).
+  reuses whatever runs on 5173, maybe another checkout; preview mode never reuses one). Within one
+  checkout Vite allows a single dev server ("Found another Vite dev process"): set `PORT` to the
+  port it names, so Playwright reuses it, rather than `--bypass-lock`.
 - Windows: a `--grep` containing `|` runs as `node node_modules/@playwright/test/cli.js test …`;
   PowerShell 5.1's `curl.exe -H "If-None-Match: $etag"` drops the tag's quotes: escape them as `\"`,
   check with `curl -v` (ADR-040). Where Smart App Control blocks `tsgolint.exe` or oxc-parser's
@@ -72,7 +75,7 @@ Feedback tiers (ADR-025):
 | When | Runs |
 |------|------|
 | pre-commit (lint-staged) | oxlint `--fix`, cached ESLint `--fix`, stylelint, htmlhint on staged files; `vitest related` for staged src/tools/workers files |
-| pre-push | `npm run check:fast` (includes `lint:size` and `lint:tests`) |
+| pre-push | `npm run check:fast` (includes `lint:size`, `lint:tests` and `lint:scenarios`) |
 | CI, and **before you finish a change** | `npm run check`, plus `npm run test:e2e` when UI behaviour changed (`test:e2e:pwa` for service worker changes) |
 
 Do not bypass the hooks with `--no-verify`; fix the failure.
@@ -82,13 +85,15 @@ Do not bypass the hooks with `--no-verify`; fix the failure.
 Workflow: `.github/skills/new-feature/SKILL.md`.
 
 - [ ] Pure logic in pure modules, each with a unit test next to it.
-- [ ] At least one scenario each for the happy path, an error, touch and keyboard.
+- [ ] At least one scenario each for the happy path, an error, touch and keyboard, tagged `@error`,
+      `@touch` (which runs it on an emulated touch screen) and `@keyboard` (`npm run lint:scenarios`);
+      a feature with no such aspect says so: `@no-touch` on the feature, with `# @no-touch: <reason>`.
 - [ ] A help entry for anything the user sees (column, symbol, row action, search syntax, shortcut).
 - [ ] An ADR when the pattern is new; architecture and glossary updated.
 - [ ] A contract change in both repositories: `npm run contracts:generate` here; on `main` the
       mod's copies and `contract.ref` come as a PR from `mod-contract.yml`, the port by hand
       (`.github/skills/contract-change/SKILL.md`).
-- [ ] Ratchets never grow (size, test presence, dependency baselines; bundle budgets only with a
+- [ ] Ratchets never grow (size, test presence, scenario tags, dependency baselines; bundle budgets only with a
       reason in the commit).
 - [ ] `npm run check` green, plus the E2E tests of what changed.
 
@@ -142,7 +147,7 @@ src/
 └── telemetry/           Error buffer (initial), pure consent/batch/vitals-queue, lazy session/rum
 tools/chatlog/           Offline chat log parser (CLI)
 workers/                 Cloudflare Workers shops, players, history (D1 migrations), telemetry, sync (Durable Objects); each with wrangler.toml; workers/shared: HTTP helpers and route table (ADR-055)
-scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), item textures (generate-item-textures.ts, item-textures/: the jar's item models, ADR-057), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
+scripts/                 Node scripts: fetch-data, history snapshot job, pipeline/ (pipeline settings from public/), item textures (generate-item-textures.ts, item-textures/: the jar's item models, ADR-057), telemetry report, usage report (usage-report.ts, usage-report/), contract generation (generate-contract-schemas.ts, contracts/), the contract's copy to the game mod (copy-contract.ts, contracts/contract-copies.ts; ADR-056), map art rollback (unpublish-map-art.ts), ratchets (check-size-baseline, check-test-presence, test-convention.ts, check-scenarios with scenario-checks.ts: honest steps and the scenario tags), run-oxlint, PWA Vite plugin, checks (check-playwright-image: CI's Playwright image tag)
 styles.css               Entry stylesheet: declares the cascade layers and imports styles/*.css into them
 features/                Gherkin scenarios; steps in features/steps/*.steps.ts, shared helpers in features/steps/helpers/
 tests/                   Playwright specs (*.spec.ts) and shared helpers (tests/helpers/)
@@ -201,7 +206,7 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   `app/scroll-memory.ts` gives every entry an id and its scroll place, and the views put the place
   back on Back and Forward (ADR-058 §4). Never scroll on `popstate` yourself, and keep a step the
   player takes as one entry (`urlSync.joinTopEntry`, `startStep`); `features/back.feature` walks
-  the routes. A modal the player opens to look at something (the modal map, the Map Art viewer)
+  the routes. A modal the player opens to look at something (the Map Art viewer)
   is a history entry through `createModalHistory()` (`app/modal-history.ts`, ADR-063): its ✕,
   Escape and backdrop call its `dismiss`, never `dialog.close()`; opened with a step that made
   its entry, it joins that entry. Give the focus back with `giveFocusBack()`
@@ -403,6 +408,16 @@ docs/                    architecture.md, glossary.md, sync-protocol.md (+ examp
   changes in an animation frame settles a frame late: poll layout.
 - `@wip` scenarios describe behaviour not built yet, each with a comment why; bddgen leaves them out
   like `@skip`.
+- A scenario says only what its steps check (`npm run lint:scenarios`): a step uses every value its
+  sentence gives (the numbers, names and coordinates; never a `_`-prefixed parameter, a fixed shop
+  behind "a shop at (x, z)" or a placeholder name swapped for whatever row comes first), a `Then`
+  asserts the value it names (not only that something is visible), and a `Given` that describes the
+  fixture checks it. Fixtures are chosen so the scenario fails without the behaviour (two orders
+  that differ, an excluded offer that would otherwise win). A scenario rewritten with a feature
+  keeps its coverage: an unused step (`lint:scenarios:unused`) is what a deleted one left behind,
+  and the comments, feature intro and ADR change with it.
+- Escape closes a modal or a menu, never a view (ADR-058): scenarios of a view press Escape only
+  to check it stays.
 - Mutation testing (Stryker) runs weekly (full) and, incrementally, on PRs touching pure modules
   (`stryker.config.mjs`; a new pure module that deserves it goes in its `mutate` list and the
   workflow's `paths`, ADR-056).
@@ -470,4 +485,5 @@ the nav map state (`src/test-globals.d.ts`).
     056 faster CI (E2E container, incremental mutation testing) and the contract PR to the mod,
     063 modals that are history entries and the focus given back,
     067 state kept for what it is about (keyed by its owner) and loads that recover (fail, retry),
-    068 the device list pushed to the account's devices (`devices`) and pairing codes that end
+    068 the device list pushed to the account's devices (`devices`) and pairing codes that end,
+    071 scenarios that check what they say (honest steps, Definition of done tags, no unused steps)

@@ -32,6 +32,8 @@ export interface ActionSuggestion {
     readonly disabled?: boolean;
     /** Picked in place from a menu: it stays open, like a filter row */
     readonly keepOpen?: boolean;
+    /** A match of the typed text (a shop named by it), like an item name: ↓ from the field goes to it, not into the results */
+    readonly completes?: boolean;
     readonly accept: () => void;
 }
 

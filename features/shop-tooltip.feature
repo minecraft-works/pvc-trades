@@ -1,3 +1,7 @@
+# @no-touch: the list opens and hides by itself as the player walks in the game; nothing in it is tapped or dragged
+# @no-keyboard: the list takes no focus and no key: it is read, not used
+# @no-error: its only input is the player's position, whose failures are live-navigation's "While the map server does not answer the last position holds…" and "Player not found shows error message"
+@no-touch @no-keyboard @no-error
 Feature: Shop Tooltip
   As a player arriving at a shop
   I want to see what I need to buy there

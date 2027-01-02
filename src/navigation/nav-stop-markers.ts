@@ -1,6 +1,6 @@
 /**
  * The route's stops on the navigation map: one marker per stop, numbered in
- * route order (a check when collected), kept by the stop's key. Redrawing
+ * route order (a check when collected, marked when sold out), kept by the stop's key. Redrawing
  * the route (the order changed as the player walked, a stop collected)
  * updates the markers in place: a marker's element, its open tooltip and its
  * keyboard focus stay; only stops that left the route are removed (ADR-065).
@@ -30,6 +30,8 @@ export interface StopMarker {
     /** The stop as last drawn: its tooltip and clicks use it */
     stop: RouteStop;
     isCompleted: boolean;
+    /** Its shop has none of the item left to sell */
+    soldOut: boolean;
     /** What its icon shows, to tell whether it must be drawn again */
     look: string;
 }
@@ -44,12 +46,16 @@ export interface DrawStopsOptions {
     readonly viewWorld: string;
     /** A stop's marker was clicked, or Enter pressed on it */
     readonly onClick: (stop: RouteStop) => void;
+    /** Whether a stop's shop has none of its item left to sell (cart/stop-availability.ts) */
+    readonly isSoldOut: (stop: RouteStop) => boolean;
 }
 
 /** How a stop's icon looks */
 interface StopLook {
     readonly stop: RouteStop;
     readonly isCompleted: boolean;
+    /** Its shop has none of the item left to sell */
+    readonly soldOut: boolean;
     /** Number shown on the marker */
     readonly displayIndex: number;
     /** Whether the map shows the nether */
@@ -85,8 +91,9 @@ function createStopIcon(look: StopLook): L.DivIcon {
     const netherClass = stop.isNether ? ' nav-route-marker--nether' : '';
     const crossWorldClass = stop.isNether === viewIsNether ? '' : ' nav-route-marker--cross-world';
     const completedClass = isCompleted ? ' nav-route-marker--completed' : '';
+    const soldOutClass = look.soldOut && !isCompleted ? ' nav-route-marker--sold-out' : '';
     return leaflet().divIcon({
-        className: `nav-route-marker${netherClass}${crossWorldClass}${completedClass}`,
+        className: `nav-route-marker${netherClass}${crossWorldClass}${completedClass}${soldOutClass}`,
         html: buildMarkerContent(isCompleted, displayIndex, stop.isNether),
         iconSize: [STOP_MARKER_SIZE, STOP_MARKER_SIZE],
         iconAnchor: [STOP_MARKER_SIZE / 2, STOP_MARKER_SIZE / 2],
@@ -99,7 +106,7 @@ function createStopIcon(look: StopLook): L.DivIcon {
  * @returns Its signature
  */
 function lookSignature(look: StopLook): string {
-    return [look.isCompleted, look.displayIndex, look.stop.isNether, look.viewIsNether].join('|');
+    return [look.isCompleted, look.soldOut, look.displayIndex, look.stop.isNether, look.viewIsNether].join('|');
 }
 
 /**
@@ -112,8 +119,8 @@ function lookSignature(look: StopLook): string {
  */
 function addStopMarker(map: L.Map, latLng: L.LatLngTuple, look: StopLook, onClick: (stop: RouteStop) => void): StopMarker {
     const marker = leaflet().marker(latLng, { icon: createStopIcon(look) });
-    const entry: StopMarker = { marker, stop: look.stop, isCompleted: look.isCompleted, look: lookSignature(look) };
-    marker.bindTooltip(() => renderToElement(html`${buildStopTooltip(entry.stop, entry.isCompleted)}`), { permanent: false, direction: 'top', offset: [0, -STOP_MARKER_SIZE / 2] });
+    const entry: StopMarker = { marker, stop: look.stop, isCompleted: look.isCompleted, soldOut: look.soldOut, look: lookSignature(look) };
+    marker.bindTooltip(() => renderToElement(html`${buildStopTooltip(entry.stop, entry.isCompleted, entry.soldOut)}`), { permanent: false, direction: 'top', offset: [0, -STOP_MARKER_SIZE / 2] });
     marker.on('click', () => { onClick(entry.stop); });
     // A stop's marker is focusable: Enter toggles it as a click does (Leaflet only opens popups on it)
     marker.on('keypress', (event: L.LeafletKeyboardEvent) => {
@@ -133,6 +140,7 @@ function addStopMarker(map: L.Map, latLng: L.LatLngTuple, look: StopLook, onClic
 function updateStopMarker(entry: StopMarker, latLng: L.LatLngTuple, look: StopLook): void {
     entry.stop = look.stop;
     entry.isCompleted = look.isCompleted;
+    entry.soldOut = look.soldOut;
     if (!entry.marker.getLatLng().equals(latLng)) { entry.marker.setLatLng(latLng); }
     const signature = lookSignature(look);
     if (signature === entry.look) { return; }
@@ -166,7 +174,7 @@ export function syncStopMarkers(map: L.Map, markers: Map<string, StopMarker>, st
             routePoints.push([lat, lng]);
             incompleteIndex++;
         }
-        const look = { stop, isCompleted, viewIsNether, displayIndex: isCompleted ? 0 : incompleteIndex };
+        const look = { stop, isCompleted, viewIsNether, soldOut: options.isSoldOut(stop), displayIndex: isCompleted ? 0 : incompleteIndex };
         const entry = markers.get(key);
         if (entry) {
             updateStopMarker(entry, [lat, lng], look);

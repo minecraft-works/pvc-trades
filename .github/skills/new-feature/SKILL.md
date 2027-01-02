@@ -64,7 +64,13 @@ At least one scenario each for:
 | Keyboard | The feature is reachable and usable without a mouse (Tab, Enter, Esc, arrow keys) |
 
 Write them in `features/*.feature` with steps in `features/steps/` (the
-`scenario-writing` skill lists the fixtures and helpers). Run only them:
+`scenario-writing` skill lists the fixtures and helpers, and "Steps that
+check what they say"). Tag them `@error`, `@touch` (which emulates the
+touch screen) and `@keyboard`: `npm run lint:scenarios` fails a new feature
+file without one of each. A feature that changes an existing one keeps its
+scenarios' coverage: rewrite them, don't drop them
+(`npm run lint:scenarios:unused` lists the steps a deleted scenario left).
+Run only them:
 `npx bddgen; node node_modules/@playwright/test/cli.js test --project=chromium --grep "<feature>"`.
 
 ## 5. Help entry

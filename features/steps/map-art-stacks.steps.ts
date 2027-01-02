@@ -12,8 +12,11 @@ import { syncRequests } from './helpers/map-art-sync';
 /** The map marker colour (styles/base.css `--color-map-marker`): how a difference is marked */
 const MARKER = [0x4F, 0xC3, 0xF7];
 
-Given('players sent {string} and two near copies of it, and three pictures of water', async ({ page }, _name: string) => {
-    await mockMapArt(page, [], [...SUNSET_AND_COPIES, ...WATER_AND_FIRE.filter(({ name }) => name.startsWith('Water'))]);
+Given('players sent {string} and two near copies of it, and three pictures of water', async ({ page }, name: string) => {
+    // The original is the one picture of SUNSET_AND_COPIES that is no copy
+    expect(SUNSET_AND_COPIES.map(copy => copy.name), 'the original and its near copies').toContain(name);
+    expect(SUNSET_AND_COPIES, 'an original and two near copies').toHaveLength(3);
+    await mockMapArt(page, [], [...SUNSET_AND_COPIES, ...WATER_AND_FIRE.filter(({ name: picture }) => picture.startsWith('Water'))]);
 });
 
 Then('{string} shows as a stack of {int}, and its copies have no photo of their own', async ({ page }, name: string, size: number) => {

@@ -25,7 +25,7 @@ Feature: Trade row context menu
     And I choose "Copy advertisement" from the context menu
     Then the clipboard should hold an advertisement listing 1 trade
 
-  @context-menu @copy @keyboard
+  @context-menu @copy @keyboard @error
   Scenario: Coordinates the browser won't copy show selected, to copy by hand
     Given the browser refuses to copy
     When I right-click the first trade
@@ -36,7 +36,7 @@ Feature: Trade row context menu
     Then the copy dialog should be closed
     And the first trade should have the focus
 
-  @context-menu @copy
+  @context-menu @copy @touch @error
   Scenario: On a touch screen too, what the browser won't copy shows selected
     Given the browser refuses to copy
     When I long-press the first trade
@@ -49,7 +49,7 @@ Feature: Trade row context menu
     Then 1 trade should be selected
     When I Shift+click the third trade
     Then 3 trades should be selected
-    And the map dialog should be closed
+    And the Map view should be closed
 
   @context-menu @selection
   Scenario: Advertise several selected trades at once
@@ -71,29 +71,29 @@ Feature: Trade row context menu
     When I press "Escape"
     Then 0 trades should be selected
 
-  @context-menu
+  @context-menu @touch
   Scenario: A long press on a trade opens the context menu instead of the map
     When I long-press the first trade
     Then the context menu should be visible
-    And the map dialog should be closed
+    And the Map view should be closed
 
-  @context-menu
+  @context-menu @touch
   Scenario: Tapping another trade only closes the context menu
     When I long-press the first trade
     And I tap the third trade
     Then the context menu should be closed
-    And the map dialog should be closed
+    And the Map view should be closed
 
   @context-menu
   Scenario: Clicking another trade only closes the context menu
     When I right-click the first trade
     And I click the third trade
     Then the context menu should be closed
-    And the map dialog should be closed
+    And the Map view should be closed
     When I click the third trade
     Then the map dialog should be visible
 
-  @context-menu
+  @context-menu @keyboard
   Scenario: Escape closes the context menu without copying
     When I right-click the first trade
     And I press "Escape"

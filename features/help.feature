@@ -39,7 +39,7 @@ Feature: Help and legend
     Then the help should explain "Ctrl+Shift+X" with "Swap Buying, Paying"
     And the help should explain "Shift+F10" with "Row menu"
 
-  @help
+  @help @keyboard
   Scenario: The arrow keys move between the tabs, and the help opens again on the last one
     When I open the help from the keyboard
     # Back from the body: the ✕, then the tabs, in the header's order
@@ -61,7 +61,7 @@ Feature: Help and legend
     Then the "Keys" help tab should be selected
     And the help's content should be focused
 
-  @help
+  @help @keyboard
   Scenario: The help takes the focus and Escape gives it back to its button
     When I open the help from the keyboard
     Then the help's content should be focused
@@ -69,7 +69,7 @@ Feature: Help and legend
     Then the help dialog should be closed
     And the help button should be focused
 
-  @help
+  @help @keyboard
   Scenario: The "?" key opens the help, except while typing in a field
     When I press "?" on the first trade row
     Then the help dialog should be open
@@ -79,11 +79,22 @@ Feature: Help and legend
     Then the want field should contain "?"
     And the help dialog should be closed
 
+  # ADR-021: the help's code loads on demand; a failed load is told and tried again at the next use
+  @help @error
+  Scenario: A help whose code fails to load is told, and opens on the next try
+    Given the code of "the help" fails to load
+    When I try to open the help
+    Then I should see the message "Couldn't load the help. Check your connection and try again."
+    And the help dialog should be closed
+    When the connection is back
+    And I open the help
+    Then the help dialog should have the heading "Help"
+
   @help
   Scenario: The column headers explain themselves
     Then every column header should have a tooltip
 
-  @help
+  @help @touch
   Scenario: Tapping a row tells more, and tapping it again hides it
     When I open the help
     And I view the dialog on a phone 390 pixels wide
@@ -103,7 +114,7 @@ Feature: Help and legend
     Then the "vs. usual price" help row should tell more
     And the "vs. usual price" help row's explanation should not say "Hover"
 
-  @help @layout
+  @help @layout @touch
   Scenario Outline: On a phone the <tab> tab reads as a legend: captions on the left, samples on the right
     When I open the help
     And I view the dialog on a phone 390 pixels wide

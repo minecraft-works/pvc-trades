@@ -6,7 +6,7 @@ Feature: Cart and watchlist menus
   Background:
     Given the app is loaded with mock shop data
 
-  @header-menu
+  @header-menu @touch
   Scenario: A long press on the cart button opens its menu instead of the cart
     Given I add a trade to the cart
     When I long-press the cart button
@@ -74,7 +74,7 @@ Feature: Cart and watchlist menus
     And I click the favorites filter button
     Then I should see all trades
 
-  @header-menu @share @copy
+  @header-menu @share @copy @keyboard @error
   Scenario: A watchlist link the browser won't copy shows selected, to copy by hand
     Given the browser refuses to copy
     And I have "Diamond" in my favorites
@@ -84,7 +84,7 @@ Feature: Cart and watchlist menus
     When I press "Escape"
     Then the copy dialog should be closed
 
-  @header-menu @share
+  @header-menu @share @error
   Scenario: An invalid watchlist link only shows a message
     When I open a watchlist link with the text "%E0%A4%A"
     Then I should see the message "This watchlist link is invalid or too long"

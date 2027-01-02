@@ -110,11 +110,12 @@ Given('I am navigating with {int} shops in my route', async ({ page }, shopCount
     await startNavigation(page);
 });
 
-Given('I am navigating with {int} shop remaining', async ({ page }, _count: number) => {
+Given('I am navigating with {int} shop remaining', async ({ page }, count: number) => {
     await resetCartAndProgress(page);
     // The Overworld Shop at (100, 200): gives Emerald for Diamond
     await page.locator('.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]').click();
     await startNavigation(page);
+    await expect.poll(() => page.evaluate(() => globalThis.__navCurrentRoute?.length ?? 0), { message: 'open stops' }).toBe(count);
 });
 
 When('I auto-complete the first shop', async ({ page, playerMock }) => {
@@ -198,12 +199,13 @@ Then('the Cart tab no longer lists it', async ({ page }) => {
 // Route recalculation
 // ============================================================================
 
-// eslint-disable-next-line no-empty-pattern
-Given(String.raw`the route is optimized from \({int}, {int})`, async ({}, _x: number, _z: number) => {
-    // The route is optimised from the player's position when navigation starts
+Given(String.raw`the route is optimized from \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    await expect.poll(() => routeStartsNearest(page, x, z), { message: `route starts at the stop nearest to (${x}, ${z})` }).toBe(true);
 });
 
-When(String.raw`player moves more than {int} blocks to \({int}, {int})`, async ({ page, playerMock }, _distance: number, x: number, z: number) => {
+When(String.raw`player moves more than {int} blocks to \({int}, {int})`, async ({ page, playerMock }, distance: number, x: number, z: number) => {
+    const from = playerMock.state.position;
+    expect(Math.hypot(x - from.x, z - from.z), 'the move is long enough').toBeGreaterThan(distance);
     playerMock.setPosition(x, z);
     await stepClockUntilPosition(page, { x, z });
 });

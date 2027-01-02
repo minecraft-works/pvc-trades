@@ -337,11 +337,11 @@ When('I tap the left side of the price chart', async ({ page }) => {
     });
 });
 
-Then('the price chart shows a sampled median of {string}', async ({ page }, median: string) => {
+Then('the price chart shows a sampled market price of {string}', async ({ page }, price: string) => {
     const slot = page.locator(HISTORY_SLOT);
     await expect(slot.locator('.sparkline-crosshair')).toBeVisible();
     await expect(slot.locator('.sparkline-dot')).toBeVisible();
-    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toContainText(`Market ${median}`);
+    await expect(slot.locator('.trade-detail-history-range.is-sampling')).toContainText(`Market ${price}`);
 });
 
 Then('the price chart shows the summary range again', async ({ page }) => {

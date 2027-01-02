@@ -2,11 +2,13 @@
  * Live navigation step definitions: starting navigation, follow mode,
  * player tracking and the live distance display.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
+import { MULTI_WORLD_SHOP_DATA } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { refreshShopDataWith } from './helpers/dynamic-data';
 import { addTradeToCart, clearCart, openNavigateTab, startNavigation, waitForPlayerPolls, waitForPlayerPosition } from './helpers/navigation';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
@@ -81,18 +83,37 @@ Given('I am navigating as {string} in the overworld', async ({ page, playerMock 
     await startNavigation(page, playerName);
 });
 
-Given('the next shop is in the nether', async () => {
-    // Set up by the previous step: the cart only holds the nether shop
+/**
+ * The navigation's next open stop, once its map has drawn the route
+ * @param page - Page
+ * @returns Its place, or undefined before the route is drawn
+ */
+async function nextStop(page: Page): Promise<{ x: number; y: number; z: number; world: string } | undefined> {
+    return page.evaluate(() => {
+        const stop = globalThis.__navCurrentRoute?.[0];
+        return stop ? { x: stop.x, y: stop.y, z: stop.z, world: stop.world } : undefined;
+    });
+}
+
+Given('the next shop is in the nether', async ({ page }) => {
+    await expect.poll(async () => {
+        const stop = await nextStop(page);
+        return stop?.world;
+    }, { message: 'world of the next stop' }).toMatch(/nether/u);
 });
 
-// eslint-disable-next-line no-empty-pattern
-Given(String.raw`the next shop is at \({int}, {int})`, async ({}, _x: number, _z: number) => {
-    // Documents the mock data: the Overworld Shop is at (100, 200)
+Given(String.raw`the next shop is at \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    await expect.poll(async () => {
+        const stop = await nextStop(page);
+        return stop && { x: stop.x, z: stop.z };
+    }, { message: 'place of the next stop' }).toEqual({ x, z });
 });
 
-// eslint-disable-next-line no-empty-pattern
-Given(String.raw`the next shop is at \({int}, {int}, {int})`, async ({}, _x: number, _y: number, _z: number) => {
-    // Documents the mock data: the Overworld Shop is at (100, 64, 200)
+Given(String.raw`the next shop is at \({int}, {int}, {int})`, async ({ page }, x: number, y: number, z: number) => {
+    await expect.poll(async () => {
+        const stop = await nextStop(page);
+        return stop && { x: stop.x, y: stop.y, z: stop.z };
+    }, { message: 'place of the next stop' }).toEqual({ x, y, z });
 });
 
 Given('the mode is manual', async ({ page }) => {
@@ -201,7 +222,7 @@ Then('the distance display should show a fire indicator for nether', async ({ pa
     await expect(page.locator(SELECTOR_DISTANCE).first()).toContainText('🔥');
 });
 
-Then(String.raw`the first stop on the nav map should be the {word} shop at \({int}, {int})`, async ({ page }, _which: string, expectedX: number, expectedZ: number) => {
+Then(String.raw`the first stop on the nav map should be the near/far shop at \({int}, {int})`, async ({ page }, expectedX: number, expectedZ: number) => {
     // The nav map draws its stops in the optimised route order, not cart insertion order
     await expect.poll(() => page.evaluate(() => {
         const stop = globalThis.__navCurrentWorldRoute?.[0];
@@ -212,4 +233,86 @@ Then(String.raw`the first stop on the nav map should be the {word} shop at \({in
 Then('the cart\'s Route tab, opened while navigating, lists {string} first', async ({ page }, item: string) => {
     await openNavigateTab(page);
     await expect(page.locator('#nav-timeline .timeline-stop .stop-text').first()).toContainText(item);
+});
+
+// ============================================================================
+// A shop data refresh while navigating
+// ============================================================================
+
+/** Slots of a double chest, the largest container a shop can use (ADR-038) */
+const CHEST_SLOTS = 54;
+/** Items of a stack (the shops changed here sell stackable items) */
+const FULL_STACK = 64;
+
+/** A trade of the Background's shop data, as far as the changes here need it */
+interface DataRecipe { readonly stock: number; readonly resultItem: { readonly amount: number } }
+
+/**
+ * Serve the Background's shop data again with one shop changed, and refresh
+ * @param page - Page
+ * @param place - The shop's x and z
+ * @param place.x - Its x
+ * @param place.z - Its z
+ * @param change - What changes in the shop's trades: their new list
+ */
+async function refreshWithShopAt(page: Page, place: { x: number; z: number }, change: <R extends DataRecipe>(recipes: readonly R[]) => R[]): Promise<void> {
+    const data = structuredClone(MULTI_WORLD_SHOP_DATA);
+    const shop = data.data.find(candidate => {
+        const [x, , z] = candidate.location.split(',').map(Number);
+        return x === place.x && z === place.z;
+    });
+    if (!shop) { throw new Error(`No shop at (${place.x}, ${place.z}) in the shop data`); }
+    shop.recipes = change(shop.recipes);
+    await refreshShopDataWith(page, data);
+}
+
+When(String.raw`a shop data refresh drops the trades of the shop at \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    await refreshWithShopAt(page, { x, z }, () => []);
+});
+
+When(String.raw`a shop data refresh leaves the shop at \({int}, {int}) sold out`, async ({ page }, x: number, z: number) => {
+    await refreshWithShopAt(page, { x, z }, recipes => recipes.map(recipe => ({ ...recipe, stock: 0 })));
+});
+
+When(String.raw`a shop data refresh leaves the shop at \({int}, {int}) with a full chest`, async ({ page }, x: number, z: number) => {
+    // What it sells fills every slot: no room for the payment
+    await refreshWithShopAt(page, { x, z }, recipes => recipes.map(recipe => ({ ...recipe, stock: Math.ceil(CHEST_SLOTS * FULL_STACK / recipe.resultItem.amount) })));
+});
+
+Then(String.raw`the stop at \({int}, {int}) is marked sold out on the route and on the map`, async ({ page }, x: number, z: number) => {
+    // On the map: its marker, and its tooltip says so
+    const marker = page.locator('.nav-route-marker--sold-out');
+    await expect(marker).toHaveCount(1);
+    // It may lie outside the map's view: Leaflet opens the tooltip on the event all the same
+    await marker.dispatchEvent('mouseover');
+    await expect(page.locator('.leaflet-tooltip')).toContainText('(sold out)');
+    // In the cart's Route tab: that stop, and only it
+    await openNavigateTab(page);
+    const stop = page.locator('#nav-timeline .timeline-stop--sold-out');
+    await expect(stop).toHaveCount(1);
+    await expect(stop.locator('.stop-sold-out')).toHaveText('Sold out');
+    await expect(stop).toContainText(`${String(x)}, ${String(z)}`);
+});
+
+/**
+ * The trade rows of the shop at a place
+ * @param page - Page
+ * @param x - Its x
+ * @param z - Its z
+ * @returns The rows
+ */
+function shopRows(page: Page, x: number, z: number): Locator {
+    return page.locator(`${SELECTOR_TRADE_ROW}[data-x="${x}"][data-z="${z}"]`);
+}
+
+Then(String.raw`the trades no longer list the shop at \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    // The search leaves sold-out trades out
+    await expect(page.locator(SELECTOR_TRADE_ROW).first()).toBeVisible();
+    await expect(shopRows(page, x, z)).toHaveCount(0);
+});
+
+Then(String.raw`the trades list the shop at \({int}, {int}) with a full chest`, async ({ page }, x: number, z: number) => {
+    const row = shopRows(page, x, z);
+    await expect(row).toHaveClass(/\bchest-full\b/u);
+    await expect(row.locator('.col.stock')).toHaveAttribute('data-full', '');
 });

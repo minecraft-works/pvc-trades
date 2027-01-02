@@ -76,6 +76,21 @@ Feature: Navigating with the position my game reports
     When the game closes without saying goodbye
     Then the player marker should move to (0, 0)
 
+  # The sync server out of this browser's reach (the Worker down, the game still in it): the game's
+  # positions stop arriving, so after 15 seconds the map server takes over; once the browser is
+  # back, the game's position wins again
+  @game-position @source @error
+  Scenario: When this browser loses the sync server, the map server takes over, and the game again once it is back
+    Given I am navigating as "TestPlayer" with the game reporting me at (100, 200)
+    And the map server shows me in the overworld at (0, 0)
+    When this browser loses its connection to the sync server
+    And 15 seconds pass
+    Then the player marker should move to (0, 0)
+    And the navigation should say my position comes from the map server
+    When this browser's connection to the sync server is back
+    And the game reports me in the overworld at (100, 200)
+    Then the player marker should move to (100, 200)
+    And the navigation should say my position comes from the game
   # The Dist column measures from me while Nearby does (ADR-043)
   @game-position @source
   Scenario: The navigation and the Dist column say whether my position comes from the game
@@ -243,6 +258,17 @@ Feature: Navigating with the position my game reports
     Then that shop should be highlighted on the navigation map
     And its tooltip should list that shop's trades
 
+  # On a phone nothing hovers: the look tooltip stays open by itself, and a tap on the map beside it leaves it
+  @game-position @look @touch
+  Scenario: On a phone the shop I look at in the game shows its trades without a touch, whole on the screen
+    Given the screen is a phone's, 390 pixels wide
+    And I am navigating as "TestPlayer" with the game reporting me at (100, 190)
+    When the game reports that I look at the shop at (100, 64, 200)
+    Then that shop should be highlighted on the navigation map
+    And its tooltip should list that shop's trades
+    And its tooltip should be whole on the screen
+    When I tap the navigation map away from the shop
+    Then its tooltip should list that shop's trades
   @game-position @look
   Scenario: Looking away clears the highlight
     Given I am navigating as "TestPlayer" with the game reporting me at (100, 190)

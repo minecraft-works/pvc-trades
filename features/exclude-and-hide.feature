@@ -59,3 +59,34 @@ Feature: Leave out terms, categories, shops and owners
     When I choose "Hidden shops" in the hint
     And I choose "Farm Stand by PlayerOne" in the menu
     Then 1 trade should be displayed
+
+  # Storage an older page or a broken write left: the entry it can read still hides its owner
+  @search @hide @error
+  Scenario: Hidden shops saved broken are skipped, and the one that can be read stays hidden
+    When the hidden shops are saved as '[{"owner":"PlayerOne"},42,{"place":7},"junk"]'
+    And I reload the page
+    Then 4 trades should be displayed
+    And no trade should sell "Wheat"
+
+  @search @hide @touch
+  Scenario: On a touch screen an owner is hidden from the row's long-press menu, and Undo is a tap
+    When I long-press the "Wheat" trade
+    And I tap "Hide all shops of PlayerOne" in the row menu
+    Then 4 trades should be displayed
+    And I should see the message "Hidden: all shops of PlayerOne"
+    When I tap "Undo" in the message
+    Then 5 trades should be displayed
+
+  @search @exclude @keyboard
+  Scenario: A category is excluded with the arrows and Enter, and Backspace takes it back
+    When I open the Buying menu with the keyboard
+    And I arrow down to "Exclude categories" in the Buying menu
+    And I press "ArrowRight"
+    And I arrow down to "Food" in the Buying menu
+    And I press "Enter"
+    Then the Buying menu should be closed
+    And the "not Food" pill should be shown
+    And 4 trades should be displayed
+    And no trade should sell "Carrot"
+    When I press "Backspace"
+    Then 5 trades should be displayed

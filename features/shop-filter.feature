@@ -40,7 +40,7 @@ Feature: Shop and owner filter
     Then the map should show the shop "Enchanted Items Shop" by "EnchantOwner"
     When I right-click the selected shop on the map
     And I click the map's "All 2 trades" button
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the shop filter should show "Enchanted Items Shop"
     And 2 trades should be displayed
 
@@ -61,3 +61,39 @@ Feature: Shop and owner filter
     And I click the map's "1 trade" button
     Then the shop filter should show "Diamond Dealer"
     And 1 trade should be displayed
+
+  # A link kept from a shop that was taken down since
+  @shops @search @error
+  Scenario: A link to a shop that is gone finds nothing, and removing its filter lists every shop
+    Given a link to "?owner=GoneOwner&shop=Gone+Shop" is opened with mock shop data
+    Then the shop filter should show "Gone Shop"
+    And I should see "No trades found" message
+    When I remove the shop filter
+    Then the shop filter should be hidden
+    And more than 1 trade should be displayed
+
+  @shops @search @touch
+  Scenario: On a touch screen a shop is picked from the Buying menu with taps
+    Given the app is loaded with mock shop data
+    When I tap the Buying field
+    And I tap "Shops & owners" in the Buying menu
+    And I tap "Diamond Dealer" in the Buying menu
+    Then the Buying menu should be closed
+    And the shop filter should show "Diamond Dealer"
+    And 1 trade should be displayed
+
+  # ↓ goes to the shops the text names, as to item names; with nothing to complete it goes to the results (ADR-023)
+  @shops @search @keyboard
+  Scenario: A shop suggestion is chosen with the arrows and Enter, and Backspace removes it
+    Given the app is loaded with mock shop data
+    When I type "dealer" in the want field
+    And the want field's suggestions should be open
+    And I arrow down to "Diamond Dealer" in the Buying menu
+    And I press "Enter"
+    Then the shop filter should show "Diamond Dealer"
+    And the want field should contain ""
+    And the want field should be focused
+    And 1 trade should be displayed
+    When I press "Backspace"
+    Then the shop filter should be hidden
+    And more than 1 trade should be displayed

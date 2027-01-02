@@ -179,9 +179,11 @@ When('I stand still in the game for {int} seconds', async ({ page, syncServer },
     }
 });
 
-When('the game mod loses its connection', () => {
+When('the game mod loses its connection', ({ page }) => {
     // Its network is gone without a word: the server doesn't notice yet (no
-    // close reaches it), so nothing tells the page; the mod just stops reporting
+    // close reaches it), so nothing tells the page; the mod just stops reporting,
+    // and a later step that stands still in the game has nothing to repeat
+    lastReported.delete(page);
 });
 
 When('the game closes without saying goodbye', ({ syncServer }) => {

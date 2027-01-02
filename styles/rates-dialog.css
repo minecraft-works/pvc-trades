@@ -186,3 +186,10 @@
     color: var(--color-text-muted);
     font-size: 0.8rem;
 }
+
+.rate-history-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}

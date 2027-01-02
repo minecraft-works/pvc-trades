@@ -10,7 +10,8 @@ import { expect } from '@playwright/test';
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
 import { expectBoughtAt, linesAt, undoBought } from './helpers/bought';
-import { addTradeToCart, clearCart, stepClockUntilPosition } from './helpers/navigation';
+import { addTradeToCart, appliedPlayerPosition, clearCart, expectMarkerAt, stepClockUntilPosition } from './helpers/navigation';
+import { failUntilBack } from './helpers/outage';
 
 Given('time runs on a controllable clock', async ({ page }) => {
     // Before the app loads: its timers (polls, the arrival check) then run on Playwright's clock
@@ -42,9 +43,20 @@ When('I put that shop back with Undo', async ({ page }) => {
     await undoBought(page);
 });
 
+/**
+ * A request the map server leaves unanswered: the page's own time-out ends it
+ * @returns A promise that never settles
+ */
+const unanswered = (): Promise<void> => new Promise<void>(() => undefined);
+
 When('the map server stops sending positions', async ({ page }) => {
-    // Registered last, so it wins over the player mock
-    await page.route(PLAYERS_ROUTE_PATTERN, route => route.abort());
+    // Silence, as the stream is while nobody moves: no poll is answered, each ends at its time-out
+    await failUntilBack(page, PLAYERS_ROUTE_PATTERN, unanswered);
+});
+
+When('the map server can\'t be reached', async ({ page }) => {
+    // Every poll fails at once: the feed then has no players, as when the player is offline
+    await failUntilBack(page, PLAYERS_ROUTE_PATTERN, route => route.abort('internetdisconnected'));
 });
 
 Then(String.raw`the shop at \({int}, {int}) is still in my cart`, async ({ page }, x: number, z: number) => {
@@ -54,4 +66,10 @@ Then(String.raw`the shop at \({int}, {int}) is still in my cart`, async ({ page 
 
 Then(String.raw`the shop at \({int}, {int}) is bought: off my cart`, async ({ page }, x: number, z: number) => {
     await expectBoughtAt(page, x, z);
+});
+
+Then(String.raw`the player marker stays at \({int}, {int})`, async ({ page }, x: number, z: number) => {
+    // The last position the navigation had: no newer one came
+    expect(await appliedPlayerPosition(page)).toMatchObject({ x, z });
+    await expectMarkerAt(page, { markerClass: 'nav-player-marker', x, z });
 });

@@ -195,6 +195,31 @@ function createTradeRowElement(
     return row;
 }
 
+/** Controls of a row that can have the focus, in their order */
+const ROW_CONTROLS = 'button, a[href]';
+
+/**
+ * Redraw the rows, keeping the keyboard focus on the trade it was on: new
+ * trades listed above it move that trade down, and the focus kept by place
+ * (ADR-066) would be left on whichever trade took its row, where Enter or +
+ * acts on a trade the player never chose. When the trade is no longer drawn,
+ * the focus stays where the place-based keeper put it.
+ * @param container - The rows' container
+ * @param redraw - Draws the rows again
+ */
+function keepFocusOnTrade(container: HTMLElement, redraw: () => void): void {
+    const active = document.activeElement;
+    const row = active instanceof HTMLElement && container.contains(active) ? active.closest<HTMLElement>(`.${CSS_CLASSES.TRADE_ROW}`) : undefined;
+    const key = row?.dataset['tradeKey'];
+    const control = row && active !== row ? [...row.querySelectorAll(ROW_CONTROLS)].findIndex(element => element === active) : -1;
+    redraw();
+    if (key === undefined) { return; }
+    const moved = [...container.querySelectorAll<HTMLElement>(`.${CSS_CLASSES.TRADE_ROW}`)].find(candidate => candidate.dataset['tradeKey'] === key);
+    if (!moved || moved.contains(document.activeElement)) { return; }
+    const target = control === -1 ? moved : moved.querySelectorAll<HTMLElement>(ROW_CONTROLS)[control] ?? moved;
+    target.focus({ preventScroll: true });
+}
+
 /**
  * Create a trade renderer handler with injected dependencies.
  *
@@ -271,7 +296,8 @@ export function createTradeRendererHandler(deps: TradeRendererDeps): TradeRender
             container.replaceChildren();
             virtualList = createVirtualList(container, result => createTradeRowElement(result, deps, view, selection.has, bindMenu));
         }
-        virtualList.setItems(results);
+        const list = virtualList;
+        keepFocusOnTrade(container, () => { list.setItems(results); });
     }
 
     return {

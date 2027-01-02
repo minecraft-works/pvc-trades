@@ -84,7 +84,9 @@ and kept once it succeeded; one that throws or gives nothing is forgotten
 call loads again. It is to data what `loadOnce()` is to code chunks. A
 failure is told by the load that failed, not by every card waiting for it,
 and a view tries again when it shows again (the Collectables view draws the
-cards still showing letters, and adds what the game mods saw when it comes).
+cards still showing letters, and adds what the game mods saw when it comes;
+the Art view paints again the photos whose picture failed, left unpainted by
+`paint()` in `map-art-placed-view.ts`).
 A promise kept in a module variable (`x ??= fetch…`) is not used for data.
 What can't start without a value and must not give up after a failure waits
 with `whenLoaded(key)`, which settles when any later load of the key

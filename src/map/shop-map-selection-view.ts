@@ -280,7 +280,7 @@ export function offerNextWorld(
 }
 
 /**
- * Make the close button close the modal map (once per page); the Map view has none: its tabs, Escape and Back leave it
+ * Make the close button close the modal map (once per page); the Map view has none: its tabs and Back leave it
  * @param dialog - Map dialog
  * @param closeModal - Close the modal
  */

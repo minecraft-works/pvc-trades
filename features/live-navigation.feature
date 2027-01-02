@@ -25,7 +25,7 @@ Feature: Live Navigation
     And the map should be centered on the player position
     And player position polling should begin
 
-  @navigation @start
+  @navigation @start @error
   Scenario: Cannot start navigation without player name
     Given the player name input is empty
     When I click "Start Navigation"
@@ -71,14 +71,17 @@ Feature: Live Navigation
     Then the Route tab is gone
     And the navigation button says "Start Navigation"
 
+  # Escape only closes modals and menus; it never leaves a view (ADR-058, amended 2027-01)
   @navigation @views @keyboard
-  Scenario: Escape leaves the Route view, and the Route tab brings it back by keyboard
+  Scenario: Escape does not leave the Route view; the tabs and Back do, by keyboard too
     Given I am navigating as "TestPlayer" at (0, 0)
     When I press "Escape"
-    Then the trades show in the table
-    When I press "ArrowLeft" on the "Trades" tab
-    Then the "Route" tab has the focus
-    And the Route view shows the navigation map in the page, under the search
+    Then the "Route" view is still shown at "#route"
+    When I press "ArrowRight" on the "Route" tab
+    Then the "Trades" tab has the focus
+    And the trades show in the table
+    When I go back in the browser
+    Then the Route view shows the navigation map in the page, under the search
 
   @navigation @views @touch
   Scenario: On a phone the Route view fills the screen under the search, its buttons made for touch
@@ -165,7 +168,7 @@ Feature: Live Navigation
     When the player marker renders
     Then it should show an arrow pointing west
 
-  @navigation @player-tracking
+  @navigation @player-tracking @error
   Scenario: Player not found shows error message
     Given I am navigating as "NonExistentPlayer"
     When the player API is polled
@@ -312,6 +315,78 @@ Feature: Live Navigation
     Then the shop at (100, 200) is bought: off my cart
 
   # ============================================================================
+  # The map server down mid-route
+  # ============================================================================
+
+  # Unreachable, the feed has no players, as when the player is offline: where
+  # they stand is unknown, so their last position buys nothing; once positions
+  # come back the 5 seconds start over
+  @navigation @arrival @error
+  Scenario: While the map server can't be reached no stop is bought, and the 5 seconds start over when it is back
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (100, 197) on the next poll
+    And the map server can't be reached
+    And 6 seconds pass
+    Then I should see 'Player "TestPlayer" not found' in the distance display
+    And the player marker stays at (100, 197)
+    And the shop at (100, 200) is still in my cart
+    When the connection is back
+    And player moves to (100, 198) on the next poll
+    Then the distance display should show "2 blocks"
+    And I should not see "not found" in the distance display
+    When 4900 milliseconds pass
+    Then the shop at (100, 200) is still in my cart
+    When 100 milliseconds pass
+    Then the shop at (100, 200) is bought: off my cart
+
+  # Unanswered polls are silence, like the stream's while nobody moves: the last
+  # position holds, with nothing said about it, until positions come back
+  @navigation @player-tracking @error
+  Scenario: While the map server does not answer the last position holds, and following resumes when it answers again
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    And the clock is paused
+    When player moves to (50, 100) on the next poll
+    And the map server stops sending positions
+    And the player API returns position (60, 120)
+    And 10 seconds pass
+    Then the distance display should show "112 blocks"
+    And the player marker stays at (50, 100)
+    When the connection is back
+    And player moves to (60, 120) on the next poll
+    Then the distance display should show "89 blocks"
+    And the player marker should move to (60, 120)
+
+  # ============================================================================
+  # A shop data refresh mid-route
+  # ============================================================================
+
+  # A stop outlives its trade: the cart keeps a line as it was added (ADR-041).
+  # A stop whose shop has none of the item left to sell (the trade is gone, its
+  # stock ran out, or its chest is full, ADR-038) is marked sold out on the
+  # route and on the map, and stays (cart/stop-availability.ts). A sold-out
+  # trade leaves the search; one whose chest is full stays listed.
+  @navigation @data-refresh @error
+  Scenario Outline: A refresh that leaves the next stop's shop <state> marks the stop sold out
+    Given I am navigating as "TestPlayer" at (0, 0)
+    And the next shop is at (100, 200)
+    When <refresh>
+    Then the stop at (100, 200) is marked sold out on the route and on the map
+    And the shop at (100, 200) is still in my cart
+    And the next shop is at (100, 200)
+    When I close the cart
+    And I choose the "Trades" tab
+    Then the trades <listing>
+
+    Examples:
+      | state                   | refresh                                                              | listing                                       |
+      | without the item        | a shop data refresh drops the trades of the shop at (100, 200)       | no longer list the shop at (100, 200)         |
+      | sold out                | a shop data refresh leaves the shop at (100, 200) sold out           | no longer list the shop at (100, 200)         |
+      | with a full chest       | a shop data refresh leaves the shop at (100, 200) with a full chest  | list the shop at (100, 200) with a full chest |
+
+  # ============================================================================
   # Ticking a stop off by hand: it was bought
   # ============================================================================
 
@@ -333,12 +408,17 @@ Feature: Live Navigation
   # Route Recalculation
   # ============================================================================
 
+  # From (0, 0) the Enchanted Items Shop at (50, 50) is nearest; from (700, 400) the
+  # Far Overworld Shop at (800, 400) is: the order changes only if the route is planned again
   @navigation @recalculate
   Scenario: Route recalculates when player moves significantly
-    Given I am navigating as "TestPlayer" at (0, 0)
+    Given I clear the cart and add the far shop first then the near shop
+    And I am navigating as "TestPlayer" at (0, 0)
     And the route is optimized from (0, 0)
-    When player moves more than 10 blocks to (100, 100)
-    Then the route should be recalculated from (100, 100)
+    And the next shop is at (50, 50)
+    When player moves more than 10 blocks to (700, 400)
+    Then the route should be recalculated from (700, 400)
+    And the first stop on the nav map should be the far shop at (800, 400)
 
   @navigation @recalculate
   Scenario: Dotted line updates from player to next stop

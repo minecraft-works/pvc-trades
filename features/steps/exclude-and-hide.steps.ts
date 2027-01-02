@@ -3,10 +3,20 @@
  */
 import { expect } from '@playwright/test';
 
-import { Then, When } from './fixtures';
+import { STORAGE_KEYS } from '../../src/constants/storage-keys';
+import { Given, Then, When } from './fixtures';
 
 const TRADE_ROW = '.trade-row';
 const WANT_MENU = '#searchWant-suggestions';
+
+// Saved before the app loads, so it reads the hidden shops at startup (ADR-042)
+Given('I hid all shops of {string} on an earlier visit', async ({ page }, owner: string) => {
+    await page.addInitScript(({ key, value }) => {
+        try {
+            if (localStorage.getItem(key) === null) { localStorage.setItem(key, value); }
+        } catch { /* about:blank has no storage */ }
+    }, { key: STORAGE_KEYS.HIDDEN_SHOPS, value: JSON.stringify([{ owner }]) });
+});
 
 When('I tick {string} in the menu', async ({ page }, label: string) => {
     const row = page.locator(`${WANT_MENU} .search-suggestion-toggle`, { hasText: label });

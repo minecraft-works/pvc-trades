@@ -32,3 +32,38 @@ Feature: Admin shops
   Scenario: Without admin shops in the data, the menu doesn't offer them
     Given the app is loaded with mock shop data
     Then the Buying menu should not offer "Admin shops"
+
+  # Admin shops report a placeholder stock (93,313) for "unlimited": read as a real stock, its
+  # 16 carrots a trade would fill a double chest many times over and strike the offer through
+  @shops @admin-shops @error
+  Scenario: An admin shop's placeholder stock is not read as a full chest
+    Given the app is loaded with player and admin shops
+    When I search for "carrot" in the want field
+    Then the offer "16 Carrot for 4 Emerald" is listed
+    And the row of "16 Carrot for 4 Emerald" is not struck through
+    And every trade should show unlimited stock
+
+  # On a touch screen the bar under the menu closes it and tells how many trades the pick leaves
+  @shops @admin-shops @touch
+  Scenario: On a touch screen the admin shops are picked with a tap, the bar telling their trades
+    Given the app is loaded with player and admin shops
+    When I tap the Buying field
+    And I tap "Admin shops" in the Buying menu
+    Then the bar under the menu should read "Show 3 trades"
+    When I tap the bar under the menu
+    Then the shop filter should show "Admin shops"
+    And every trade should show unlimited stock
+
+  @shops @admin-shops @keyboard
+  Scenario: The admin shops are picked with the arrows and Enter, and Backspace removes them
+    Given the app is loaded with player and admin shops
+    When I open the Buying menu with the keyboard
+    And I arrow down to "Admin shops" in the Buying menu
+    And I press "Enter"
+    Then the Buying menu should be closed
+    And the shop filter should show "Admin shops"
+    And 3 trades should be displayed
+    And the want field should be focused
+    When I press "Backspace"
+    Then the shop filter should be hidden
+    And 5 trades should be displayed

@@ -148,6 +148,10 @@ const MENUS_AND_CART: HelpGroup = {
             sample: html`<span class="timeline-mark"></span>`, name: 'Ring', caption: 'Bought: off the cart',
             more: 'Route tab: first on each stop. Ticks the stop off as bought: it leaves your cart on every device (Undo in the toast puts it back). Arriving at a stop, here or in the game, does the same. Tap the stop itself to see its shop on the map (while navigating, that buys it too).',
         },
+        {
+            sample: html`<span class="stop-sold-out">Sold out</span>`, caption: 'Stop sold out',
+            more: 'Route tab and route map: the shop has none of that item left, its chest is full, or it stopped selling it since you added it. The stop stays on your route; remove it from the cart if you won\u2019t go.',
+        },
     ],
 };
 
@@ -195,7 +199,7 @@ const VIEWS: HelpGroup = {
     items: [
         {
             sample: html`Map <span class="view-tab-count">12</span>`, name: 'Map, 12', caption: 'Shops of your search',
-            more: 'Every shop of the search on the map: player shops white, admin shops black. Close shops show as one stacked dot, the best deal in front; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab, Esc or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
+            more: 'Every shop of the search on the map: player shops white, admin shops black. Close shops show as one stacked dot, the best deal in front; click or tap it to see that shop and zoom in on the others. Click or tap the map where no shop is to put the shop away. With Nearby on, its circle shows too. A trade row opens it on that row\u2019s shop; another tab or Back go back. It stays where you zoomed and moved it, with the shop you picked, until your search finds other shops. A number on a tab is what your search has there.',
         },
         {
             sample: muted('Art'), caption: 'Map art from the game',
@@ -215,7 +219,7 @@ const VIEWS: HelpGroup = {
         },
         {
             sample: muted('Route'), caption: 'Your route, while navigating',
-            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab, Esc or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route (or Stop Navigation in the cart) stops.',
+            more: 'Start in the cart\u2019s Route tab: your route and you, live on the map. Another tab or Back look elsewhere and keep navigating (stops still tick off when you arrive); the tab brings the map back. End route (or Stop Navigation in the cart) stops.',
         },
     ],
 };
@@ -267,7 +271,7 @@ const ANYWHERE_KEYS: HelpGroup = {
         { sample: keys('?'), name: 'Question mark', caption: 'This help' },
         { sample: keys('Alt', '1…4'), name: 'Alt 1 to 4', caption: 'Filters on, off', more: FILTER_SHORTCUTS },
         { sample: keys('Ctrl', 'Shift', 'X'), name: 'Control Shift X', caption: 'Swap Buying, Paying' },
-        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog or map', more: 'In the Map or Route view: back to the view before' },
+        { sample: keys('Esc'), name: 'Escape', caption: 'Close a dialog or menu', more: 'Never leaves a view: use its tabs or Back' },
     ],
 };
 

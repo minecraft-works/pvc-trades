@@ -1,6 +1,6 @@
 Feature: Sync my data between my devices and the game mod
   As a player who plans on a laptop and shops with a phone or in the game
-  I want my cart, route, watchlist and hidden shops the same on every device
+  I want my cart, route, stops collected, watchlist, hidden shops, preferences (player name, flip alert) and bookmarks the same on every device
   So that I can plan on one and shop with another
 
   @sync
@@ -37,6 +37,18 @@ Feature: Sync my data between my devices and the game mod
     Given sync is on on my laptop
     When I enter the code "AAAA-AAAA" on my phone
     Then my phone should say the code is wrong
+
+  # The code field is a form: Enter joins, as the Join button does; the dialog keeps the focus as it turns to the synced view
+  @sync @keyboard
+  Scenario: Joining with the keyboard alone: Sync opened with Enter, the code typed, Enter to join
+    Given sync is on on my laptop
+    And I add a trade to the cart on my laptop
+    And I make a pairing code on my laptop
+    When I open Sync on my phone with the keyboard
+    And I tab to the pairing code field on my phone, type that code and press Enter
+    Then my phone should be synced
+    And my phone's cart badge should show 1
+    And the focus should still be in Sync on my phone
 
   @sync
   Scenario: A pairing link joins without typing the code
@@ -123,6 +135,32 @@ Feature: Sync my data between my devices and the game mod
     When I choose the dynamic route on my phone
     Then my laptop's route should be dynamic
 
+  # ADR-042: hidden shops are a personal view, shared only between the player's own devices
+  @sync @hide
+  Scenario: A shop hidden on one device leaves the other's results, and shown again comes back
+    Given my laptop and my phone are synced
+    And my phone should list 7 trades, 2 of them in the "Enchanted Items Shop"
+    When I hide the shop of the "Diamond Sword" trade on my laptop
+    Then my phone should list 5 trades, 0 of them in the "Enchanted Items Shop"
+    When I show "Enchanted Items Shop by EnchantOwner" again from the Buying menu on my phone
+    Then my laptop should list 7 trades, 2 of them in the "Enchanted Items Shop"
+
+  @sync @prefs
+  Scenario: The player name follows from one device to the other, and a cleared one is cleared on both
+    Given my laptop and my phone are synced
+    When I type "TestPlayer" as my player name on my laptop
+    Then my phone's player name should be "TestPlayer"
+    When I clear my player name on my phone
+    Then my laptop should have no player name
+
+  @sync @prefs @flip-alerts
+  Scenario: The flip alert turned on on one device is on on the other, and turned off on both
+    Given my laptop and my phone are synced
+    When I turn on the flip alert on my laptop
+    Then the flip alert should be on on my phone
+    When I turn off the flip alert on my phone
+    Then the flip alert should be off on my laptop
+
   @sync @route
   Scenario: A static order the game mod sets is the website's order too
     Given sync is on on my laptop
@@ -138,7 +176,7 @@ Feature: Sync my data between my devices and the game mod
   # When things go wrong
   # ============================================================================
 
-  @sync @robustness
+  @sync @robustness @error
   Scenario: A device that lost its connection catches up when it is back
     Given my laptop and my phone are synced
     When my phone loses its connection
@@ -150,7 +188,33 @@ Feature: Sync my data between my devices and the game mod
     And my laptop's watchlist should hold "diamond"
     And my phone should be synced
 
-  @sync @robustness
+  @sync @robustness @error @hide
+  Scenario: A shop hidden and one shown again while a device was offline follow when it is back
+    Given my laptop and my phone are synced
+    And I hide the shop of the "Diamond Sword" trade on my laptop
+    And my phone should list 5 trades, 0 of them in the "Enchanted Items Shop"
+    When my phone loses its connection
+    And I show "Enchanted Items Shop by EnchantOwner" again from the Buying menu on my laptop
+    And I hide the shop of the "Blaze Rod" trade on my laptop
+    And my phone's connection is back
+    Then my phone should list 6 trades, 2 of them in the "Enchanted Items Shop"
+    And my phone should list 6 trades, 0 of them in the "Nether Coords Shop"
+    And my phone should be synced
+
+  @sync @robustness @error @prefs
+  Scenario: Preferences changed and reset while a device was offline follow when it is back
+    Given my laptop and my phone are synced
+    And I type "TestPlayer" as my player name on my laptop
+    And my phone's player name should be "TestPlayer"
+    When my phone loses its connection
+    And I clear my player name on my laptop
+    And I turn on the flip alert on my laptop
+    And my phone's connection is back
+    Then my phone should have no player name
+    And the flip alert should be on on my phone
+    And my phone should be synced
+
+  @sync @robustness @error
   Scenario: A browser that goes offline says so at once, though its socket never closed
     Given my laptop and my phone are synced
     When my phone's browser goes offline without a word from its socket
@@ -167,7 +231,7 @@ Feature: Sync my data between my devices and the game mod
     Then my phone should show the message "this device was removed"
     And sync should be off on my phone
 
-  @sync @robustness
+  @sync @robustness @error
   Scenario: The devices that can't be listed say so, and Try again lists them
     Given sync is on on my laptop
     And the sync server can't list the devices

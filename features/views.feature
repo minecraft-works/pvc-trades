@@ -7,8 +7,8 @@ Feature: Views over one search
   them show the same search each their own way, in place of the trade table
   and as wide as it (ADR-058). While the search narrows, each tab counts what
   it has there. The address names the view, so Back goes to the one before.
-  A row's click opens the Map view on its shop; the view's ✕ and Escape go
-  back too.
+  A row's click opens the Map view on its shop; Back and the tabs leave a
+  view. Escape never leaves a view: it only closes dialogs and menus.
 
   Background:
     Given shops trade "Nerchius Poop", a "Revenge" helmet and the "Playtime Certificate", and plain diamonds
@@ -49,6 +49,19 @@ Feature: Views over one search
     Then the Map view shows the row's shop in the page
     When I go back in the browser
     Then the trades show in the table
+
+  # ADR-058 (amended 2027-01): Escape only closes dialogs and menus, never a view
+  @views @keyboard
+  Scenario Outline: Escape never leaves the <view> view
+    Given the app is open
+    When I choose the "<view>" tab
+    And I press Escape with focus on the page body
+    Then the "<view>" view is still shown at "<hash>"
+
+    Examples:
+      | view         | hash          |
+      | Map          | #map          |
+      | Collectables | #collectables |
 
   @views @map @touch
   Scenario: On a phone a tapped row opens the shop in the in-page Map view, and Back returns to the trades

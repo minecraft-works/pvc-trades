@@ -131,6 +131,36 @@ Feature: Results map
     When I switch the results map to "Nether (1)"
     Then the results map shows 1 shop dot
 
+  # The shops' dots are no tab stops (hundreds of them): the keyboard reaches a
+  # shop through its row (views.feature), and the map's own controls by Tab
+  @results-map @map @keyboard
+  Scenario: The keyboard reaches the results map's world button and switches worlds, the focus staying on it
+    Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether
+    When I search for "elytra" in the want field
+    And I open the results map
+    And I Tab to the results map's world button
+    Then the results map's world button has the focus, offering the "Nether"
+    When I press "Enter"
+    Then the results map shows 1 shop dot
+    And the results map's world button has the focus, offering the "Overworld"
+    When I press "Space"
+    Then the results map's world button has the focus, offering the "Nether"
+
+  # The Map view's code is the maps chunk, prefetched after the data loads: when
+  # it can't load, the tab tells so and the trades stay; the next try loads it
+  @results-map @map @error
+  Scenario: A Map view whose code fails to load is told, the trades stay, and the next try shows the map
+    Given the code of the maps fails to load
+    And the app is loaded with mock shop data
+    And nobody is online on the map server
+    When I search for "diamond" in the want field
+    And I choose the "Map" tab
+    Then I should see the message "Couldn't load the map. Check your connection and try again."
+    And the trades show in the table
+    When the connection is back
+    And I open the results map
+    Then the results map shows 2 shop dots
+
   @results-map @map
   Scenario: Off-screen and grouped shop dots are virtualized out of the DOM
     Given the app is loaded with 300 overworld elytra shops and a dearer one in the Nether

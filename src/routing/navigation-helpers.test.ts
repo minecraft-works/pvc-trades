@@ -117,6 +117,12 @@ describe('buildStopTooltip', () => {
         expect(tooltip).toContain('(completed)');
     });
 
+    test('says an open stop is sold out; a completed one only that it is done', () => {
+        const stop = createStopWithCartItem('Iron Sword', 1);
+        expect(buildStopTooltip(stop, false, true)).toBe('1× Iron Sword (sold out)');
+        expect(buildStopTooltip(stop, true, true)).toBe('✓ 1× Iron Sword (completed)');
+    });
+
     test('shows nether coordinates for nether stops', () => {
         const stop = createStopWithCartItem('Blaze Rod', 5, true, 50, 75);
         const tooltip = buildStopTooltip(stop, false);

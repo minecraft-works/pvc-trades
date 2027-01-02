@@ -11,6 +11,7 @@ import { orderCartItems } from '../cart/cart-order.js';
 import { computeRoute, getAllCartStops, getRemainingStops, getRouteOrigin, syncNavProgressWithCart } from '../cart/cart-route.js';
 import { withRouteOrder } from '../cart/route-order.js';
 import { createRouteTimeline } from '../cart/route-timeline.js';
+import { createSoldOutCheck } from '../cart/stop-availability.js';
 import { DIALOG_IDS } from '../constants/selectors.js';
 import { giveWay } from '../dialogs/dialog-utilities.js';
 import type { LiveNavigationHandler, NavMapHandler, NavUpdatesHandler } from '../navigation/index.js';
@@ -31,6 +32,8 @@ export interface NavigationHandlers {
     readonly navMapHandler: NavMapHandler;
     readonly navUpdatesHandler: NavUpdatesHandler;
     readonly liveNav: LiveNavigationHandler;
+    /** New shop data: mark again the stops whose shop sold out (or sells again) in the Route tab and on the map */
+    readonly shopDataChanged: () => void;
 }
 
 /**
@@ -125,29 +128,16 @@ function takeOutBought(app: App): void {
     });
 }
 
+/** The navigation's shared state */
+type NavState = ReturnType<typeof createNavState>;
+
 /**
- * Create the navigation handlers and wire the navigation dialog's controls
- * @param app - The app's handlers
- * @returns Nav map, live updates and live navigation handlers
+ * The tooltip of the shop the player stands near while navigating
+ * @param navState - The navigation's shared state
+ * @returns What updates it
  */
-export function createNavigationHandlers(app: App): NavigationHandlers {
-    const navState = createNavState();
-    // Bought stops leave the cart: those ticked off from now on, and those ticked off before
-    routeProgressStore.onProgressChange(() => { takeOutBought(app); });
-    takeOutBought(app);
-
-    // The stops of the Route tab and the nav panel: only navigation draws them
-    const createStop = createRouteTimeline({
-        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
-        showOnMap: (stop, y) => {
-            app.mapOpenedFromCart = true;
-            // The cart comes back when the map closes, the focus on this stop
-            giveWay(getElement<HTMLDialogElement>(DIALOG_IDS.CART));
-            app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
-        },
-    });
-
-    const updateNearbyShopTooltip = createShopTooltipHandler({
+function createNearbyTooltip(navState: NavState): ReturnType<typeof createShopTooltipHandler> {
+    return createShopTooltipHandler({
         getRoute: () => navState.currentRoute.length > 0 ? navState.currentRoute : computeRoute(navigationStore.playerPosition, true),
         getActiveCartItemsAtLocation: (x: number, z: number) => cartStore.items.filter(item =>
             item.trade.x === x &&
@@ -158,6 +148,52 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         getPlayerPosition: () => navigationStore.playerPosition,
         getSession: () => navState.session,
     });
+}
+
+/**
+ * What new shop data does to the route: the Route tab and the map's stop
+ * markers mark again the stops whose shop sold out (or sells again)
+ * @param navState - The navigation's shared state
+ * @param handlers - The Route tab's renderer and the nav map
+ * @param handlers.liveNav - Renders the Route tab
+ * @param handlers.navMapHandler - Draws the stop markers
+ * @returns What to call after each shop data load
+ */
+function createShopDataChanged(navState: NavState, handlers: Pick<NavigationHandlers, 'liveNav' | 'navMapHandler'>): () => void {
+    return () => {
+        handlers.liveNav.renderNavigateTab();
+        // The stops' markers are kept and redrawn in place (ADR-065): only a stop that sold out, or sells again, changes
+        if (navState.map) {
+            handlers.navMapHandler.createRouteMarkersUnified([...navState.currentWorldRoute], navState.centerTileX, navState.centerTileZ, routeProgressStore.progress.completedKeys);
+        }
+    };
+}
+
+/**
+ * Create the navigation handlers and wire the navigation dialog's controls
+ * @param app - The app's handlers
+ * @returns Nav map, live updates and live navigation handlers
+ */
+export function createNavigationHandlers(app: App): NavigationHandlers {
+    const navState = createNavState();
+    // Bought stops leave the cart: those ticked off from now on, and those ticked off before
+    routeProgressStore.onProgressChange(() => { takeOutBought(app); });
+    takeOutBought(app);
+    const isSoldOut = createSoldOutCheck(() => app.dataLoader.getAllTrades());
+
+    // The stops of the Route tab and the nav panel: only navigation draws them
+    const createStop = createRouteTimeline({
+        isSoldOut,
+        toggleStopCompletion: (stop, route) => { toggleStopCompletion(app, stop, route); },
+        showOnMap: (stop, y) => {
+            app.mapOpenedFromCart = true;
+            // The cart comes back when the map closes, the focus on this stop
+            giveWay(getElement<HTMLDialogElement>(DIALOG_IDS.CART));
+            app.shopMapDialog.openShop(stop.x, y, stop.z, stop.world);
+        },
+    });
+
+    const updateNearbyShopTooltip = createNearbyTooltip(navState);
 
     const navMapHandler = createNavMapHandler(navState, {
         navigationStore,
@@ -166,6 +202,7 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
         centerMapOnPlayer: () => navUpdatesHandler.centerMapOnPlayer(),
         drawPlayerLayers: () => { navUpdatesHandler.drawPlayerLayers(); },
         routeProgress: routeProgressStore,
+        isSoldOut: stop => stop.cartItem !== undefined && isSoldOut(stop.cartItem.trade),
     });
 
     const navUpdatesHandler = createNavUpdatesHandler(navState, {
@@ -211,5 +248,5 @@ export function createNavigationHandlers(app: App): NavigationHandlers {
     });
     liveNav.setupNavigationControls();
 
-    return { navMapHandler, navUpdatesHandler, liveNav };
+    return { navMapHandler, navUpdatesHandler, liveNav, shopDataChanged: createShopDataChanged(navState, { liveNav, navMapHandler }) };
 }

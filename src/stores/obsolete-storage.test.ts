@@ -13,6 +13,14 @@ function createStorage(entries: Record<string, string>): { storage: Pick<Storage
     return { storage: { removeItem: (key) => { data.delete(key); } }, data };
 }
 
+/**
+ * The storage of a browser that blocks the site's data: reaching it throws
+ * @returns Never
+ */
+function blockedStorage(): Pick<Storage, 'removeItem'> {
+    throw new DOMException('Access is denied for this document.', 'SecurityError');
+}
+
 describe('removeObsoleteStorage', () => {
     it('removes the snapshot keys and leaves everything else', () => {
         const kept = { [STORAGE_KEYS.CART]: '[]', [STORAGE_KEYS.FAVORITES]: '[]', unrelated: 'x' };
@@ -21,19 +29,23 @@ describe('removeObsoleteStorage', () => {
             ...Object.fromEntries(OBSOLETE_STORAGE_KEYS.map(key => [key, '{"snapshots":[]}'])),
         });
 
-        removeObsoleteStorage(storage);
+        removeObsoleteStorage(() => storage);
 
         expect(Object.fromEntries(data)).toEqual(kept);
     });
 
     it('does nothing when the keys are absent', () => {
         const { storage, data } = createStorage({ unrelated: 'x' });
-        removeObsoleteStorage(storage);
+        removeObsoleteStorage(() => storage);
         expect([...data.keys()]).toEqual(['unrelated']);
     });
 
     it('survives a storage that throws', () => {
         const storage = { removeItem: (): void => { throw new Error('denied'); } };
-        expect(() => { removeObsoleteStorage(storage); }).not.toThrow();
+        expect(() => { removeObsoleteStorage(() => storage); }).not.toThrow();
+    });
+
+    it('survives a browser that blocks the site\'s data, where reaching the storage throws', () => {
+        expect(() => { removeObsoleteStorage(blockedStorage); }).not.toThrow();
     });
 });

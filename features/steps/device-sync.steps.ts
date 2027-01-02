@@ -10,7 +10,7 @@ import { Given, Then, When } from './fixtures';
 import { cartLineCount } from './helpers/bought';
 import { addTradeToCart } from './helpers/navigation';
 import {
-    closeSyncDialog, ensureOpen, enterCode, expectSynced, makePairingCode, openSyncDialog, openWithSync, pairedGame, pairGameClient, turnOnSync,
+    closeSyncDialog, deviceOf, ensureOpen, enterCode, expectSynced, makePairingCode, openSyncDialog, openWithSync, pairedGame, pairGameClient, turnOnSync,
 } from './helpers/sync';
 
 const EMERALD_DIAMOND_ADD = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]';
@@ -22,17 +22,6 @@ const EMERALD_DIAMOND_ADD = '.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]
 async function showRouteTab(page: Page): Promise<void> {
     if (!await page.locator('#cart-dialog[open]').isVisible()) { await page.locator('#open-cart').click(); }
     await page.locator('#tab-navigate').click();
-}
-
-/**
- * The page of a device
- * @param device - "laptop" or "phone"
- * @param page - The laptop
- * @param phone - The phone
- * @returns Its page
- */
-function deviceOf(device: string, page: Page, phone: Page): Page {
-    return device === 'phone' ? phone : page;
 }
 
 // ============================================================================

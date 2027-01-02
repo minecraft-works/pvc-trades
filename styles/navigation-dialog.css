@@ -300,6 +300,16 @@
     z-index: 1001;
 }
 
+/* On a touch screen the buttons reach a finger's height (.touch-reach, ADR-062) and half the gap
+   sideways: lower, clear of the follow toggle's reach above them */
+@media (pointer: coarse) {
+    .nav-view-controls {
+        --touch-reach-x: 4px;
+
+        top: 56px;
+    }
+}
+
 /* Common styles for view control buttons */
 .nav-view-mode-toggle,
 .nav-world-toggle {

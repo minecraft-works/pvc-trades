@@ -7,6 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { PLAYERS_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { waitForAnimationFrames } from './helpers/page';
 import { leaveSearchFields } from './helpers/search-fields';
 
 /** The widest a view gets: the trade table's width */
@@ -105,6 +106,15 @@ Then('the {string} tab has the focus', async ({ page }, name: string) => {
     await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
 });
 
+Then('the {string} view is still shown at {string}', async ({ page }, name: string, hash: string) => {
+    // Going Back is asynchronous (popstate, then the views follow a task later): let it settle before looking
+    await waitForAnimationFrames(page);
+    await page.evaluate(() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+    await expect(page).toHaveURL(new RegExp(`${hash}$`, 'u'));
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#table-container')).toBeHidden();
+});
+
 Then('the tabs show no counts', async ({ page }) => {
     await expect(page.locator('.trade-row').first()).toBeVisible();
     await expect(page.locator('.view-tab-count:not(:empty)')).toHaveCount(0);
@@ -154,10 +164,6 @@ Then('the Map view shows the row\'s shop in the page', async ({ page }) => {
     expect(await page.locator('#map-dialog').evaluate(element => element.matches(':modal'))).toBe(false);
     await expect(page.locator('.leaflet-pin-marker')).toBeVisible();
     await expect(page.locator('#map-container .map-shop-tooltip--selected')).toBeVisible();
-});
-
-When('I close the map dialog', async ({ page }) => {
-    await page.locator('#close-map').click();
 });
 
 Then('the address names the view {string} and keeps the search', async ({ page }, hash: string) => {

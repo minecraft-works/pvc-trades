@@ -6,7 +6,6 @@ import { expect } from '@playwright/test';
 
 import {
     createDynamicDataMock,
-    type DynamicDataMock,
     type MockShop,
     setupDynamicDataMock,
     setupFastRefreshConfig,
@@ -15,6 +14,7 @@ import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { mockConfigRoute, type TestConfigOverrides } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { dataMockOf, setDataMock } from './helpers/dynamic-data';
 import { waitForAnimationFrames } from './helpers/page';
 
 // ============================================================================
@@ -25,21 +25,8 @@ const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_NEW_TRADE = '.trade-row.new-item, .trade-row[data-new="true"]';
 const HISTORY_URL = 'https://pvc-history.minecraft-works.workers.dev/';
 
-/** Shop data mock of each page, to add trades and count fetches */
-const dataMocks = new WeakMap<Page, DynamicDataMock>();
-
 /** Fetches made by the time the app finished loading */
 const fetchCountsAtLoad = new WeakMap<Page, number>();
-
-/**
- * The shop data mock of a page.
- * @param page
- */
-function dataMockOf(page: Page): DynamicDataMock {
-    const mock = dataMocks.get(page);
-    if (!mock) { throw new Error('The dynamic data mock is not set up'); }
-    return mock;
-}
 
 /**
  * Add shops to the mocked feed and let the app refresh its data.
@@ -88,7 +75,8 @@ function itemType(itemName: string): string {
  */
 async function loadWithDynamicData(page: Page, config: TestConfigOverrides): Promise<void> {
     const mock = createDynamicDataMock();
-    dataMocks.set(page, mock);
+    // Shared with the watchlist steps, which add their shops to the same feed
+    setDataMock(page, mock);
 
     // Refresh timers run on Playwright's clock, so scenarios fast-forward instead of waiting
     await page.clock.install();
@@ -137,13 +125,13 @@ When(String.raw`the shop data refreshes with {int} new trade\(s)`, async ({ page
     await refreshWithShops(page, shops);
 });
 
-When(String.raw`the shop data refreshes with {int} new trade\(s) for {string}`, async ({ page }, _count: number, itemName: string) => {
-    await refreshWithShops(page, [newShop({
-        name: `New ${itemName} Shop`,
-        location: '600.0, 64.0, 600.0',
+When(String.raw`the shop data refreshes with {int} new trade\(s) for {string}`, async ({ page }, count: number, itemName: string) => {
+    await refreshWithShops(page, Array.from({ length: count }, (_, index) => newShop({
+        name: `New ${itemName} Shop ${String(index)}`,
+        location: `${String(600 + index * 50)}.0, 64.0, 600.0`,
         result: { type: itemType(itemName), name: itemName, amount: 1 },
         cost: { type: 'EMERALD', name: 'Emerald', amount: 10 },
-    })]);
+    })));
 });
 
 When('the shop data refreshes with a new {string} trade', async ({ page }, itemName: string) => {

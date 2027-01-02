@@ -40,6 +40,25 @@ Feature: Watchlist price drop alerts
     When a shop starts selling "Elytra" for 97 "Diamond"
     Then no price alert is shown
 
+  # The same drop as in "A cheaper offer shows an alert with the drop": only
+  # leaving the shop out keeps it quiet
+  @alerts @full-chest
+  Scenario: A cheaper offer in a shop whose chest is full does not alert
+    Given my watchlist has "elytra"
+    And a shop sells "Elytra" for 13 "Diamond"
+    And I open the trade viewer
+    When a shop whose chest is full starts selling "Elytra" for 11 "Diamond"
+    Then no price alert is shown
+
+  @alerts @hide
+  Scenario: A cheaper offer in a shop I hid does not alert
+    Given my watchlist has "elytra"
+    And I hid all shops of "Cheapskate" on an earlier visit
+    And a shop sells "Elytra" for 13 "Diamond"
+    And I open the trade viewer
+    When a shop of "Cheapskate" starts selling "Elytra" for 11 "Diamond"
+    Then no price alert is shown
+
   @alerts
   Scenario: The same drop does not alert twice
     Given my watchlist has "elytra"
@@ -139,7 +158,7 @@ Feature: Watchlist price drop alerts
     When the service worker asks to open the "elytra" search
     Then the Buying search is "elytra"
 
-  @alerts @notifications
+  @alerts @notifications @error
   Scenario: A browser that cannot show page notifications stops offering them
     Given the browser can only show notifications through a service worker
     And notifications for price alerts are on
@@ -151,3 +170,37 @@ Feature: Watchlist price drop alerts
     Then I see the price alert "🔔 Elytra dropped 15% from 13 to 11 Diamond at Cheap Wings"
     When I open the watchlist
     Then the watchlist does not offer notifications
+
+  # The watchlist is drawn again in place: each toggle keeps the focus, and
+  # "Turn off notifications", in the place of "Enable notifications", takes it
+  @alerts @notifications @keyboard
+  Scenario: Turn an alert off and on, and notifications on, by keyboard, the focus kept where I am
+    Given the browser can show notifications
+    And my watchlist has "elytra"
+    And I open the trade viewer
+    When I open the watchlist with the keyboard
+    And I press Tab until the price drop alert of "elytra" has the focus
+    And I press "Space"
+    Then the price drop alert of "elytra" is off
+    And the price drop alert of "elytra" has the focus
+    When I press "Enter"
+    Then the price drop alert of "elytra" is on
+    When I press Tab until the watchlist's "Enable notifications" has the focus
+    And I press "Enter"
+    Then notification permission has been requested
+    And the watchlist says notifications are on
+    And the watchlist's "Turn off notifications" has the focus
+
+  @alerts @touch
+  Scenario: On a touch screen an alert's Show is a tap to its search, and the alert toggle is made for a finger
+    Given my watchlist has "elytra"
+    And a shop sells "Elytra" for 13 "Diamond"
+    And I open the trade viewer
+    When a shop starts selling "Elytra" for 11 "Diamond"
+    Then I see the price alert "🔔 Elytra dropped 15% from 13 to 11 Diamond at Cheap Wings"
+    When I tap "Show" on the price alert
+    Then the Buying search is "elytra"
+    When I tap the watchlist button
+    Then the price drop alert of "elytra" should be at least 44 pixels tall
+    When I tap the price drop alert of "elytra"
+    Then the price drop alert of "elytra" is off

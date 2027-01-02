@@ -39,6 +39,8 @@ export interface NavPlayerPollDeps {
         updatePlayerMarker: () => void;
         updateLiveDistance: () => void;
         checkAutoAdvance: () => void;
+        /** The feed no longer has the player: no stop is reached from their last position */
+        losePlayer: () => void;
         recalculateRouteFromPlayer: () => void;
         updatePlayerToNextLine: () => void;
         updateGameExtras: () => void;
@@ -225,6 +227,8 @@ export function createNavPlayerPoll(state: NavState, deps: NavPlayerPollDeps): N
         const player = players.find(candidate => candidate.name.toLowerCase() === name);
         if (!player) {
             debugPlayerPoll('Player not found: %s', name);
+            // Offline, or the map server can't be reached (the feed then gets no players)
+            deps.navUpdatesHandler.losePlayer();
             showPlayerNotFound(navigationStore.playerName);
             return;
         }

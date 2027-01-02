@@ -8,6 +8,7 @@ import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { Given, Then, When } from './fixtures';
 import { openWithShops, resetShops, shop, shops } from './helpers/market';
+import { failUntilBack } from './helpers/outage';
 
 /** A server coin: a named, enchanted end crystal, as on the server */
 const BB_COIN = { type: 'END_CRYSTAL', name: 'BB Coin', amount: 1, enchant: { 'minecraft:loyalty': 10 } } as const;
@@ -250,6 +251,22 @@ Given('exchange rate history is available for playtime certificates in emeralds'
 
 When('I open the rate history for {string}', async ({ page }, currency: string) => {
     await page.getByRole('button', { name: `30-day rate history for ${currency}` }).click();
+});
+
+Given('the rate history cannot be had until the connection is back', async ({ page }) => {
+    await failUntilBack(page, `${HISTORY_URL}/rate-history*`, route => route.abort('internetdisconnected'));
+});
+
+Then('the rate history for {string} says it couldn\'t load', async ({ page }, currency: string) => {
+    const slot = page.locator(`.calc-history-slot[data-history-slot="${currency}"]`);
+    await expect(slot.locator('.rate-history-failed')).toContainText('Couldn\'t load the rate history.');
+    await expect(slot.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // A failure is not "no history yet"
+    await expect(slot).not.toContainText('No 30-day rate history yet');
+});
+
+When('I press Try again on the rate history for {string}', async ({ page }, currency: string) => {
+    await page.locator(`.calc-history-slot[data-history-slot="${currency}"]`).getByRole('button', { name: 'Try again' }).click();
 });
 
 Then('the rate history chart for {string} shows {string}', async ({ page }, currency: string, text: string) => {

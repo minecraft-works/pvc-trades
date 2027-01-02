@@ -14,6 +14,7 @@
 
 import { loadOnce } from '../app/load-once.js';
 import type { FlipAlertContext } from '../favorites/flip-alerts.js';
+import { toastLoadFailure } from '../rendering/toast.js';
 import type { FavoritesStore } from '../stores/favorites-store.js';
 import type { AlertDataSource } from './alert-notifier.js';
 
@@ -147,9 +148,8 @@ export function createFavoritesUIHandler(dependencies: FavoritesUIDependencies):
     }
 
     function openWatchlist(): void {
-        loadDialog().then((dialog) => { dialog.open(); }).catch((error: unknown) => {
-            console.warn('Failed to open the watchlist:', error);
-        });
+        // A failed load is told, and tried again at the next click (ADR-021)
+        loadDialog().then((dialog) => { dialog.open(); }).catch(toastLoadFailure('the watchlist'));
     }
 
     function setFilter(on: boolean): void {

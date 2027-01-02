@@ -212,7 +212,8 @@ read the place and items from the cart entry's `t`. Worlds are `overworld`,
   " + ". Left to right in the order it happens, the get side the stronger
   one (AGENTS.md, `src/trade-line.ts`); never "get ← give".
 - **Tick off stops:** when the player has stayed within 4 blocks of a stop
-  (horizontally and vertically, same world) for 5 seconds without leaving
+  (horizontally and vertically, same world; strictly closer than 4, so at
+  exactly 4 blocks the player is not at it) for 5 seconds without leaving
   (`ARRIVAL_DISTANCE`, `ARRIVAL_DWELL_MS` in
   [`constants.json`](contracts/constants.json)),
   send `ops` with `{ "c": "progress", "k": <trade key>, "v": true }`

@@ -35,20 +35,24 @@ export function paint(canvas: HTMLCanvasElement, pictures: readonly GalleryPictu
     canvas.dataset['painted'] = 'true';
     const key = canvas.dataset['piece'];
     const piece = key === undefined ? undefined : pictures.find(picture => picture.hash === key)?.piece;
-    // Shown: its placeholder stops shimmering and the picture fades in
+    // Shown: its placeholder stops shimmering and the picture fades in. One that failed is left unpainted, so the
+    // view tries it again when it shows again (ADR-067 §4): the failure was forgotten
+    const shown = (drawn: boolean): boolean => {
+        canvas.classList.toggle(FAILED_CLASS, !drawn);
+        if (!drawn) { canvas.dataset['painted'] = ''; }
+        canvas.dataset['shown'] = 'true';
+        return drawn;
+    };
     if (piece) {
         return paintPiece(canvas, piece, historyUrl, signal).then((drawn) => {
             if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
-            if (!drawn) { canvas.classList.add(FAILED_CLASS); }
-            canvas.dataset['shown'] = 'true';
-            return drawn;
+            return shown(drawn);
         });
     }
     return loadMapPicture(historyUrl, canvas.dataset['hash'] ?? '', signal).then((indices) => {
         if (signal?.aborted) { canvas.dataset['painted'] = ''; return false; }
-        if (indices) { paintMapPicture(canvas, indices); } else { canvas.classList.add(FAILED_CLASS); }
-        canvas.dataset['shown'] = 'true';
-        return indices !== undefined;
+        if (indices) { paintMapPicture(canvas, indices); }
+        return shown(indices !== undefined);
     });
 }
 

@@ -12,7 +12,7 @@ const MIXED_FOLDERS = {
         pure: [
             'cart-item', 'cart-order', 'cart-restore', 'route-order', 'route-text', 'share-codec',
             'share-limits',
-            'share-resolve', 'shopping-list', 'static-route'
+            'share-resolve', 'shopping-list', 'static-route', 'stop-availability'
         ]
     },
     bulk: {

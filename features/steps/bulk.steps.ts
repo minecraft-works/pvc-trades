@@ -405,6 +405,23 @@ When('I clear the bulk amount', async ({ page }) => {
     await amountField(page).clear();
 });
 
+When('I type {int} over the bulk amount', async ({ page }, amount: number) => {
+    await expect(amountField(page)).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(String(amount));
+});
+
+When('I tab to the bulk dialog\'s {string} and press Enter', async ({ page }, label: string) => {
+    const button = dialog(page).getByRole('button', { name: label, exact: true });
+    // Tab through the dialog's controls (at most all of them) until the button has the focus
+    const controls = await dialog(page).locator('button, input, [tabindex="0"]').count();
+    for (let pressed = 0; pressed <= controls && !await button.evaluate(element => element === document.activeElement); pressed++) {
+        await page.keyboard.press('Tab');
+    }
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+});
+
 When('I press Tab to leave the bulk amount', async ({ page }) => {
     await amountField(page).focus();
     await page.keyboard.press('Tab');

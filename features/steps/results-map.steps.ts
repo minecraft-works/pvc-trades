@@ -99,10 +99,6 @@ Then('the results map colours the players {string} and {string} unlike its legen
     }
 });
 
-Then('the results map is titled {string}', async ({ page }, text: string) => {
-    await expect(page.locator('#map-title')).toHaveText(text);
-});
-
 /**
  * An elytra shop of the grouping scenario
  * @param shopName - Its name; the owner is "<name> Owner"
@@ -169,10 +165,6 @@ When('I click the dot for {int} shops', async ({ page }, count: number) => {
     await groupDot(page, count).click();
 });
 
-Then('the results map says {string}', async ({ page }, text: string) => {
-    await expect(page.locator('#map-coords')).toHaveText(text);
-});
-
 Then(/^the results map shows (\d+) shop dots?$/, async ({ page }, count: string) => {
     await expect(page.locator(SHOWN_DOT)).toHaveCount(Number(count));
 });
@@ -180,9 +172,6 @@ Then(/^the results map shows (\d+) shop dots?$/, async ({ page }, count: string)
 Then('the results map offers no other world', async ({ page }) => {
     await expect(page.locator('#map-world-toggle')).toBeHidden();
 });
-
-/** The step's selectors for the trade rows */
-const NETHER_ROW = '.trade-row[data-world*="nether" i]';
 
 Given('the app is loaded with 300 overworld elytra shops and a dearer one in the Nether', async ({ page }) => {
     await setupColoredTileMocks(page);
@@ -201,23 +190,6 @@ async function waitForMap(page: Page): Promise<void> {
     await expect(page.locator('#map-dialog')).toBeVisible();
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
 }
-
-When('I click the row of the Nether shop', async ({ page }) => {
-    await expect(page.locator('.trade-row').first()).toBeVisible();
-    // An open (or opening) field list would catch the click: leave the field first
-    await leaveSearchFields(page);
-    // The virtual list only draws the rows in view: scroll down until the last one shows
-    await expect.poll(async () => {
-        await page.evaluate(() => {
-            for (const element of [document.scrollingElement, document.querySelector('#results'), document.querySelector('#table-container')]) {
-                if (element) { element.scrollTop = element.scrollHeight; }
-            }
-        });
-        return page.locator(NETHER_ROW).count();
-    }).toBe(1);
-    await page.locator(NETHER_ROW).click();
-    await waitForMap(page);
-});
 
 When('I show the route stop {string} on the map', async ({ page }, item: string) => {
     await page.locator('#open-cart').click();
@@ -281,17 +253,6 @@ Then('the results map has no shop selected', async ({ page }) => {
 
 Then('the map coordinates should start with {string}', async ({ page }, text: string) => {
     await expect(page.locator('#map-coords')).toHaveText(new RegExp(`^${text}`));
-});
-
-Then('{int} of the shop dots is/are in view', async ({ page }, count: number) => {
-    const map = await page.locator('#map-container').boundingBox();
-    expect(map).not.toBeNull();
-    const centres = await page.locator(SHOWN_DOT).evaluateAll(elements => elements.map(element => {
-        const box = element.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    }));
-    const inView = centres.filter(({ x, y }) => map && x >= map.x && x <= map.x + map.width && y >= map.y && y <= map.y + map.height);
-    expect(inView).toHaveLength(count);
 });
 
 Then('the results map draws the Nearby circle', async ({ page }) => {
@@ -364,17 +325,6 @@ Then('no shown shop dot covers another', async ({ page }) => {
     const closest = Math.min(...centres.flatMap((a, index) => centres.slice(index + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y))));
     // A dot is 12 px across
     expect(closest).toBeGreaterThanOrEqual(12);
-});
-
-Then('the results map lists the shops {string} and {string} to pick from', async ({ page }, first: string, second: string) => {
-    const picks = page.locator('.map-shop-group-pick');
-    await expect(picks).toHaveCount(2);
-    await expect(picks.filter({ hasText: first })).toHaveCount(1);
-    await expect(picks.filter({ hasText: second })).toHaveCount(1);
-});
-
-When('I pick {string} from the list', async ({ page }, name: string) => {
-    await page.locator('.map-shop-group-pick', { hasText: name }).click();
 });
 
 Then('the shop dots move with the map while it zooms', async ({ page }) => {

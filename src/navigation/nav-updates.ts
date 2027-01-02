@@ -58,6 +58,8 @@ export interface NavUpdatesHandler extends NavRouteLayers, NavPlayerMarker {
     drawPlayerLayers: () => void;
     updateLiveDistance: () => void;
     checkAutoAdvance: () => void;
+    /** The feed no longer has the player: no stop is reached from their last position */
+    losePlayer: () => void;
 }
 
 /**
@@ -185,7 +187,7 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         if (dialogDistance) { replaceContent(dialogDistance, dialog); }
     }
 
-    const { checkAutoAdvance } = createNavArrival(state, deps, () => {
+    const { checkAutoAdvance, losePlayer } = createNavArrival(state, deps, () => {
         // The open stops without this one, redrawn: the next stop is now the first of them
         routeLayers.recalculateRouteFromPlayer();
         routeLayers.updatePlayerToNextLine();
@@ -204,5 +206,6 @@ export function createNavUpdatesHandler(state: NavState, deps: NavUpdatesDeps): 
         },
         updateLiveDistance,
         checkAutoAdvance,
+        losePlayer,
     };
 }

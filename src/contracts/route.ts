@@ -5,7 +5,7 @@
  * @module contracts/route
  */
 
-/** Within this many blocks of a stop, horizontally and vertically, the player is at it */
+/** Closer than this many blocks to a stop, horizontally and vertically, the player is at it (exactly this far is not) */
 export const ARRIVAL_DISTANCE = 4;
 
 /** The player must stay at a stop this long (ms) before it counts as reached, so walking past doesn't tick it off */

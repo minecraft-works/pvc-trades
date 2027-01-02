@@ -22,6 +22,19 @@ Feature: Map art that shows at once and fills in as it loads
     When the pictures arrive
     Then the 2 pictures that came show, and the gone one stops waiting
 
+  # ADR-067 §4: a picture that failed is forgotten, and the view tries it again when it shows again
+  @map-art @error
+  Scenario: Pictures that couldn't be had stop waiting, and are drawn when the view shows again
+    Given players sent 3 pictures
+    And the pictures can't be had until the connection is back
+    And the app is open
+    When I open the Map Art page
+    Then the 3 photos stop waiting, marked as pictures that couldn't be had
+    When the connection is back
+    And I choose the "Trades" tab
+    And I open the Map Art page
+    Then the 3 photos show their pictures
+
   @map-art
   Scenario: Many pictures are drawn a batch at a time, the next when the end comes near
     Given players sent 300 pictures

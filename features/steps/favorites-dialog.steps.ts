@@ -181,9 +181,8 @@ Then('the edit button should be visible', async ({ page }) => {
 // THEN Steps - Favorites List Assertions
 // ============================================================================
 
-Then('I should see {string} in the favorites list', async ({ page }, _itemName: string) => {
-    // For placeholders, just verify there's an item in the list
-    await expect(page.locator(`${FAVORITES_ITEM_SELECTOR}:not(${FAVORITES_ADD_ROW_SELECTOR})`).first()).toBeVisible();
+Then('I should see {string} in the favorites list', async ({ page }, itemName: string) => {
+    await expect(page.locator(`${FAVORITES_ITEM_SELECTOR}[data-item="${itemName}" i]`)).toBeVisible();
 });
 
 Then('I should see text {string} in the dialog', async ({ page }, text: string) => {

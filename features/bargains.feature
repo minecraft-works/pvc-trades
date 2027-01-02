@@ -4,7 +4,8 @@ Feature: Bargains
   So that I find the few deals that make a real difference
 
   # The Opportunities dialog's first tab (ADR-059): only items worth 2 diamonds
-  # or more, or currencies, at least 15 % below the other owners' median and
+  # or more, or currencies, at least 15 % below the other owners' market price
+  # (stock-weighted, ADR-069) and
   # saving at least 5 diamonds a trade
 
   @bargains
@@ -33,6 +34,41 @@ Feature: Bargains
     When I open the Opportunities dialog
     Then I should see 0 bargains
     And the Bargains tab should say "No bargains right now. Check back after the next shop update."
+
+  # Ann's Sky Shop is the only bargain of the market above: left out, nothing is
+  @bargains @full-chest
+  Scenario: A cheap elytra in a shop whose chest is full is no bargain
+    Given the app is loaded with an elytra far below what other owners ask, in a shop whose chest is full
+    When I open the Opportunities dialog
+    Then I should see 0 bargains
+    And the Bargains tab should say "No bargains right now. Check back after the next shop update."
+
+  @bargains @hide
+  Scenario: A cheap elytra in a shop I hid on an earlier visit is no bargain
+    Given I hid all shops of "Ann" on an earlier visit
+    And the app is loaded with an elytra far below what other owners ask
+    When I open the Opportunities dialog
+    Then I should see 0 bargains
+    And the Bargains tab should say "No bargains right now. Check back after the next shop update."
+
+  # Counted, Hal's Hangar would be a fourth other owner (at the same price as
+  # Ann), or with its full chest's stock the bargain itself
+  @bargains @full-chest
+  Scenario: An elytra in a shop whose chest is full does not count toward the usual price
+    Given the app is loaded with an elytra far below what other owners ask, and one as cheap at Hal's Hangar, whose chest is full
+    When I open the Opportunities dialog
+    Then I should see 1 bargain
+    And the bargain should read "10 Diamond → 1 Elytra at Sky Shop"
+    And the bargain should say "Usually 20 Diamond at 3 other owners · 3 in stock"
+
+  @bargains @hide
+  Scenario: An elytra in a shop I hid does not count toward the usual price
+    Given I hid all shops of "Hal" on an earlier visit
+    And the app is loaded with an elytra far below what other owners ask, and one as cheap at Hal's Hangar
+    When I open the Opportunities dialog
+    Then I should see 1 bargain
+    And the bargain should read "10 Diamond → 1 Elytra at Sky Shop"
+    And the bargain should say "Usually 20 Diamond at 3 other owners · 3 in stock"
 
   @bargains @keyboard
   Scenario: The Bargains tab and its cart button work by keyboard

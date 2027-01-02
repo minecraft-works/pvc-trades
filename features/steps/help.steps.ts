@@ -193,20 +193,21 @@ async function spread(elements: Locator, edge: 'left' | 'right'): Promise<number
 }
 
 Then('every caption of the help tab should start at the same x', async ({ page }) => {
-    const captions = page.locator(PANEL).locator('.help-caption');
+    // Only the rows that show: on a touch screen the mouse-only ones are hidden
+    const captions = page.locator(PANEL).locator('.help-caption:visible');
     await expect(captions.first()).toBeVisible();
     // One x (±1px) for the whole tab
     await expect.poll(() => spread(captions, 'left')).toBeLessThanOrEqual(1);
 });
 
 Then('every sample of the help tab should end at the same x', async ({ page }) => {
-    const samples = page.locator(PANEL).locator('.help-entry .help-sample');
+    const samples = page.locator(PANEL).locator('.help-entry .help-sample:visible');
     await expect(samples.first()).toBeVisible();
     await expect.poll(() => spread(samples, 'right')).toBeLessThanOrEqual(1);
 });
 
 Then('no help sample should run into its caption', async ({ page }) => {
-    const rows = page.locator(PANEL).locator('.help-entry');
+    const rows = page.locator(PANEL).locator('.help-entry:visible');
     await expect(rows.first()).toBeVisible();
     const crowded = await rows.evaluateAll(nodes => nodes.flatMap((row) => {
         const caption = row.querySelector('.help-caption');

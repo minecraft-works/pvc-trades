@@ -23,7 +23,7 @@ Feature: Search and Filter
     When I search for "diamond" in the give field
     Then only trades offering emerald for diamond should be displayed
 
-  @search @ui
+  @search @ui @error
   Scenario: No results shows message
     When I search for "nonexistent_item_xyz" in the want field
     Then I should see "No trades found" message
@@ -153,3 +153,21 @@ Feature: Search and Filter
     And I press "ArrowDown"
     When I press "/"
     Then the want field should be focused
+
+  # ============================================================================
+  # Touch
+  # ============================================================================
+
+  # The help tells a phone "Sort: Tap a header"; ✕ is the only way to empty a field without a keyboard's Esc
+  @search @touch
+  Scenario: On a phone a tap on ✕ empties the search, and a tap on a header sorts
+    Given the screen is a phone's, 390 pixels wide
+    When I search for "emerald" in the want field
+    And I tap the bar under the menu
+    Then only trades offering emerald should be displayed
+    When I tap the want field clear button
+    Then the want field should contain ""
+    And trades other than "emerald" should be displayed
+    When I tap the "result-amt" column header
+    Then results should be sorted by result amount descending
+    And the "result-amt" column header should show "↓#"

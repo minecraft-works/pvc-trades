@@ -1,6 +1,6 @@
 Feature: Price history in the trade details
   As a player judging a price
-  I want to see how the item's median price moved recently
+  I want to see how the item's market price moved recently
   So that I can tell whether to buy now or wait
 
   Background:
@@ -33,7 +33,7 @@ Feature: Price history in the trade details
     And the trade details show no price history
     And the trade details show no divider
 
-  @price-history
+  @price-history @error
   Scenario: Trade details still open when the history service is down
     Given the history service is down
     When I open the details of the enchanted diamond sword
@@ -66,7 +66,7 @@ Feature: Price history in the trade details
     Then the trade details show a price chart
     And the price history has a single divider above it
 
-  @price-history
+  @price-history @error
   Scenario: No trend arrows when the price trends are unavailable
     Given the price trends are unavailable
     Then no trade row shows a trend arrow
@@ -77,23 +77,23 @@ Feature: Price history in the trade details
     When I open the details of the enchanted diamond sword
     Then the price chart shows Y-axis and X-axis ticks
     When I hover near the left side of the price chart
-    Then the price chart shows a sampled median of "16"
+    Then the price chart shows a sampled market price of "16"
     When I move the pointer off the price chart
     Then the price chart shows the summary range again
 
-  @price-history
+  @price-history @keyboard
   Scenario: The price chart can be sampled with the keyboard
     Given the history service reports a price that fell 12 % this week
     When I open the details of the enchanted diamond sword
     And I focus the price chart and press ArrowLeft
-    Then the price chart shows a sampled median of "15"
+    Then the price chart shows a sampled market price of "15"
     When I press Escape on the price chart
     Then the trade details dialog should be visible
     And the price chart shows the summary range again
 
-  @price-history
+  @price-history @touch
   Scenario: The price chart can be sampled by touch
     Given the history service reports a price that fell 12 % this week
     When I open the details of the enchanted diamond sword
     And I tap the left side of the price chart
-    Then the price chart shows a sampled median of "16"
+    Then the price chart shows a sampled market price of "16"

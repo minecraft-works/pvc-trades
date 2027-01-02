@@ -72,10 +72,34 @@ Feature: Exchange rates
     When I tap "Netherite ingot"
     Then the value in "Emerald" is an estimate through "Diamond"
 
+  @touch
   Scenario: On a phone the calculator fits the screen
     When I view the dialog on a phone 390 pixels wide
     Then nothing in the exchange rates dialog scrolls sideways
     And the amount opens the number keypad
+
+  # Arrows change a closed select and move the radio group's choice; Enter on a row makes it the source
+  # and takes the focus back up to the question, so the next change starts there
+  @keyboard
+  Scenario: The keyboard alone asks the calculator: the amount, the currency, the side, and a row's currency
+    When I press "Escape"
+    Then the exchange rates dialog should be closed, its button focused
+    When I press "Enter"
+    Then the focus should be on the exchange rates' "body"
+    When I press "Tab"
+    Then the focus should be on the exchange rates' "amount"
+    When I type "9" with the keyboard
+    And I press "Tab"
+    And I press "ArrowDown"
+    Then the calculator asks what 9 "Emerald block" is worth when "Buying"
+    When I press "Tab"
+    And I press "ArrowRight"
+    Then the calculator asks what 9 "Emerald block" is worth when "Selling"
+    And the focus should be on the exchange rates' "Selling"
+    When I press "Tab"
+    And I press "Enter"
+    Then the calculator asks what 9 "Netherite ingot" is worth when "Selling"
+    And the focus should be on the exchange rates' "currency"
 
   Scenario: A well-stocked cheaper shop sets a reasonable rate despite overpriced listings
     Given playtime certificates are stocked deeply at 16 diamond blocks alongside dearer listings up to 64
@@ -89,6 +113,7 @@ Feature: Exchange rates
     And I tap "Playtime certificate"
     Then "Diamond block" reads a rate between 16 and 17
 
+  @error
   Scenario: Rates still load from live stock when market price history is unreachable
     Given market price history cannot be reached and playtime certificates are stocked deeply at 16 diamond blocks
     When I open the exchange rates dialog
@@ -104,9 +129,22 @@ Feature: Exchange rates
     When I choose "Selling"
     Then the rate history chart for "Emerald block" shows "30-day rate (Selling)"
 
-  Scenario: Rate history shows a quiet note when the history service cannot be reached
+  Scenario: Rate history without recorded points says there is none yet
     Given market price history cannot be reached and playtime certificates are stocked deeply at 16 diamond blocks
     When I open the exchange rates dialog
     And I tap "Playtime certificate"
     And I open the rate history for "Diamond block"
     Then the rate history chart for "Diamond block" shows "No 30-day rate history yet for this pair."
+
+  # ADR-067 §5: a failed load says so where it is told, with Try again; it is not mistaken for "no data"
+  @error
+  Scenario: Rate history that cannot be loaded says so, and Try again loads it
+    Given exchange rate history is available for playtime certificates in emeralds
+    And the rate history cannot be had until the connection is back
+    When I open the exchange rates dialog
+    And I tap "Playtime certificate"
+    And I open the rate history for "Emerald block"
+    Then the rate history for "Emerald block" says it couldn't load
+    When the connection is back
+    And I press Try again on the rate history for "Emerald block"
+    Then the rate history chart for "Emerald block" shows "30-day rate (Buying)"

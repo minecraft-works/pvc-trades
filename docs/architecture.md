@@ -420,10 +420,12 @@ changes) or on one shop, selected and zoomed in on its neighbourhood in its
 world, from a trade row (click or Enter, `Views.show('map', shop)`; the shop
 keeps its dot and world even past the cap, and is selected again when its
 world shows again). In the page it is a rectangle as wide as the trade table
-and down to the window's foot; Escape and Back go back to the view
-before (a view has no ✕: its tabs leave it). A route stop or a flip
-shows its shop alone in a modal (`openShop()`); a modal map takes the Map view's place
-while open, and gives it back when it closes (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
+and down to the window's foot; Back and the tabs go back to the view
+before (a view has no ✕, and Escape never leaves a view: it only closes
+modals and menus). A route stop, a flip, a plan's shop and the places of a
+picture or collectable open the same in-page Map view (`openShop()`,
+`openPlaces()`), focused on what they show, and Back returns to where they
+were opened (`app/map-view-setup.ts`). It has one dot per shop of the current results (`map/result-shops.ts`,
 every shop, uncapped), white for a player's shop and black for an admin shop, the Nearby
 circle while that filter is on, one world at a time with a toggle, and the
 selected shop's matching trades with + buttons for the cart
@@ -748,7 +750,7 @@ gallery opens from an item's pin draw it the same way (`openPlaces(places,
 draw)`), and a tile there closes the map, back to the item.
 
 **Modals that are steps** (ADR-063): a modal the player opens to look at
-something (the modal map, the Map Art viewer) is a history entry, kept by
+something (the Map Art viewer) is a history entry, kept by
 `app/modal-history.ts`: the entry holds what it shows, beside the state of
 the entry it follows (`views/map-entry.ts`, `map-art/map-art-viewer-entry.ts`,
 pure). Back past the entry closes it, Back or Forward to it (or a reload on

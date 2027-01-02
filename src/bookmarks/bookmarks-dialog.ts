@@ -17,6 +17,7 @@ import { DIALOG_IDS } from '../constants/selectors.js';
 import { copyText } from '../dialogs/copy-dialog.js';
 import { openDialog } from '../dialogs/dialog-utilities.js';
 import { getWorldDisplayName } from '../map/worlds.js';
+import { giveFocusBack } from '../rendering/focus-back.js';
 import { icon } from '../rendering/icons.js';
 import { extraIcon } from '../rendering/icons-extra.js';
 import { renderTemplate } from '../rendering/render.js';
@@ -225,10 +226,48 @@ function copyBookmarkCoords(item: BookmarkItem): void {
     });
 }
 
+/**
+ * Give the focus back to a row's Edit button once its in-place editor closed
+ * @param id - Bookmark id
+ */
+function focusEditButton(id: string): void {
+    const button = document.querySelector<HTMLButtonElement>(`.bookmark-row[data-bookmark-id="${CSS.escape(id)}"] button[title="Edit bookmark"]`);
+    if (button) { giveFocusBack(button); }
+}
+
 interface DialogControllerState {
     addForm: BookmarkFieldsState;
     editing: { id: string; form: BookmarkFieldsState } | undefined;
     linkingId: string | undefined;
+}
+
+function buildEditHandlers(state: DialogControllerState, bookmarksStore: BookmarksStore, render: () => void): InlineEditHandlers {
+    return {
+        onInput: (field, value) => {
+            if (!state.editing) { return; }
+            const next = { ...state.editing.form, [field]: value, error: '' };
+            state.editing = { id: state.editing.id, form: field === 'x' || field === 'z' ? withAutoColor(next) : next };
+            if (field === 'x' || field === 'z') { document.querySelector<HTMLElement>('.bookmark-inline-edit .bookmark-edit-swatch')?.style.setProperty('--bm-color', state.editing.form.color); }
+        },
+        onToggleWorld: () => { if (state.editing) { state.editing = { id: state.editing.id, form: withAutoColor({ ...state.editing.form, world: nextWorld(state.editing.form.world), error: '' }) }; render(); } },
+        onSave: (event) => {
+            event.preventDefault();
+            if (!state.editing) { return; }
+            const coords = validateCoords(state.editing.form);
+            if (typeof coords === 'string') { state.editing = { id: state.editing.id, form: { ...state.editing.form, error: coords } }; render(); return; }
+            const { id, form } = state.editing;
+            state.editing = undefined;
+            bookmarksStore.update(id, { x: coords.x, y: coords.y, z: coords.z, color: colorForCoords(coords.x, coords.z, form.world), world: form.world, label: form.label });
+            render();
+            focusEditButton(id);
+        },
+        onCancel: () => {
+            const id = state.editing?.id;
+            state.editing = undefined;
+            render();
+            if (id !== undefined) { focusEditButton(id); }
+        },
+    };
 }
 
 function buildDialogHandlers(
@@ -254,28 +293,11 @@ function buildDialogHandlers(
             state.addForm = freshAddForm();
             if (closeAfter) { dialogElement()?.close(); return; }
             render();
+            // Ready for the next one: a keyboard user starts again at the label
+            document.querySelector<HTMLInputElement>('#bookmark-label-input')?.focus();
         },
     };
-    const editHandlers: InlineEditHandlers = {
-        onInput: (field, value) => {
-            if (!state.editing) { return; }
-            const next = { ...state.editing.form, [field]: value, error: '' };
-            state.editing = { id: state.editing.id, form: field === 'x' || field === 'z' ? withAutoColor(next) : next };
-            if (field === 'x' || field === 'z') { document.querySelector<HTMLElement>('.bookmark-inline-edit .bookmark-edit-swatch')?.style.setProperty('--bm-color', state.editing.form.color); }
-        },
-        onToggleWorld: () => { if (state.editing) { state.editing = { id: state.editing.id, form: withAutoColor({ ...state.editing.form, world: nextWorld(state.editing.form.world), error: '' }) }; render(); } },
-        onSave: (event) => {
-            event.preventDefault();
-            if (!state.editing) { return; }
-            const coords = validateCoords(state.editing.form);
-            if (typeof coords === 'string') { state.editing = { id: state.editing.id, form: { ...state.editing.form, error: coords } }; render(); return; }
-            const { id, form } = state.editing;
-            state.editing = undefined;
-            bookmarksStore.update(id, { x: coords.x, y: coords.y, z: coords.z, color: colorForCoords(coords.x, coords.z, form.world), world: form.world, label: form.label });
-            render();
-        },
-        onCancel: () => { state.editing = undefined; render(); },
-    };
+    const editHandlers = buildEditHandlers(state, bookmarksStore, render);
     const rowActions: RowActions = {
         onToggleEnabled: (target) => { bookmarksStore.update(target.id, { disabled: isBookmarkEnabled(target) }); },
         onShowOnMap: (target) => { dialogElement()?.close(); showOnMap(target); },

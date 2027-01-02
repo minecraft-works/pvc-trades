@@ -82,7 +82,7 @@ Feature: Collectables
     Then the map shows "Nerchius Poop" at "812, 70, -1204"
     And the map draws "Nerchius Poop" as the game draws it
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the focus is on where "Nerchius Poop" was seen
 
   @collectables
@@ -138,7 +138,7 @@ Feature: Collectables
     Then the map draws "Dragon egg" at 2 places
     And the results map offers the "The End"
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the Collectables view shows
 
   @collectables @keyboard
@@ -149,9 +149,9 @@ Feature: Collectables
     When I press Enter on where "Dragon egg" was seen
     Then the map draws "Dragon egg" at 2 places
     When I press "Escape"
-    Then the map dialog should remain open
+    Then the Map view should stay open
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the focus is on where "Dragon egg" was seen
 
   @collectables @touch
@@ -184,7 +184,7 @@ Feature: Collectables
     And the Collectables view kept what it showed, drawn, at the same place
     When I show only the collectables in the shops of the search
     Then the Collectables view shows from its top
-  @collectables
+  @collectables @error
   Scenario: Without the textures every row shows its item's first letter
     Given the game's textures can't be had
     And the app is open

@@ -5,13 +5,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
-import { Then, When } from './fixtures';
+import { When } from './fixtures';
 
 /** A shop's dot that shows: not hidden behind a better deal */
 const SHOWN_DOT = '#map-container .shop-dot-marker:not(.shop-dot-marker--hidden)';
-
-/** The shop whose dot each page tapped last */
-const tapped = new WeakMap<Page, string>();
 
 /**
  * The name of the shop a dot belongs to, from its tooltip
@@ -58,16 +55,11 @@ async function waitForStillMap(page: Page): Promise<void> {
  */
 async function tapDot(page: Page, dot: Locator): Promise<void> {
     await expect(dot).toHaveCount(1);
-    tapped.set(page, await shopOfDot(dot));
     await waitForStillMap(page);
     const box = await dot.boundingBox();
     if (!box) { throw new Error('The dot is not on screen'); }
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
-
-When('I tap the dot for {int} shops', async ({ page }, count: number) => {
-    await tapDot(page, page.locator(`#map-container .shop-dot-marker[data-behind="${String(count - 1)}"]:not(.shop-dot-marker--hidden)`));
-});
 
 When('I tap the shop {string} on the map', async ({ page }, name: string) => {
     const dots = page.locator(SHOWN_DOT);
@@ -100,12 +92,4 @@ When('I tap the map where no shop is', async ({ page }) => {
     });
     if (!spot) { throw new Error('No bare ground on the map'); }
     await page.touchscreen.tap(spot.x, spot.y);
-});
-
-Then('the map shows the shop whose dot I tapped', async ({ page }) => {
-    const name = tapped.get(page);
-    expect(name, 'a dot was tapped').toBeTruthy();
-    const tooltip = page.locator('#map-container .map-shop-tooltip--selected');
-    await expect(tooltip).toBeVisible();
-    await expect(tooltip.locator('strong')).toHaveText(name ?? '');
 });

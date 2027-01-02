@@ -8,16 +8,15 @@
 import { OBSOLETE_STORAGE_KEYS } from '../constants/storage-keys.js';
 
 /**
- * Delete the keys of removed features; safe to run on every load
- * @param storage - The storage to clean, localStorage by default
+ * Delete the keys of removed features; safe to run on every load, also where
+ * the browser blocks the site's data (reading `localStorage` throws then)
+ * @param getStorage - Gives the storage to clean, localStorage by default
  */
-export function removeObsoleteStorage(storage: Pick<Storage, 'removeItem'> = localStorage): void {
-    for (const key of OBSOLETE_STORAGE_KEYS) {
-        try {
-            storage.removeItem(key);
-        } catch {
-            // Storage unavailable: nothing to clean
-            return;
-        }
+export function removeObsoleteStorage(getStorage: () => Pick<Storage, 'removeItem'> = () => localStorage): void {
+    try {
+        const storage = getStorage();
+        for (const key of OBSOLETE_STORAGE_KEYS) { storage.removeItem(key); }
+    } catch {
+        // Storage unavailable: nothing to clean
     }
 }

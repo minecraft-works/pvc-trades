@@ -163,7 +163,14 @@ index in the list), which no general redraw can know.
   something gives the focus back with `giveFocusBack()`, never `.focus()`.
 - Positional matching assumes a redraw keeps the structure; where rows are
   reordered the focus goes to whatever row is at the old place, which is what
-  a keyboard user expects after a removal, and still inside the dialog.
+  a keyboard user expects after a removal, and still inside the dialog. The
+  trade table is the exception: a refresh that lists new trades above the
+  focused one would leave the focus on another trade, where Enter or + acts
+  on a trade the player never chose, so `renderResults()`
+  (`rendering/trade-renderer.ts`) puts it back on the same trade (and the same
+  control in its row) when that trade is still drawn ("The trade row focused
+  with the keyboard keeps the focus when new trades arrive above it",
+  `features/data-refresh.feature`).
 - Hosts of "+ Cart" redraw from the list they already computed (Bargains,
   Round trips) instead of computing it again, so the cards don't move.
 - Guarded by `tests/dialog-focus.spec.ts` ("Dialog focus when an action

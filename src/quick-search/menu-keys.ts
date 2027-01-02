@@ -2,7 +2,7 @@
  * Keyboard handling of a search field menu (see autocomplete.ts).
  *
  * While the list is open: ↓/↑ move the highlight (↓ goes to the results when
- * there is no item name to complete), Enter accepts it (→ also opens a
+ * there is nothing typed to complete: no item name, no shop named), Enter accepts it (→ also opens a
  * submenu), Tab accepts a suggestion and continues to the next field. Esc
  * closes a menu opened by a click and keeps the search; while typing it closes
  * the list and lets the field clear itself. Without a list the keys behave
@@ -129,8 +129,9 @@ function acceptOnTab(context: MenuKeyContext, event: KeyboardEvent): boolean {
 }
 
 /**
- * ↓/↑ move the highlight; with no item name to complete, ↓ from the field
- * still goes into the results (the menu under typed text closes)
+ * ↓/↑ move the highlight; with nothing typed to complete (an item name, or
+ * a shop the text names), ↓ from the field still goes into the results (the
+ * menu under typed text closes)
  * @param context - The menu's state and actions
  * @param event - Keydown in the field
  * @returns True if the highlight moved
@@ -138,8 +139,8 @@ function acceptOnTab(context: MenuKeyContext, event: KeyboardEvent): boolean {
 function moveOrLeave(context: MenuKeyContext, event: KeyboardEvent): boolean {
     const { state, close, moveHighlight } = context.view;
     const down = event.key === 'ArrowDown';
-    const hasNames = state.suggestions.some(suggestion => suggestion.kind === 'name');
-    if (down && state.highlighted === -1 && state.mode.kind === 'typing' && !hasNames) {
+    const completes = state.suggestions.some(suggestion => suggestion.kind === 'name' || (suggestion.kind === 'action' && suggestion.action.completes === true));
+    if (down && state.highlighted === -1 && state.mode.kind === 'typing' && !completes) {
         close();
         return false;
     }

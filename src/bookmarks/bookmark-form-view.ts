@@ -203,7 +203,7 @@ export function inlineEditRowTemplate(id: string, form: Readonly<BookmarkFieldsS
     const swatchStyle = `--bm-color: ${form.color}`;
     return html`
         <form class="dialog-row bookmark-row bookmark-row--editing bookmark-inline-edit" data-bookmark-id=${id}
-            @submit=${handlers.onSave} @keydown=${(event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); handlers.onCancel(); } }} novalidate>
+            @submit=${handlers.onSave} @keydown=${(event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); handlers.onCancel(); } }} novalidate>
             <div class="bookmark-form-grid">
                 <div class="bookmark-label-group">
                     <span class="bookmark-swatch bookmark-edit-swatch" style=${swatchStyle} aria-hidden="true"></span>

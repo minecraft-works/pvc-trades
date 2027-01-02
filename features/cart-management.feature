@@ -107,6 +107,33 @@ Feature: Cart Management
     Then the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
     And cart line 2 should have the quantity 3
 
+  # Removing a line needs the lazy cart-undo code (ADR-021): the line must not vanish without its Undo
+  @cart @remove @error
+  Scenario: A removal whose code can't be loaded is told, the line stays, and the next try removes it
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    And the code of "the cart's removals" fails to load
+    And I open the cart dialog
+    When I remove cart line 2
+    Then I should see the message "Couldn't load the cart. Check your connection and try again."
+    And the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
+    When the connection is back
+    And I remove cart line 2
+    Then the cart lines should be "1× Emerald", "2× Blaze rod"
+    And a toast should say "Removed 16× Iron ingot" with an Undo button
+
+  @cart @remove @undo @touch
+  Scenario: On a phone the cart's buttons are made for a finger: taps raise a quantity, and remove a line Undo brings back
+    Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart
+    When I tap the cart button
+    Then the buttons of cart line 2 should be at least 44 pixels tall
+    When I tap the plus button of cart line 2 2 times
+    Then cart line 2 should have the quantity 3
+    When I tap the remove button of cart line 2
+    Then the cart lines should be "1× Emerald", "2× Blaze rod"
+    When I tap Undo in the toast
+    Then the cart lines should be "1× Emerald", "16× Iron ingot", "2× Blaze rod"
+    And cart line 2 should have the quantity 3
+
   @cart @clear @undo
   Scenario: Clearing the cart can be undone
     Given I add the "Emerald", "Iron ingot" and "Blaze rod" trades to the cart

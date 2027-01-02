@@ -1,8 +1,8 @@
 /**
  * The Route view (ADR-058): live navigation's map, in the page under the
  * search like the Map view, while navigating. Its tab shows from the start of
- * navigation to its end. Leaving the view (its ✕, Escape, Back or another
- * tab) keeps navigating: the position is still followed and stops still tick
+ * navigation to its end. Leaving the view (Back or another tab; Escape only
+ * closes modals, never a view) keeps navigating: the position is still followed and stops still tick
  * off on arrival, and the tab brings the map back. End route (or the cart's
  * Stop) ends navigation: the tab goes, and the view before comes back.
  *
@@ -38,7 +38,6 @@ export interface RouteMapPresenter {
  */
 export function createRouteView(app: App, presenter: RouteMapPresenter): RouteView {
     const handler = {
-        leavesOnEscape: true,
         show: (): void => {
             const element = navDialog();
             if (!element || element.open) { return; }

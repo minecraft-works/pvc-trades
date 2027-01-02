@@ -71,7 +71,7 @@ Feature: Sell in bulk
     And a screen reader hears "Sell 140 Diamond to 2 shops for 128 Emerald block + 8 Emerald. No buyer for 60 left"
     And the page should have no accessibility violations
 
-  @bulk
+  @bulk @error
   Scenario: Say so when nobody buys the item, and add nothing
     When I search for "dirt" in the give field
     And I open "Sell in bulk" from the Paying field
@@ -112,7 +112,7 @@ Feature: Sell in bulk
     And the plan does not sell to "Diamond buyer 1"
     And the bulk buy warns "No buyer for 28 left"
 
-  @bulk @keyboard
+  @bulk @keyboard @error
   Scenario: Set the amount by keyboard, and an empty amount asks for one
     When I search for "diamond" in the give field
     And I open "Sell in bulk" from the Paying field

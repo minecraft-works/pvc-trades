@@ -3,6 +3,13 @@
 ## Status
 **Implemented** - 2026-12
 
+**Amended 2027-01:** Escape never leaves a view; it only closes modals
+(and menus, the context menu, fullscreen). Back and the tabs leave a view.
+The Route view used to leave on Escape while the Map view did not, and
+the scenarios contradicted each other and this record. A route stop, a
+flip, a plan's shop and an item's places now open the in-page Map view,
+not a modal map (since 2026-12-29).
+
 ## Context
 
 The site began as one trade table under a search: Buying, Paying, pills.
@@ -275,10 +282,9 @@ A run of arrow keys along the tabs is one entry too, as typing is
 started goes Back, and the run ends when the focus leaves the tabs (before,
 every key was an entry, and Back went through each tab passed on the way).
 The entry remembers that view and the row's shop (`readViewEntry`), so
-Forward or a reload opens the Map view on the shop again, and the Map
-view's **Escape** goes Back to it (`Views.back`); without such an entry
+Forward or a reload opens the Map view on the shop again; without such an entry
 (the page opened at `#map`, or a search's entry since) they choose the
-trades. Escape is the view's only while no field, menu or modal has it. A fragment that names no view (a cart link, a pairing
+trades. Escape never leaves a view (amended 2027-01): Back and the tabs do. A fragment that names no view (a cart link, a pairing
 code) is left to its owner, which takes it out first.
 
 **Back undoes exactly the last step** (`features/back.feature` walks the
@@ -329,7 +335,7 @@ a row's shop out of sight comes into the middle, zoomed in at least
 as far as on its own. **A shop picked on it** (a dot clicked, with a "+N"
 too: the map then also flies in on the shops behind it) and **the shop put
 away** (a click on the map's ground) are history entries (`Views.step`, the
-entry's `steps` counting the view's entries, so Escape goes back past all of
+entry's `steps` counting the view's entries, so leaving it goes back past all of
 them, `history.go`). Zooming and moving are no entries, but each entry
 keeps where its map looks (`Views.note` on every move, `look`), with the
 shop selected (`shop`): Back and Forward fly
@@ -450,7 +456,7 @@ the maps chunk), End route (or the cart's Stop) turns it off
 down to the window's foot, like the Map view, with End route at its top right and no ✕:
 a ✕ next to End route read as "stop" but only left the view.
 
-- **Leaving keeps navigating.** Escape, Back and another tab only
+- **Leaving keeps navigating.** Back and another tab only
   leave the view: the position is still followed and stops still tick off
   on arrival (ADR-050), and the Route tab (being there says navigation
   runs) brings the map back, measured again (`invalidateSize`). Closing the
@@ -485,8 +491,9 @@ a ✕ next to End route read as "stop" but only left the view.
   view, not a button and a page with its own bar.
 - The Map Art and Collectables views no longer cover the page: no inert
   header, no focus juggling, no Esc to leave; a tab or Back leaves.
-- The results map is no longer a modal from the header; a row's map (ADR-043
-  section 6), a route stop and a flip still open it as a modal.
+- The results map is no longer a modal from the header; a row's map, a
+  route stop, a flip and a plan's shop open it in the page as the Map view
+  (amended 2027-01; they were modals until 2026-12-29).
 - Counting a gallery tab at every search costs a gallery build over the
   results (a few milliseconds with the index's lookup and wall layout kept,
   `buildGallery`'s `lookup` and its per-index layout), only while the search

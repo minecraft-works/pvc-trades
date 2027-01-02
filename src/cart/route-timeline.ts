@@ -15,6 +15,7 @@ import { toOverworldEquivalent } from '../routing/route-distance.js';
 import type { RouteStop } from '../routing/route-stop.js';
 import { navigationStore } from '../stores/index.js';
 import { describeTradeLine } from '../trade-line.js';
+import type { Trade } from '../types.js';
 import { getStopStatus } from './cart-route.js';
 
 /** What a timeline stop does when used */
@@ -23,6 +24,8 @@ export interface RouteTimelineDeps {
     readonly toggleStopCompletion: (stop: RouteStop, route: RouteStop[]) => void;
     /** Show a stop's shop on the map (outside navigation) */
     readonly showOnMap: (stop: RouteStop, y: number) => void;
+    /** Whether a stop's shop no longer has its item for sale (cart/stop-availability.ts) */
+    readonly isSoldOut: (trade: Trade) => boolean;
 }
 
 /**
@@ -89,6 +92,7 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
         }
         const coords = getStopCoords(stop);
         const shopLabel = item.trade.shopName ?? item.trade.shopOwner;
+        const soldOut = deps.isSoldOut(item.trade);
         const showOnMap = (): void => {
             if (navigationStore.isActive) {
                 deps.toggleStopCompletion(stop, route);
@@ -97,11 +101,12 @@ export function createRouteTimeline(deps: RouteTimelineDeps): (stop: RouteStop, 
             }
         };
 
-        return html`<div class="dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}">
+        return html`<div class="dialog-row timeline-stop timeline-stop-${stop.type}${netherClass} timeline-status-${status}${soldOut ? ' timeline-stop--sold-out' : ''}">
             ${dot}
             <button type="button" class="dialog-row-main timeline-content" @click=${showOnMap}>
                 <span class="dialog-row-title stop-text trade-line">${tradeLineTemplate(describeTradeLine(item.trade, { times: item.quantity }))}</span>
                 ${shopLabel ? html`<span class="dialog-row-meta stop-shop">${shopLabel}</span>` : nothing}
+                ${soldOut ? html`<span class="dialog-row-meta stop-sold-out" title="The shop has none left to sell, or its chest is full">Sold out</span>` : nothing}
             </button>
             ${forNavPanel ? nothing : html`<span class="dialog-row-figures stop-coords">
                 <span class="dialog-row-figure coord-ow" title="Overworld">${coords.overworld}</span>

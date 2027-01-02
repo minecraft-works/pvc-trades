@@ -9,6 +9,10 @@ When('{int} seconds pass', async ({ page }, seconds: number) => {
     await page.clock.runFor(seconds * 1000);
 });
 
+When('{int} minute(s) pass(es)', async ({ page }, minutes: number) => {
+    await page.clock.runFor(minutes * 60_000);
+});
+
 When('{int} milliseconds pass', async ({ page }, milliseconds: number) => {
     await page.clock.runFor(milliseconds);
 });
