@@ -69,8 +69,43 @@ Worker unit tests (`workers/*/index.test.ts`) stub `fetch`, run D1 on
   ("the want/give field's suggestions should be open"): until the lazy menu
   code arrives, Escape clears the field by design.
 
+## Steps that check what they say
+
+`npm run lint:scenarios` (and `lint:scenarios:unused` in `npm run check`)
+guards the habits whose absence let bugs through:
+
+- A step uses every value of its sentence: never a `_`-prefixed parameter.
+  "I add an overworld shop at (x, z)" finds the mock shop at those
+  coordinates (and fails for an unknown place), "I have "Iron Ingot" in my
+  favorites" stores that item, not whatever row comes first.
+- A `Then` asserts the value it names: "the route distance should be 506
+  blocks" reads 506, "all "X" trade rows should show filled stars" checks
+  X's stars. Visible is not a value.
+- A `Given` that describes the fixture ("the next shop is at (100, 200)")
+  checks it against the page instead of being an empty comment.
+- Choose fixtures that tell the behaviours apart: two sort orders that give
+  the same list, or a nearest stop that stays nearest after a move, prove
+  nothing. Say in a comment why the fixture would fail without the feature.
+- "Nothing happened" needs time to pass first: run `page.clock` past the
+  interval (or let a Back settle) before asserting that no poll, no move or
+  no navigation took place.
+- Measure only what shows: on a touch screen (`@touch`) the mouse-only rows
+  are hidden, and a hidden element measures 0.
+- Rewriting a scenario with a feature keeps its coverage: an unused step is
+  what a deleted scenario left behind; bring it back or delete the step on
+  purpose, and update the feature's intro comment and the ADR with it.
+
 ## Tags and special suites
 
+- Every feature file has an `@error`, a `@touch` and a `@keyboard` scenario
+  (`lint:scenarios`; the files that don't yet are in
+  `scripts/scenario-tags-baseline.json`, which only shrinks:
+  `npm run lint:scenarios:baseline`). A feature with no such aspect (nothing
+  to press; no failure of its own, or one another feature's scenario pins)
+  says so on the feature: `@no-touch` with a comment
+  `# @no-touch: <reason>` above `Feature:`, naming that other scenario when
+  there is one. `@touch` is not only a label: the fixtures then emulate a
+  touch screen (`isMobile`, `hasTouch`, coarse pointer).
 - `@wip` scenarios describe behaviour not built yet, each with a comment
   why; bddgen leaves them out like `@skip`.
 - The main E2E config blocks service workers; service worker tests run on a

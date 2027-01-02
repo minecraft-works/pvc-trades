@@ -199,6 +199,18 @@ function getDistanceTitle(t: Trade): string {
 export const CHEST_FULL_TITLE = 'Chest full: the shop can\'t take your payment. Not counted in prices.';
 
 /**
+ * Tooltip of the stock cell: a full or nearly full chest (ADR-038), or an admin shop's placeholder
+ * @param t - Trade
+ * @param realStock - Its stock, undefined for an admin shop
+ * @returns The title, or `nothing`
+ */
+function getStockTitle(t: Trade, realStock: number | undefined): string | typeof nothing {
+    if (t.chestFull === true) { return CHEST_FULL_TITLE; }
+    if (t.roomLimit !== undefined) { return `The chest is nearly full: room for ${t.roomLimit} trade${t.roomLimit === 1 ? '' : 's'} only`; }
+    return realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
+}
+
+/**
  * Build the content of a trade row
  * @param result - Filter result containing trade and match data
  * @param view - The row's deal, watchlist and cart state, highlights and handlers
@@ -222,8 +234,7 @@ export function buildTradeRowTemplate(result: FilterResult, view: TradeRowView):
     const stockClass = t.displayStock === 0 || full ? 'no-stock' : 'in-stock';
     // Admin shops report a placeholder: their stock is unlimited
     const realStock = getRealStock(t);
-    let stockTitle: string | typeof nothing = realStock === undefined ? 'Admin shop: unlimited stock' : nothing;
-    if (full) { stockTitle = CHEST_FULL_TITLE; }
+    const stockTitle = getStockTitle(t, realStock);
     const starTitle = view.isFavorite ? 'Stop watching' : 'Watch: alert when its price drops';
 
     return html`

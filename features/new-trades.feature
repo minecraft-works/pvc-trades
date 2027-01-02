@@ -1,3 +1,5 @@
+# @no-keyboard: no key of its own; the New filter is a Buying menu row turned on with the arrows and Enter like any other (exclude-and-hide.feature's @keyboard scenario picks one so), and the highlight is drawn on the row
+@no-keyboard
 Feature: New trades in the last 24 hours
   As a player looking for fresh offers
   I want to see which trades appeared in the last 24 hours
@@ -30,7 +32,7 @@ Feature: New trades in the last 24 hours
     Then the "Netherite Ingot" trade should have a "new" indicator
     And the "Iron Ingot" trade should be highlighted as new
 
-  @new-trades @fallback
+  @new-trades @fallback @error
   Scenario: Without the history's new trades, only trades that appear during the visit are highlighted
     Given the history Worker fails to report new trades
     And the app is loaded with dynamic mock data and price history
@@ -48,3 +50,15 @@ Feature: New trades in the last 24 hours
     Then the "Netherite Ingot" trade should have a "new" indicator
     When a day passes
     Then the "Netherite Ingot" trade should not be highlighted as new
+
+  # A touch screen leaves the filters' counts out of the menu's rows: the bar under the menu tells it
+  @new-trades @filter @touch
+  Scenario: On a touch screen the New filter is a tap, and the bar under the menu tells how many trades it leaves
+    Given the history Worker reports the "Iron Ingot" trade as new
+    And the app is loaded with dynamic mock data and price history
+    When I tap the Buying field
+    And I tap "New in the last 24 hours" in the Buying menu
+    Then the bar under the menu should read "Show 1 trade"
+    When I tap the bar under the menu
+    Then I should see only 1 trades
+    And the "Iron Ingot" trade should be highlighted as new

@@ -7,6 +7,7 @@ import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { Given, Then, When } from './fixtures';
 import { cartQuantity, parseOffer } from './helpers/cart-offers';
+import { fullChestStock } from './helpers/full-chest';
 
 const NOTICE = '#cheaper-cart';
 
@@ -72,6 +73,16 @@ Given('two farms sell golden carrots, one for half the price of the other', asyn
     const data = { data: [1, 2].map(index => shop(index, `Carrot farm ${String(index)}`, [recipe([64, 'GOLDEN_CARROT'], [128 / 2 ** index, 'EMERALD'])])) };
     served.set(page, data);
     await openWithShops(page, data);
+});
+
+Given('two farms sell golden carrots, one for half the price of the other but with its chest full', async ({ page }) => {
+    const cheaper = { ...recipe([64, 'GOLDEN_CARROT'], [32, 'EMERALD']), stock: fullChestStock('GOLDEN_CARROT', 64) };
+    await openWithShops(page, {
+        data: [
+            shop(1, 'Carrot farm 1', [recipe([64, 'GOLDEN_CARROT'], [64, 'EMERALD'])]),
+            shop(2, 'Carrot farm 2', [cheaper]),
+        ],
+    });
 });
 
 Given('two farms sell golden carrots and sand, one for half the price of the other', async ({ page }) => {

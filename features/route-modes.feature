@@ -1,3 +1,5 @@
+# @no-error: the mode is a local choice between two, with no request, load or input of its own that can fail: a broken saved plan starting dynamic is route-plan-store.test.ts's, the mode shared with the game mod is device-sync.feature's
+@no-error
 Feature: Route modes
   As a player following a shopping route
   I want to choose between a route that is planned again as I move and one that keeps its order
@@ -54,6 +56,18 @@ Feature: Route modes
     Then the route should be static
     When I press "ArrowLeft" on the route's mode
     Then the route should be dynamic
+
+  # Dynamic would lead to the Iron ingot, near me: only the tapped static mode keeps the Diamond sword first
+  @route @route-mode @touch
+  Scenario: On a touch screen a tap chooses the static route, on buttons made for a finger
+    When I tap the cart button
+    And I tap the "Route" tab of the cart
+    Then the Route tab lists "Diamond sword" first
+    And the route's mode buttons should be at least 44 pixels tall
+    When I tap "Static" in the route's mode
+    Then the route should be static
+    When I navigate as "TestPlayer" from (790, 400)
+    Then the navigation should lead to the "Diamond sword" trade
 
   # A flip's steps keep their trade order even in a dynamic route: the iron
   # bought at the Iron Mine (0, 0) is what the Smithy (300, 0) pays for

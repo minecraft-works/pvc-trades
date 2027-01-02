@@ -1,3 +1,5 @@
+# @no-error: the unified map has no failure of its own: a player feed that fails is live-navigation's "While the map server does not answer the last position holds…", tiles the server lacks are tile-loading's "Overview stays visible when the server has no detail tiles"
+@no-error
 Feature: Unified Multi-World Navigation
   As a player shopping across dimensions
   I want to see all shops on a single unified map
@@ -57,6 +59,27 @@ Feature: Unified Multi-World Navigation
     Then the tooltip should show nether coordinates
     And the tooltip should show overworld equivalent coordinates
 
+  # Leaflet's stop markers are tab stops: focusing one brings it into view and
+  # opens its tooltip, the keyboard's hover
+  @navigation @nether-style @tooltip @keyboard
+  Scenario: By keyboard the nether stop is reached on the map, shown with both its coordinates
+    Given player "TestPlayer" is in the overworld at (0, 0)
+    When I open the navigation dialog with the nether shop
+    And I Tab from the map to the nether stop marker
+    Then the nether stop marker is in the map's view, with the focus
+    And the tooltip should show nether coordinates
+    And the tooltip should show overworld equivalent coordinates
+
+  # The Blaze rod shop at Nether (100, 50) is drawn at (800, 400); the player
+  # stands 110 blocks away, out of reach of the shop's list, which would cover it
+  @navigation @nether-style @touch
+  Scenario: On a touch screen a tap on the nether stop, drawn on the overworld map at 8× its place, ticks it off
+    Given player "TestPlayer" is in the overworld at (690, 400)
+    And I open the navigation dialog with a nether shop at (100, 50)
+    When I tap the nether stop marker
+    Then the cart is empty: the stop was bought
+    And I should see "Route complete! 🎉"
+
   # ============================================================================
   # Player Position Across Worlds
   # ============================================================================
@@ -97,8 +120,8 @@ Feature: Unified Multi-World Navigation
   @navigation @route @unified
   Scenario: Route line connects shops across both worlds
     Given player "TestPlayer" is in the overworld at (0, 0)
-    And there is an overworld shop at (400, 400)
-    And there is a nether shop at (100, 100)
+    And there is an overworld shop at (100, 200)
+    And there is a nether shop at (-683, -101)
     When I open the navigation dialog with both shops
     Then the route line should connect all stops
     And the route should go from player to nearest shop

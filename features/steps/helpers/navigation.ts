@@ -25,6 +25,9 @@ const CLOCK_SLICE_MS = 50;
 /** The map server's player list is polled this often (config `squaremap.playerRefreshMs`) */
 const PLAYER_POLL_MS = 1000;
 
+/** A poll the map server leaves unanswered ends after this long (`PLAYER_FETCH_TIMEOUT_MS`, src/map/players.ts) */
+const PLAYER_FETCH_TIMEOUT_MS = 3000;
+
 /** Player position the app exposes after applying a poll */
 export interface AppliedPlayerPosition {
     x: number;
@@ -146,19 +149,21 @@ export async function runPlayerPolls(page: Page, count = 2): Promise<void> {
  * On a page whose time runs on Playwright's clock, step it on in small slices
  * until a poll has applied a position, instead of waiting for the next poll
  * in real time. With the clock paused, whatever the position starts (the shop
- * tooltip, the arrival timer) started at most one slice before the clock stopped
+ * tooltip, the arrival timer) started at most one slice before the clock stopped.
+ * A poll still waiting for a map server that did not answer ends at its time-out first
  * @param page
  * @param target
  * @param target.x
  * @param target.z
  */
 export async function stepClockUntilPosition(page: Page, target: { x: number; z: number }): Promise<void> {
-    for (let elapsed = 0; elapsed < 2 * PLAYER_POLL_MS; elapsed += CLOCK_SLICE_MS) {
+    const limit = PLAYER_FETCH_TIMEOUT_MS + 2 * PLAYER_POLL_MS;
+    for (let elapsed = 0; elapsed < limit; elapsed += CLOCK_SLICE_MS) {
         await page.clock.runFor(CLOCK_SLICE_MS);
         const position = await appliedPlayerPosition(page);
         if (position?.x === target.x && position.z === target.z) { return; }
     }
-    throw new Error(`No player poll applied (${target.x}, ${target.z}) within ${2 * PLAYER_POLL_MS} ms of page time`);
+    throw new Error(`No player poll applied (${target.x}, ${target.z}) within ${limit} ms of page time`);
 }
 
 /**

@@ -9,6 +9,7 @@ import { NAMED_SHULKER_FLIP_DATA } from '../../tests/helpers/flip-mocks';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { fullChestStock } from './helpers/full-chest';
 
 const SELECTOR_TRADE_ROW = '.trade-row';
 const SELECTOR_SHOP_PILL = '#scope-pills [data-pill="shop"]';
@@ -79,6 +80,16 @@ Given('the app is loaded with the same flip at three pairs of shops', async ({ p
 
 Given('the app is loaded with a flip in a named shulker of emerald blocks', async ({ page }) => {
     await loadFlipShopData(page, NAMED_SHULKER_FLIP_DATA);
+});
+
+Given('the app is loaded with a profitable flip between two players, but the chest of {string} is full', async ({ page }, shopName: string) => {
+    expect(FLIP_SHOP_DATA.data.map(shop => shop.shopName), 'a shop of the flip').toContain(shopName);
+    const data = {
+        data: FLIP_SHOP_DATA.data.map(shop => (shop.shopName === shopName
+            ? { ...shop, recipes: shop.recipes.map(recipe => ({ ...recipe, stock: fullChestStock(recipe.resultItem.type, recipe.resultItem.amount) })) }
+            : shop)),
+    };
+    await loadFlipShopData(page, data);
 });
 
 /** Items a mine sells and a smithy buys back for more: a round trip each */
@@ -245,6 +256,10 @@ When('I open the Round trips tab of the Opportunities dialog', async ({ page }) 
 
 Then('I should see {int} flip(s)', async ({ page }, count: number) => {
     await expect(page.locator('.flip-card')).toHaveCount(count);
+});
+
+Then('the Round trips tab should say {string}', async ({ page }, text: string) => {
+    await expect(page.locator('#flips-body')).toHaveText(text);
 });
 
 Then('the flip\'s first line should read {string}', async ({ page }, text: string) => {

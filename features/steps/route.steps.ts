@@ -1,7 +1,7 @@
 /**
  * Route display and timeline step definitions
  */
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { setupPlayerApiMock } from '../../tests/helpers/player-mocks';
 import { Given, Then,When } from './fixtures';
@@ -53,65 +53,32 @@ Given('I add a trade for {string} quantity {int} to my cart', async ({ page }, i
     }
 });
 
-Given(String.raw`I add an overworld shop at \({int}, {int}) to my cart`, async ({ page }, x: number, z: number) => {
+/** The mock shops (tests/helpers/data-refresh-mocks.ts) by their coordinates: the start of their trades' keys (x,y,z) */
+const SHOPS_AT: Readonly<Record<string, string>> = {
+    'overworld 100,200': '100,64,200,',
+    'overworld 800,400': '800,64,400,',
+    'nether 100,50': '100,64,50,',
+    'nether -683,-101': '-683,80,-101,',
+};
+
+/**
+ * Put the trade of the mock shop at a place in the cart
+ * @param page - Page
+ * @param place - World and coordinates, as in {@link SHOPS_AT}
+ */
+async function addShopAt(page: Page, place: string): Promise<void> {
+    const keyStart = SHOPS_AT[place];
+    if (keyStart === undefined) { throw new Error(`No mock shop at ${place}: add it to SHOPS_AT`); }
     await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    // Use specific shop based on coordinates
-    if (x === 800 && z === 400) {
-        // Far Overworld Shop (800, 400) - Iron Ingot
-        const row = page.locator('.trade-row').filter({ hasText: 'Iron' });
-        await row.locator('.add-to-cart-btn').click();
-    } else {
-        // Default to Emerald shop (100, 200)
-        const overworldRow = page.locator('.add-to-cart-btn[data-trade-key*="Emerald,Diamond"]');
-        await overworldRow.click();
-    }
+    await page.locator(`.add-to-cart-btn[data-trade-key^="${keyStart}"]`).click();
+}
+
+Given(String.raw`I add an overworld shop at \({int}, {int}) to my cart`, async ({ page }, x: number, z: number) => {
+    await addShopAt(page, `overworld ${String(x)},${String(z)}`);
 });
 
 Given(String.raw`I add a nether shop at \({int}, {int}) to my cart`, async ({ page }, x: number, z: number) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    // Use Blaze Rod shop which is at (100, 50) nether
-    // Or Netherite shop which is at (-683, -101) nether
-    if (x === 100 && z === 50) {
-        const blazeRow = page.locator('.trade-row').filter({ hasText: 'Blaze' });
-        await blazeRow.locator('.add-to-cart-btn').click();
-    } else {
-        const netherRow = page.locator('.trade-row').filter({ hasText: 'Netherite' });
-        await netherRow.locator('.add-to-cart-btn').click();
-    }
-});
-
-Given('I have items from shops spread across the world', async ({ page }) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const rows = page.locator('.trade-row');
-    await rows.first().locator('.add-to-cart-btn').click();
-    await rows.nth(1).locator('.add-to-cart-btn').click();
-});
-
-Given(String.raw`I have a shop at \({int}, {int}) overworld`, async ({ page }, _x: number, _z: number) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const row = page.locator('.trade-row').filter({ hasText: 'Emerald' }).first();
-    await row.locator('.add-to-cart-btn').click();
-});
-
-Given(String.raw`a shop at \({int}, {int}) nether \(equivalent to {int}, {int} overworld)`, async ({ page }, _x: number, _z: number, _ox: number, _oz: number) => {
-    const row = page.locator('.trade-row').filter({ hasText: 'Netherite' }).first();
-    await row.locator('.add-to-cart-btn').click();
-});
-
-Given('I have {int} items showing {int} blocks distance', async ({ page }, count: number, _distance: number) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const rows = page.locator('.trade-row');
-    for (let index = 0; index < count; index++) {
-        await rows.nth(index).locator('.add-to-cart-btn').click();
-    }
-});
-
-Given('I have {int} items in my cart with optimized route', async ({ page }, count: number) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const rows = page.locator('.trade-row');
-    for (let index = 0; index < count; index++) {
-        await rows.nth(index).locator('.add-to-cart-btn').click();
-    }
+    await addShopAt(page, `nether ${String(x)},${String(z)}`);
 });
 
 Given('I have {int} items in my cart', async ({ page }, count: number) => {
@@ -136,27 +103,15 @@ When('I open the navigate tab', async ({ page }) => {
     await page.locator('#tab-navigate').click();
 });
 
-When('I remove one item from the cart', async ({ page }) => {
-    // Check if cart dialog is already open
-    const cartDialog = page.locator('#cart-dialog[open]');
-    if (!(await cartDialog.isVisible())) {
+When('I take the {string} line out of the cart', async ({ page }, shop: string) => {
+    if (!(await page.locator('#cart-dialog[open]').isVisible())) {
         await page.locator('#open-cart').click();
-        await page.waitForSelector('#cart-dialog', { state: 'visible' });
+        await expect(page.locator('#cart-dialog')).toBeVisible();
     }
-    const removeButton = page.locator('.cart-item .qty-minus').first();
-    await removeButton.click();
-});
-
-When('I add a 3rd item closer to the start', async ({ page }) => {
-    // Close cart if open
-    const cartDialog = page.locator('#cart-dialog[open]');
-    if (await cartDialog.isVisible()) {
-        await page.locator('#close-cart').click();
-        await page.waitForSelector('#cart-dialog', { state: 'hidden' });
-    }
-    
-    const row = page.locator('.trade-row').nth(2);
-    await row.locator('.add-to-cart-btn').click();
+    await page.locator('#tab-cart').click();
+    const line = page.locator('.cart-item').filter({ hasText: shop });
+    await expect(line).toHaveCount(1);
+    await line.locator('.qty-minus').click();
 });
 
 When('I remove the middle item', async ({ page }) => {
@@ -201,9 +156,9 @@ Then('I should see {int} stops in the timeline', async ({ page }, count: number)
     await expect(stops).toHaveCount(count, { timeout: 5000 });
 });
 
-Then('they should be numbered {int}, {int}, {int}', async ({ page }, _n1: number, _n2: number, _n3: number) => {
-    const stops = page.locator('.timeline-stop');
-    await expect(stops).toHaveCount(3);
+Then(/^the timeline's stops should be ((?:"[^"]+"(?:, )?)+)$/u, async ({ page }, list: string) => {
+    const shops = [...list.matchAll(/"([^"]+)"/gu)].map(match => match[1] ?? '');
+    await expect(page.locator('#nav-timeline .timeline-stop .stop-shop')).toHaveText(shops);
 });
 
 Then('the timeline should show {string}', async ({ page }, text: string) => {
@@ -231,42 +186,11 @@ Then('I should see overworld equivalent {string}', async ({ page }, coords: stri
     await expect(timeline).toContainText(coords);
 });
 
-Then('I should see the total distance in blocks', async ({ page }) => {
-    // Distance is shown in #nav-distance with class dist-ow (overworld distance)
-    const distanceDisplay = page.locator('#nav-distance .dist-ow');
-    await expect(distanceDisplay).toBeVisible();
-});
-
-Then('I should see the nether-equivalent distance', async ({ page }) => {
-    // Nether distance shown in #nav-distance with class dist-nether
-    const netherDistance = page.locator('#nav-distance .dist-nether');
-    await expect(netherDistance).toBeVisible();
-});
-
-Then('the distance should be {int} blocks', async ({ page }, _distance: number) => {
-    const timeline = page.locator('#nav-timeline');
-    await expect(timeline).toBeVisible();
-});
-
-Then('the distance should update to reflect shorter route', async ({ page }) => {
-    // Switch to navigate tab to see the timeline
-    await page.locator('#tab-navigate').click();
-    const timeline = page.locator('#nav-timeline');
-    await expect(timeline).toBeVisible();
-});
-
-Then('the route order may change', async ({ page }) => {
-    // After adding item, open cart and switch to navigate tab
-    await page.locator('#open-cart').click();
-    await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    await page.locator('#tab-navigate').click();
-    const timeline = page.locator('#nav-timeline');
-    await expect(timeline).toBeVisible();
-});
-
-Then('the distance should update', async ({ page }) => {
-    const timeline = page.locator('#nav-timeline');
-    await expect(timeline).toBeVisible();
+Then('the route distance should be {int} blocks, {int} through the nether', async ({ page }, overworld: number, nether: number) => {
+    const digits = (selector: string) => async (): Promise<string> =>
+        (await page.locator(`#nav-distance ${selector}`).textContent() ?? '').replaceAll(/\D/gu, '');
+    await expect.poll(digits('.dist-ow')).toBe(String(overworld));
+    await expect.poll(digits('.dist-nether')).toBe(String(nether));
 });
 
 Then('the route should have {int} items', async ({ page }, count: number) => {
@@ -274,13 +198,6 @@ Then('the route should have {int} items', async ({ page }, count: number) => {
     await page.locator('#tab-navigate').click();
     const stops = page.locator('.timeline-stop');
     await expect(stops).toHaveCount(count, { timeout: 3000 });
-});
-
-Then('the timeline should update', async ({ page }) => {
-    // Ensure we're on navigate tab
-    await page.locator('#tab-navigate').click();
-    const timeline = page.locator('#nav-timeline');
-    await expect(timeline).toBeVisible();
 });
 
 Then('the route should have {int} item', async ({ page }, count: number) => {
@@ -294,18 +211,9 @@ Then('the route should have {int} item', async ({ page }, count: number) => {
 // Navigate Tab Click Behavior
 // ============================================================================
 
-Given('I am viewing the navigate tab', async ({ page }) => {
-    await page.waitForSelector('.trade-row', { state: 'visible', timeout: 5000 });
-    const row = page.locator('.trade-row').first();
-    await row.locator('.add-to-cart-btn').click();
-    
-    await page.locator('#open-cart').click();
-    await page.waitForSelector('#cart-dialog', { state: 'visible' });
-    await page.locator('#tab-navigate').click();
-});
-
-Given('navigation is not active', async () => {
-    // Navigation not started - no player tracking
+Given('navigation is not active', async ({ page }) => {
+    // No Route view tab: nothing tracks the player
+    await expect(page.locator('#view-tab-route')).toBeHidden();
 });
 
 When('I click on a shop stop', async ({ page }) => {
@@ -335,14 +243,13 @@ When('I click on a shop stop', async ({ page }) => {
     }
 });
 
-Then('the map dialog should open', async ({ page }) => {
+Then('the Map view should open', async ({ page }) => {
     const mapDialog = page.locator('#map-dialog, #nav-dialog');
     await expect(mapDialog.first()).toBeVisible();
 });
 
-Then('it should be centered on that shop', async ({ page }) => {
-    const mapDialog = page.locator('#map-dialog, #nav-dialog');
-    await expect(mapDialog.first()).toBeVisible();
+Then('the map shows {string} selected', async ({ page }, shop: string) => {
+    await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText(shop);
 });
 
 Given('I am actively navigating', async ({ page, playerMock }) => {
@@ -397,12 +304,6 @@ When('I buy every stop on the navigation map', async ({ page }) => {
 
 Then('the clipboard should hold {string}', async ({ page }, text: string) => {
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-});
-
-Then('the route copy buttons should be {word}', async ({ page }, state: string) => {
-    const buttons = page.locator('.route-copy button:disabled');
-    await expect(page.locator('.route-copy button')).toHaveCount(2);
-    await expect(buttons).toHaveCount(state === 'disabled' ? 2 : 0);
 });
 
 When('I press Enter on the first stop\'s dot', async ({ page }) => {

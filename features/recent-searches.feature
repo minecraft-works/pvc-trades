@@ -3,7 +3,7 @@ Feature: Recent searches
   I want the searches I made offered when I open a search field's menu
   So that I can make one again, with its pills, in one pick
 
-  @search
+  @search @keyboard
   Scenario: A search made with Enter is offered under Recent, and choosing it restores it
     Given the app is loaded with mock shop data
     Then the Buying menu should show no recent searches
@@ -42,7 +42,7 @@ Feature: Recent searches
     When I forget the recent search "diamond"
     Then the Buying menu should show no recent searches
 
-  @search @accessibility
+  @search @accessibility @keyboard
   Scenario: Recent searches are kept across visits and work from the keyboard
     Given the app is loaded with mock shop data
     When I search for "diamond" in the want field
@@ -60,6 +60,31 @@ Feature: Recent searches
     And the recent search "diamond" should be highlighted
     When I press "Enter"
     Then the want field should contain "diamond"
+
+  # Storage another page wrote, or a write cut short: not JSON at all
+  @search @error
+  Scenario: Recent searches saved broken are dropped, and new ones are kept again
+    Given the recent searches were saved as "[{query: sword" on an earlier visit
+    And the app is loaded with mock shop data
+    Then the Buying menu should show no recent searches
+    When I press "Escape"
+    And I search for "diamond" in the want field
+    And I press "Enter"
+    And I click the want field clear button
+    And I open the Buying menu
+    Then the Buying menu should list the recent searches "diamond"
+
+  @search @touch
+  Scenario: On a touch screen a recent search is forgotten and chosen with taps
+    Given the recent searches "sword" and "diamond" were kept on an earlier visit
+    And the app is loaded with mock shop data
+    When I tap the Buying field
+    Then the Buying menu should list the recent searches "sword, diamond"
+    When I tap the Forget button of the recent search "sword"
+    Then the Buying menu should list the recent searches "diamond"
+    When I tap the recent search "diamond"
+    Then the want field should contain "diamond"
+    And the address should contain "buy=diamond"
 
   @search @accessibility
   Scenario: A search kept while the menu is open does not move its rows

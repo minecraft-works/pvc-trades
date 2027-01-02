@@ -5,7 +5,8 @@
  * the trade table; the search, its pills and the header's tools stay. The
  * address names the view (`#map-art`, none for the trades): a tab click (or
  * a row's click, to the Map view on its shop) is a history entry, so Back
- * goes to the view before, and so does the view's ✕ or Escape. The other views load on
+ * goes to the view before. Escape never leaves a view: it only closes modals
+ * (and menus). The other views load on
  * demand and enable their tab with what shows and hides them; until then the
  * tab is disabled and an address naming it waits. Each tab counts what the
  * search has there while it narrows (text or a pill).
@@ -19,7 +20,7 @@ import { giveFocusBack } from '../rendering/focus-back.js';
 import { isScopeActive } from '../search/scope.js';
 import { searchScopeStore } from '../stores/index.js';
 import type { Trade } from '../types.js';
-import { isPlainKey, isTransientView, parseViewHash, readViewEntry, stepView, tabKeyStep, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
+import { isTransientView, parseViewHash, readViewEntry, stepView, tabKeyStep, type ViewEntryState, viewHash, type ViewId, VIEWS } from '../views/views.js';
 import type { App, ViewHandler, Views } from './app.js';
 import { getInputValue, SEARCH_GIVE_ID, SEARCH_WANT_ID } from './dom.js';
 import { createScrollMemory } from './scroll-memory.js';
@@ -263,18 +264,6 @@ function wireTabs(app: App, state: ViewsState): void {
 }
 
 /**
- * Whether Escape is the shown view's to leave it with: not typed into a field or a menu, no modal open
- * @param event - The key press
- * @returns True when it is
- */
-function isLeavingKey(event: KeyboardEvent): boolean {
-    if (event.key !== 'Escape' || event.defaultPrevented || !isPlainKey(event)) { return false; }
-    const target = event.target instanceof Element ? event.target : undefined;
-    if (target?.closest('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="menu"]')) { return false; }
-    return document.querySelector('dialog:modal') === null;
-}
-
-/**
  * Turn a view off (the Route view when navigation ends): its tab goes, and if it shows, the view before comes back
  * @param app - The app's handlers
  * @param state - The views' state
@@ -310,13 +299,6 @@ export function createViews(app: App): Views {
         }, 0);
     });
     globalThis.addEventListener('hashchange', () => { follow(app, state); });
-    // Escape leaves the Map and Route views, like Back and their tabs
-    document.addEventListener('keydown', (event) => {
-        if (state.handlers.get(state.current)?.leavesOnEscape === true && isLeavingKey(event)) {
-            event.preventDefault();
-            leave(app, state);
-        }
-    });
     return {
         enable: (view, handler) => {
             state.handlers.set(view, handler);

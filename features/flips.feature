@@ -1,3 +1,5 @@
+# @no-error: the Round trips tab has no failure of its own: the Opportunities dialog's code failing to load is chains.feature's "The Opportunities dialog that fails to load is told, and open on the next try", and no flip to offer is the "No flips right now" message the full-chest and hidden-shop outlines below check
+@no-error
 Feature: Flip finder
   As a trader
   I want to see where I can buy an item cheaply and sell it to another shop for more
@@ -72,3 +74,53 @@ Feature: Flip finder
     Then I should see the message "Hidden: all shops of Ann"
     When I open the Round trips tab of the Opportunities dialog
     Then I should see 0 flips
+
+  # "✓ In cart" takes the place of "+ Cart": the focus stays on it
+  @flips @keyboard
+  Scenario: The Round trips tab and its cart button work by keyboard
+    Given the app is loaded with a profitable flip between two players
+    When I open the Opportunities dialog with the keyboard
+    And I press the right arrow on the Bargains tab
+    Then the Round trips tab should be selected and focused
+    When I press Tab until the flip's cart button has the focus
+    And I press "Enter"
+    Then the cart badge should show 30
+    And the flip's cart button should have the focus, reading "✓ In cart"
+
+  @flips @touch
+  Scenario: On a touch screen a swipe goes to the round trips, and a tap adds one on a button made for a finger
+    Given the app is loaded with a profitable flip between two players
+    When I tap the Opportunities button
+    And I swipe left on the Opportunities dialog
+    Then the Round trips tab should be selected
+    And the flip's cart button should be at least 44 pixels tall
+    When I tap the flip's cart button
+    Then the cart badge should show 30
+
+  # Iron Mine → Smithy is the only flip (Ann's own outlet doesn't count): it is
+  # offered unless the excluded leg is left out
+  @flips @full-chest
+  Scenario Outline: A round trip through a shop whose chest is full is not offered
+    Given the app is loaded with a profitable flip between two players, but the chest of "<shop>" is full
+    When I open the Round trips tab of the Opportunities dialog
+    Then I should see 0 flips
+    And the Round trips tab should say "No flips right now. Check back after the next shop update."
+
+    Examples:
+      | shop      |
+      | Iron Mine |
+      | Smithy    |
+
+  @flips @hide
+  Scenario Outline: A round trip through the shops of an owner I hid on an earlier visit is not offered
+    Given I hid all shops of "<owner>" on an earlier visit
+    And the app is loaded with a profitable flip between two players
+    When I open the Round trips tab of the Opportunities dialog
+    Then I should see 0 flips
+    And the Round trips tab should say "No flips right now. Check back after the next shop update."
+
+    # Ann's Iron Mine is where the flip buys, Ben's Smithy where it sells
+    Examples:
+      | owner |
+      | Ann   |
+      | Ben   |

@@ -1,4 +1,4 @@
-Feature: Favorites Watchlist
+Feature: Watchlist
   As a player shopping for items
   I want to watch items I'm interested in buying
   So that I can quickly find them and be told when their price drops
@@ -33,7 +33,7 @@ Feature: Favorites Watchlist
     Then the star should be filled
     And the focused star should be filled
 
-  @favorites @add @autocomplete
+  @favorites @add @autocomplete @keyboard
   Scenario: Typing in the add row suggests item names
     When I open the favorites dialog
     And I type "bla" in the add input
@@ -44,7 +44,7 @@ Feature: Favorites Watchlist
     When I press "Enter" in the add input
     Then "Blaze rod" should be in my favorites
 
-  @favorites @add @autocomplete
+  @favorites @add @autocomplete @keyboard
   Scenario: Escape closes the suggestions but not the dialog
     When I open the favorites dialog
     And I type "bla" in the add input
@@ -131,7 +131,7 @@ Feature: Favorites Watchlist
 
   @favorites @remove
   Scenario: Remove favorite from dialog
-    Given I have "Diamond Pickaxe" in my favorites
+    Given I have "Iron Ingot" in my favorites
     When I open the favorites dialog
     And I click the delete button for the item
     Then the item should not be in my favorites
@@ -153,6 +153,29 @@ Feature: Favorites Watchlist
     When I click the watchlist button in the menu
     Then I should see the favorites dialog
 
+  # Its code loads on demand, first after the data load (ADR-021): a click must not go unanswered
+  @favorites @dialog @error
+  Scenario: A watchlist whose code fails to load is told, and opens on the next try
+    Given the code of "the watchlist" fails to load
+    And I refresh the page
+    When I click the watchlist button in the menu
+    Then I should see the message "Couldn't load the watchlist. Check your connection and try again."
+    And I should not see the favorites dialog
+    When the connection is back
+    And I click the watchlist button in the menu
+    Then I should see the favorites dialog
+
+  @favorites @add @remove @touch
+  Scenario: On a phone a tap on a row's star watches the item, and the watchlist's buttons are made for a finger
+    When I tap the star on a "Blaze rod" trade row
+    Then all "Blaze rod" trade rows should show filled stars
+    And "Blaze rod" should be in my favorites
+    When I tap the watchlist button
+    Then the watchlist buttons of "Blaze rod" should be at least 44 pixels tall
+    When I tap Stop watching "Blaze rod"
+    Then "Blaze rod" should not be in my favorites
+    And the favorites badge should be hidden
+
   @favorites @dialog
   Scenario: Empty favorites shows helpful message
     Given I have no favorites
@@ -162,11 +185,11 @@ Feature: Favorites Watchlist
 
   @favorites @dialog
   Scenario: Favorites dialog shows all watched items
-    Given I have "Diamond Pickaxe" in my favorites
-    And I have "Mending Book" in my favorites
+    Given I have "Iron Ingot" in my favorites
+    And I have "Blaze rod" in my favorites
     When I open the favorites dialog
-    Then I should see "Diamond Pickaxe" in the favorites list
-    And I should see "Mending Book" in the favorites list
+    Then I should see "Iron Ingot" in the favorites list
+    And I should see "Blaze rod" in the favorites list
 
   # ============================================================================
   # Adding New Items via Dialog Inline Form
@@ -193,14 +216,14 @@ Feature: Favorites Watchlist
 
   @favorites @filter
   Scenario: Filter to show only favorited items
-    Given I have "Diamond Pickaxe" in my favorites
+    Given I have "Iron Ingot" in my favorites
     When I click the favorites filter button
     Then I should only see trades for favorited items
     And the favorites button should show active state
 
   @favorites @filter
   Scenario: Toggle favorites filter off
-    Given I have "Diamond Pickaxe" in my favorites
+    Given I have "Iron Ingot" in my favorites
     And the favorites filter is active
     When I click the favorites filter button
     Then I should see all trades
@@ -212,8 +235,8 @@ Feature: Favorites Watchlist
 
   @favorites @visual
   Scenario: Favorited items show filled star
-    Given I have "Diamond Pickaxe" in my favorites
-    Then all "Diamond Pickaxe" trade rows should show filled stars
+    Given I have "Iron Ingot" in my favorites
+    Then all "Iron Ingot" trade rows should show filled stars
 
   @favorites @visual
   Scenario: Non-favorited items show hollow star
@@ -241,7 +264,7 @@ Feature: Favorites Watchlist
 
   @favorites @persistence
   Scenario: Favorites persist across page refresh
-    Given I have "Diamond Pickaxe" in my favorites
+    Given I have "Iron Ingot" in my favorites
     When I refresh the page
-    Then I should still have "Diamond Pickaxe" in my favorites
-    And "Diamond Pickaxe" trade rows should show filled stars
+    Then I should still have "Iron Ingot" in my favorites
+    And "Iron Ingot" trade rows should show filled stars

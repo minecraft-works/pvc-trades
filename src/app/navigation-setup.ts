@@ -34,6 +34,8 @@ export function createNavigation(app: App): Navigation {
         updatePlayerToNextLine: () => { loaded()?.navUpdatesHandler.updatePlayerToNextLine(); },
         updateLiveDistance: () => { loaded()?.navUpdatesHandler.updateLiveDistance(); },
         stopNavigation: () => { loaded()?.liveNav.stopNavigation(); },
+        // Only a loaded navigation shows stops to mark: new data never loads its code
+        shopDataChanged: () => { loaded()?.shopDataChanged(); },
         setupControls: () => {
             document.querySelector('#start-navigation')?.addEventListener('click', () => {
                 handlers.use(({ liveNav }) => { liveNav.toggleNavigation(); }, reportLoadFailure);

@@ -62,13 +62,23 @@ Feature: Back goes back
     When I show the route stop "Blaze" on the map
     And I list the trades of the shop on the map
     Then a shop filter is on
-    And the map dialog should be closed
+    And the Map view should be closed
     When I go back in the browser
     Then the shop filter should be hidden
-    And the map dialog should remain open
+    And the Map view should stay open
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the cart dialog should be open
+
+  # The maps' code loads after the first data load; reloaded without it, a row's map can't show: its step is undone
+  @back @map @error
+  Scenario: A row's map whose code fails to load is told, and leaves no history entry behind
+    Given the code of "the map" fails to load
+    When I reload the page
+    And I open the map for the "Diamond sword" trade
+    Then I should see the message "Couldn't load the map. Check your connection and try again."
+    And the trades show in the table
+    And the step that failed left no history entry: Back leaves the app
 
   @back @search
   Scenario: A search from a row's menu, right after typing: Back returns to the typed search
@@ -106,15 +116,25 @@ Feature: Back goes back
     And I go back in the browser
     Then the page is back where I left it
 
+  # A phone scrolls by the finger, with momentum, and its window is short on its side: the place is still the one left
+  @back @views @map @touch
+  Scenario: On a phone, Back from the map of a row tapped halfway down the trades returns to where the finger left them
+    When I swipe the trades halfway down on a phone on its side
+    And I tap the trade row in the middle of the window
+    Then the map dialog should be visible
+    When I go back in the browser
+    Then the trades show in the table
+    And the page is back where I left it
+
   @back @views @map @keyboard
   Scenario: Escape on a row's Map view does not leave it; Back returns to the trades
     When I open the map for the "Diamond sword" trade
-    Then the map dialog should remain open
+    Then the Map view should stay open
     When I press Escape with focus on the page body
-    Then the map dialog should remain open
+    Then the Map view should stay open
     When I go back in the browser
     Then the trades show in the table
-    And the map dialog should be closed
+    And the Map view should be closed
 
   @back @views @map
   Scenario: Listing a shop's trades from the Map view when that shop is already filtered leaves no stale map entry
@@ -125,10 +145,10 @@ Feature: Back goes back
     When I open the map for the "Diamond sword" trade
     And I right-click the selected shop on the map
     And I click the map's "All 2 trades" button
-    Then the map dialog should be closed
+    Then the Map view should be closed
     When I choose the "Collectables" tab
     Then the Collectables view shows
     When I go back in the browser
     Then the trades show in the table
     And the shop filter should show "Enchanted Items Shop"
-    And the map dialog should be closed
+    And the Map view should be closed

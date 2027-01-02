@@ -7,16 +7,17 @@ import { SHOPS_OR_DATA_ROUTE_REGEX } from '../../tests/helpers/endpoints';
 import { mockConfigRoute } from '../../tests/helpers/test-config';
 import { setupColoredTileMocks } from '../../tests/helpers/tile-map-mocks';
 import { Given, Then, When } from './fixtures';
+import { fullChestStock } from './helpers/full-chest';
 
 const SELECTOR_BARGAIN_CARD = '#bargains-body .bargain-card';
 
-function shop(shopName: string, shopOwner: string, x: number, gives: readonly [number, string], takes: readonly [number, string]): object {
+function shop(shopName: string, shopOwner: string, x: number, gives: readonly [number, string], takes: readonly [number, string], stock = 3 * gives[0]): object {
     return {
         shopName,
         shopOwner,
         location: `${String(x)}.0, 64.0, 0.0`,
         world: 'World',
-        recipes: [{ stock: 3 * gives[0], resultItem: { type: gives[1], name: '', amount: gives[0] }, item1: { type: takes[1], name: '', amount: takes[0] } }],
+        recipes: [{ stock, resultItem: { type: gives[1], name: '', amount: gives[0] }, item1: { type: takes[1], name: '', amount: takes[0] } }],
     };
 }
 
@@ -30,11 +31,12 @@ const DIAMOND_SHOPS = [
 /**
  * Elytras at what Ben, Cy and Gus ask (20, 20 and 25 diamonds), and at Ann's Sky Shop
  * @param annAsks - Ann's price in diamonds
+ * @param annStock - Ann's stock
  * @returns The four shops
  */
-function elytraShops(annAsks: number): readonly object[] {
+function elytraShops(annAsks: number, annStock = 3): readonly object[] {
     return [
-        shop('Sky Shop', 'Ann', 0, [1, 'ELYTRA'], [annAsks, 'DIAMOND']),
+        shop('Sky Shop', 'Ann', 0, [1, 'ELYTRA'], [annAsks, 'DIAMOND'], annStock),
         shop('Wings', 'Ben', 300, [1, 'ELYTRA'], [20, 'DIAMOND']),
         shop('Glide', 'Cy', 600, [1, 'ELYTRA'], [20, 'DIAMOND']),
         shop('Feathers', 'Gus', -300, [1, 'ELYTRA'], [25, 'DIAMOND']),
@@ -57,6 +59,30 @@ Given('the app is loaded with an elytra far below what other owners ask', async 
 
 Given('the app is loaded with elytras all at the usual price', async ({ page }) => {
     await openWithShops(page, [...DIAMOND_SHOPS, ...elytraShops(19)]);
+});
+
+/** Stock enough to fill the chest of a shop selling one elytra a trade */
+const FULL_CHEST_ELYTRAS = fullChestStock('ELYTRA', 1);
+
+Given('the app is loaded with an elytra far below what other owners ask, in a shop whose chest is full', async ({ page }) => {
+    await openWithShops(page, [...DIAMOND_SHOPS, ...elytraShops(10, FULL_CHEST_ELYTRAS)]);
+});
+
+/**
+ * Hal's Hangar sells an elytra for 10 diamonds, as cheap as Ann
+ * @param stock - Its stock
+ * @returns The shop
+ */
+function hangar(stock: number): object {
+    return shop('Hangar', 'Hal', 1200, [1, 'ELYTRA'], [10, 'DIAMOND'], stock);
+}
+
+Given('the app is loaded with an elytra far below what other owners ask, and one as cheap at Hal\'s Hangar', async ({ page }) => {
+    await openWithShops(page, [...DIAMOND_SHOPS, ...elytraShops(10), hangar(3)]);
+});
+
+Given('the app is loaded with an elytra far below what other owners ask, and one as cheap at Hal\'s Hangar, whose chest is full', async ({ page }) => {
+    await openWithShops(page, [...DIAMOND_SHOPS, ...elytraShops(10), hangar(FULL_CHEST_ELYTRAS)]);
 });
 
 Then('the Bargains tab should be selected', async ({ page }) => {

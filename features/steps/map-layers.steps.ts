@@ -98,10 +98,6 @@ Then('the {string} layer shows {string} on the map', async ({ page }, label: str
     await expect(layerChoice(page, label, choice)).toHaveAttribute('aria-checked', 'true');
 });
 
-Then('the map\'s title counts {string}', async ({ page }, counted: string) => {
-    await expect(page.locator('#map-title')).toHaveText(new RegExp(`(: |, )${counted}(,|$)`, 'u'));
-});
-
 Then('the map shows no collectables or pictures', async ({ page }) => {
     await expect(page.locator('#map-dialog .placed-marker')).toHaveCount(0);
 });

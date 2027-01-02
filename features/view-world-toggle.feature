@@ -162,6 +162,53 @@ Feature: View World Toggle
     And I should see "Route complete! 🎉"
 
   # ============================================================================
+  # Keyboard, touch, and a saved view the map can't show
+  # ============================================================================
+
+  # In auto mode the world button is off, so Tab passes it by
+  @navigation @view-toggle @manual @keyboard
+  Scenario: By keyboard the view mode and the world are switched, the world button joining the Tab order once the view is manual
+    Given player "TestPlayer" is in the overworld at (0, 0)
+    And I open the navigation dialog with items from both worlds
+    When I move the keyboard focus to the Route view's "view mode" button
+    And I press "Tab"
+    Then the focus is on the Route view's "End route" button
+    When I press "Shift+Tab"
+    And I press "Enter"
+    Then the view mode should change to "manual"
+    When I press "Tab"
+    Then the focus is on the Route view's "world" button
+    When I press "Enter"
+    Then the view should switch to nether
+    And nether tiles should be loaded
+    And the focus is on the Route view's "world" button
+
+  # In auto mode the world button is off: it takes no tap until the view is manual
+  @navigation @view-toggle @manual @touch
+  Scenario: On a phone the view mode and world buttons are big enough for a finger, and a tap switches the world
+    Given the screen is a phone's, 390 pixels wide
+    And player "TestPlayer" is in the overworld at (0, 0)
+    And I open the navigation dialog with items from both worlds
+    When I tap the Route view's "view mode" button
+    Then the view mode should change to "manual"
+    And the Route view's "view mode" and "world" buttons take a finger 44 pixels tall
+    When I tap the Route view's "world" button
+    Then the view should switch to nether
+    And nether tiles should be loaded
+
+  # The saved view is checked when the page starts: a world the map has no
+  # tiles for (or garbage) is dropped, the manual mode kept. The player is in
+  # the Nether, so a view that followed them would show the Nether instead
+  @navigation @view-toggle @persistence @error
+  Scenario: A saved view of a world the map can't show falls back to the overworld, still manual
+    Given player "TestPlayer" is in the nether at (100, 50)
+    And the saved view is manual, on the world "the_end"
+    And I start navigation with items from both worlds
+    Then the view mode should still be "manual"
+    And the view should remain on overworld
+    And the navigation map shows the "overworld" and its tiles only
+
+  # ============================================================================
   # Follow Mode + World Toggle (Nether Player Bug Scenarios)
   # ============================================================================
 

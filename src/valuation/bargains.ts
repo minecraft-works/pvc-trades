@@ -4,8 +4,9 @@
  * Offers of expensive items and currencies far below what the other owners
  * ask (ADR-059): the deals that make a real difference, like a vote diamond
  * for 3 playtime certificates where the rest ask 4 to 8. An offer is compared
- * with the median price of the other owners selling the same item for the
- * same currency (each owner counted once, at their cheapest), not with the
+ * with the market price of the other owners selling the same item for the
+ * same currency (each owner counted once, at their cheapest; stock-weighted
+ * `reasonablePrice`, ADR-069), not with the
  * market's reference price: that needs more independent shops than rare
  * items have, so their Deal % is only an estimate (ADR-018, ADR-037). The
  * saving is valued in emeralds, so a bargain in certificates and one in
@@ -32,7 +33,7 @@ export interface Bargain {
     readonly trade: Trade;
     /** Its lot in base units (valuation names) */
     readonly lot: PairLot;
-    /** What the other owners ask per item: the median of their cheapest offers, in base units of the currency */
+    /** What the other owners ask per item: the stock-weighted market price of their cheapest offers (ADR-069), in base units of the currency */
     readonly usualPrice: number;
     /** How many other owners sell the item for the currency */
     readonly owners: number;
@@ -164,7 +165,7 @@ function evaluate(offers: readonly Offer[], options: BargainOptions): Bargain | 
 
 /**
  * Find the bargains: for each item and currency, the cheapest offer when it
- * is at least `minDiscount` below the other owners' median price, saves at
+ * is at least `minDiscount` below the other owners' market price, saves at
  * least `minSaving` diamonds a use and sells a currency or an item worth at
  * least `minItemValue` diamonds. Only tradable, single-cost offers outside
  * hidden shops count, as offers and as the usual price.

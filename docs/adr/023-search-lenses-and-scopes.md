@@ -191,7 +191,8 @@ There are no new buttons. Each search field is the picker for its side:
   keeps the search, and the next Esc clears the field. Enter always closes the menu: it
   picks the highlighted row, if any (a category or filter too, which a click
   picks in place), and otherwise just keeps the typed search. ↓ in a field moves into the menu,
-  or into the results when there is no item name to complete. `/` and
+  or into the results when there is nothing typed to complete: no item name, and no shop or
+  owner the text names (those rows are completions too, else the keys could never reach them). `/` and
   Ctrl+F only focus the field.
 
 ### 4. One pill row shows the state

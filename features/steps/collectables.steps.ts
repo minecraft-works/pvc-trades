@@ -413,15 +413,6 @@ Then(/^the place button of "([^"]+)" counts (\d+) places?$/u, async ({ page }, n
     if (String(count) !== '1') { await expect(placeButton(page, String(name))).toHaveAccessibleName(`Where ${String(name)} was seen: ${String(count)} places`); }
 });
 
-Then('the map has no legend of deals: places have none', async ({ page }) => {
-    await expect(page.locator('#map-dialog .map-legend')).toHaveCount(0);
-});
-
-Then('the map is titled {string} and says {string}', async ({ page }, title: string, text: string) => {
-    await expect(page.locator('#map-title')).toHaveText(title);
-    await expect(page.locator('#map-coords')).toHaveText(text);
-});
-
 Then('the map shows {string} at {string}', async ({ page }, name: string, coordinates: string) => {
     await expect(page.locator('#map-dialog')).toBeVisible();
     await expect(page.locator('#map-container .map-shop-tooltip--selected')).toContainText(name);

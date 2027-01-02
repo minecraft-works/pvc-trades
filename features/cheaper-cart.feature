@@ -33,7 +33,7 @@ Feature: Cheaper cart
     Then the cart says "Save 50 % on 1 item"
     And the cart's first line is still where it was drawn
 
-  @cart @cheaper-cart
+  @cart @cheaper-cart @error
   Scenario: Swap items one by one, one of them can't be bought in full
     Given two farms sell golden carrots and sand, one for half the price of the other
     When I add the trade "64 Golden carrot for 64 Emerald" to the cart 2 times
@@ -76,3 +76,50 @@ Feature: Cheaper cart
     When I add the trade "64 Golden carrot for 32 Emerald" to the cart 2 times
     And I open the cart dialog
     Then the cart says nothing about a cheaper cart
+
+  # Carrot farm 2's offer is the swap of "Swap the one item, then undo it":
+  # only leaving it out keeps the cart quiet
+  @cart @cheaper-cart @full-chest
+  Scenario: No swap to a shop whose chest is full
+    Given two farms sell golden carrots, one for half the price of the other but with its chest full
+    When I add the trade "64 Golden carrot for 64 Emerald" to the cart 2 times
+    And I open the cart dialog
+    Then the cart says nothing about a cheaper cart
+
+  @cart @cheaper-cart @hide
+  Scenario: No swap to a shop I hid on an earlier visit
+    Given I hid all shops of "Farmer 2" on an earlier visit
+    And two farms sell golden carrots, one for half the price of the other
+    When I add the trade "64 Golden carrot for 64 Emerald" to the cart 2 times
+    And I open the cart dialog
+    Then the cart says nothing about a cheaper cart
+
+  # The notice goes away with the swap: the focus stays in the cart, not lost to the page
+  @cart @cheaper-cart @keyboard
+  Scenario: Review and swap by keyboard, the focus kept in the cart
+    Given two farms sell golden carrots, one for half the price of the other
+    When I add the trade "64 Golden carrot for 64 Emerald" to the cart 2 times
+    And I open the cart dialog
+    And I press Tab until the cheaper cart's Review has the focus
+    And I press "Enter"
+    Then the cheaper cart's review is open
+    And the cheaper cart's Review has the focus
+    When I press Tab until the review's "Swap 1 item" has the focus
+    And I press "Enter"
+    Then the cart holds the trade "64 Golden carrot for 32 Emerald" 2 times
+    And the cart says nothing about a cheaper cart
+    And the cart dialog's body has the focus
+
+  @cart @cheaper-cart @touch
+  Scenario: On a touch screen the review is a tap away, its buttons made for a finger
+    Given two farms sell golden carrots, one for half the price of the other
+    When I add the trade "64 Golden carrot for 64 Emerald" to the cart 2 times
+    And I tap the cart button
+    Then the cart says "Save 50 % on 1 item"
+    When I tap the cheaper cart's Review
+    Then the cheaper cart's buttons should be at least 44 pixels tall
+    When I tap the review's "Swap 1 item"
+    Then the cart holds the trade "64 Golden carrot for 32 Emerald" 2 times
+    When I tap Undo in the toast
+    Then the cart holds the trade "64 Golden carrot for 64 Emerald" 2 times
+    And the cart says "Save 50 % on 1 item"

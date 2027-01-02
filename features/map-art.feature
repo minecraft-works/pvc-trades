@@ -24,6 +24,19 @@ Feature: Map art pictures
     When I open the picture of "Garden" from its row
     Then the viewer goes through 2 pictures
 
+  # The viewer's history entry opens it again on a reload (ADR-063); without the map art it can't: it says so and is left
+  @map-art @error
+  Scenario: A picture open as the page reloads while the map art can't be had is told and closed, the trades staying
+    Given a player sent the picture of "Sunset" from the game
+    And the app is open
+    When I open the picture of "Sunset" from its row
+    Then the viewer shows "Sunset"
+    When the history Worker cannot serve the map art index until the connection is back
+    And I reload the page
+    Then I should see the message "Couldn’t load the map art. Check your connection and try again."
+    And the viewer is closed
+    And the trades show in the table
+
   @map-art
   Scenario: A map nobody sent has a greyed picture icon
     Given a player sent the picture of "Sunset" from the game
@@ -102,7 +115,7 @@ Feature: Map art pictures
     When I press the pin of the photo "Chess"
     Then the map draws the picture "Chess"
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the focus is on the pin of the photo "Chess"
 
   @map-art @touch
@@ -127,9 +140,9 @@ Feature: Map art pictures
     When I show all the places of "Chess" on the map
     Then the results map offers the "Nether"
     When I press "Escape"
-    Then the map dialog should remain open
+    Then the Map view should stay open
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the viewer shows "Chess"
 
   @map-art
@@ -159,7 +172,7 @@ Feature: Map art pictures
     When I press the pin of the photo "Chess"
     Then the results map offers the "Nether"
     When I go back in the browser
-    Then the map dialog should be closed
+    Then the Map view should be closed
     And the photos are small and show no text
     And the focus is on the pin of the photo "Chess"
 

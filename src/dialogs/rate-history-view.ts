@@ -153,7 +153,13 @@ export async function renderRateHistory(slot: HTMLElement, options: RateHistoryV
         days: DAYS,
     });
     if (!slot.isConnected) { return; }
-    const model = history && buildModel(history, options, scaleFactor);
+    // A failed load says so and offers Try again (ADR-067 §5); an answer without points is "no history yet"
+    if (!history) {
+        renderTemplate(html`<p class="rate-history-empty rate-history-failed">Couldn't load the rate history.
+            <button type="button" class="dialog-button rate-history-retry" @click=${() => { void renderRateHistory(slot, options); }}>Try again</button></p>`, slot);
+        return;
+    }
+    const model = buildModel(history, options, scaleFactor);
     if (!model) {
         renderTemplate(html`<p class="rate-history-empty">No 30-day rate history yet for this pair.</p>`, slot);
         return;

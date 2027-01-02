@@ -82,6 +82,8 @@ When('I open the map of an overworld shop', async ({ page }) => {
 
 Then('player positions should not have been polled', async ({ page }) => {
     const { polls } = await streamScenario(page);
+    // Several poll intervals (squaremap.playerRefreshMs) on the page's clock: a page polling beside the stream would have by now
+    await page.clock.runFor(5000);
     expect(polls()).toBe(0);
 });
 

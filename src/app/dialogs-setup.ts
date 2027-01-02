@@ -101,6 +101,9 @@ export function createShopMap(app: App): ShopMap {
         }
         void import('./map-view-setup.js').then(({ openInMapView }) => { openInMapView(app, target, returnTo); });
     };
+    const failed = toastLoadFailure('the map');
+    /** The history entry (`history.state`) whose map couldn't load, once told */
+    let toldOn: unknown;
     return {
         load: handler.load,
         openShop: (x, y, z, world) => { openInMap({ kind: 'shop', shop: { x, y, z, world } }); },
@@ -114,8 +117,11 @@ export function createShopMap(app: App): ShopMap {
             openInMap({ kind: 'places', places, draw });
         },
         showResultsView: (request) => {
-            const failed = toastLoadFailure('the map');
             handler.use((shopMap) => { shopMap.showResultsView(request); }, (error) => {
+                // Told once, for the entry it failed on, and only while the Map view shows: another draw waiting for the
+                // same code (a tab that comes on draws the view again) fails with it, and going back twice leaves the app
+                if (app.views.current() !== 'map' || history.state === toldOn) { return; }
+                toldOn = history.state;
                 failed(error);
                 app.views.fallBack('map');
             });

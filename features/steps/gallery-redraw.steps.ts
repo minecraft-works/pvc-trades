@@ -90,7 +90,8 @@ function sale(type: string, name: string): unknown {
     return { resultItem: { type, name, amount: 1 }, item1: { type: 'DIAMOND', name: '', amount: 2 }, stock: 5 };
 }
 
-When('the shop no longer sells {string}, only {string} and the bundle {string}', async ({ page }, _gone: string, kept: string, bundle: string) => {
+When('the shop no longer sells {string}, only {string} and the bundle {string}', async ({ page }, gone: string, kept: string, bundle: string) => {
+    expect([kept, bundle], 'what the shop keeps').not.toContain(gone);
     await refreshShopDataWith(page, { data: [{
         shopName: 'Gallery', shopOwner: 'Ann', world: 'World',
         location: `${String(PLACE.x)}.0, ${String(PLACE.y)}.0, ${String(PLACE.z)}.0`,

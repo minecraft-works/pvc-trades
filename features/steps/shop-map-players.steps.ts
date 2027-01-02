@@ -69,10 +69,6 @@ When('I click on the distance cell of a nether shop', async ({ page, multiPlayer
     await openShopMapForWorld(page, multiPlayerMock, 'nether');
 });
 
-When(String.raw`I click on the distance cell of an overworld shop at \({int}, {int}\)`, async ({ page, multiPlayerMock }, _x: number, _z: number) => {
-    await openShopMapForWorld(page, multiPlayerMock, 'overworld');
-});
-
 Then('the map should show player marker for {string}', async ({ page }, playerName: string) => {
     // Markers are kept while hidden, so check for a visible one (on the map or on its edge)
     const marker = page.locator(`${SELECTOR_PLAYER_MARKER}:visible, ${SELECTOR_EDGE_MARKER}:visible`).filter({ hasText: playerName });
@@ -158,13 +154,4 @@ When('I show the first overworld shop of my route on the map', async ({ page, mu
     await expect(page.locator(SELECTOR_MAP_DIALOG)).toBeVisible();
     await expect.poll(() => page.evaluate(() => Boolean((globalThis as unknown as { __leafletMap?: unknown }).__leafletMap))).toBe(true);
     await waitForAnimationFrames(page);
-});
-When('I click the player {string} on the map', async ({ page }, name: string) => {
-    // A real click where the player's dot is drawn: whatever is on top there gets it
-    const marker = page.locator(`${SELECTOR_PLAYER_MARKER}[data-player="${name}"]`);
-    await expect(marker).toBeVisible();
-    await waitForAnimationFrames(page);
-    const box = await marker.boundingBox();
-    if (!box) { throw new Error(`${name} is not on the map`); }
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 });

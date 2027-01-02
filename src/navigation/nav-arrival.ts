@@ -3,7 +3,9 @@
  * reached after the player stood at it for ARRIVAL_DWELL_MS, while the map
  * server gives the position (with the game mod reporting, only the mod ticks
  * stops off). A stop unticked by hand while the player stands at it stays
- * open until they have left it once.
+ * open until they have left it once. A feed without the player (offline, or
+ * the map server unreachable) stops the count: a stop is never reached on a
+ * position from before.
  *
  * @module navigation/nav-arrival
  */
@@ -37,6 +39,12 @@ export interface NavArrivalDeps {
 export interface NavArrival {
     /** Check whether the player reached the next stop (after each position, and when the dwell is up) */
     checkAutoAdvance: () => void;
+    /**
+     * The feed no longer has the player (offline, or the map server can't be
+     * reached): where they stand is unknown, so no stop is reached from their
+     * last position; the 5 seconds start over at the next position
+     */
+    losePlayer: () => void;
 }
 
 /**
@@ -108,5 +116,12 @@ export function createNavArrival(state: NavState, deps: NavArrivalDeps, onReache
         onReached();
     }
 
-    return { checkAutoAdvance };
+    function losePlayer(): void {
+        const now = arrivalOf(state.session);
+        now.cancelDwell?.();
+        now.cancelDwell = undefined;
+        now.arrival = undefined;
+    }
+
+    return { checkAutoAdvance, losePlayer };
 }

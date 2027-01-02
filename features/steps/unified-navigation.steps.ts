@@ -2,7 +2,7 @@
  * Step definitions for unified multi-world navigation
  * All shops displayed on a single map using overworld-equivalent coordinates
  */
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { Given, Then,When } from './fixtures';
 import { expectMarkerAt, waitForPlayerPosition } from './helpers/navigation';
@@ -24,14 +24,31 @@ const SELECTOR_TAB_NAVIGATE = '#tab-navigate';
 // GIVEN Steps
 // ============================================================================
 
-Given(String.raw`there is a nether shop at \({int}, {int}\)`, async ({ page }, _x: number, _z: number) => {
-    // The mock data already has nether shops - this step documents the setup
+/**
+ * Whether the shop data has a trade at a place: trade keys start with x,y,z,world
+ * @param page - Page
+ * @param place - The shop's coordinates and whether it is in the nether
+ * @param place.x - Its x
+ * @param place.z - Its z
+ * @param place.nether - True for a nether shop
+ * @returns True when a trade row is there
+ */
+async function hasShopAt(page: Page, place: { readonly x: number; readonly z: number; readonly nether: boolean }): Promise<boolean> {
+    const keys = await page.locator(SELECTOR_ADD_TO_CART).evaluateAll(buttons => buttons.map(button => (button as HTMLElement).dataset['tradeKey'] ?? ''));
+    return keys.some((key) => {
+        const [x, , z, world = ''] = key.split(',', 4);
+        return Number(x) === place.x && Number(z) === place.z && /nether/iu.test(world) === place.nether;
+    });
+}
+
+Given(String.raw`there is a nether shop at \({int}, {int}\)`, async ({ page }, x: number, z: number) => {
     await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: DEFAULT_TIMEOUT });
+    expect(await hasShopAt(page, { x, z, nether: true }), `a nether shop at (${String(x)}, ${String(z)}) in the mock data`).toBe(true);
 });
 
-Given(String.raw`there is an overworld shop at \({int}, {int}\)`, async ({ page }, _x: number, _z: number) => {
-    // The mock data already has overworld shops - this step documents the setup
+Given(String.raw`there is an overworld shop at \({int}, {int}\)`, async ({ page }, x: number, z: number) => {
     await page.waitForSelector(SELECTOR_TRADE_ROW, { state: 'visible', timeout: DEFAULT_TIMEOUT });
+    expect(await hasShopAt(page, { x, z, nether: false }), `an overworld shop at (${String(x)}, ${String(z)}) in the mock data`).toBe(true);
 });
 
 Given('I open the navigation dialog with the nether shop', async ({ page }) => {
@@ -229,16 +246,49 @@ Then('the player marker should stay at approximately the same map position', asy
 // THEN Steps - Route Display
 // ============================================================================
 
+/**
+ * The points of the dashed route line (nav-map.ts) and the stops of the route, read from Leaflet: the line may lie outside the view
+ * @param page - Page
+ * @returns Both counts; points undefined without a line
+ */
+async function routeLineAndStops(page: Page): Promise<{ stops: number; points: number | undefined }> {
+    return page.evaluate(() => {
+        const stops = globalThis.__navCurrentWorldRoute?.length ?? 0;
+        const layers: unknown[] = [];
+        globalThis.__navMap?.eachLayer((layer) => { layers.push(layer); });
+        const line = layers.find((layer): layer is { getLatLngs: () => unknown[] } =>
+            (layer as { options?: { dashArray?: unknown } }).options?.dashArray === '10, 5' && typeof (layer as { getLatLngs?: unknown }).getLatLngs === 'function');
+        return { stops, points: line?.getLatLngs().length };
+    });
+}
+
 Then('the route line should connect all stops', async ({ page }) => {
-    // In follow mode the map is centered on the player, so the line may be outside the viewport
-    const polyline = page.locator('path.leaflet-interactive');
-    await expect(polyline.first()).toBeAttached();
+    await expect.poll(() => routeLineAndStops(page), { message: 'route line points and stops' }).toEqual({ stops: 2, points: 2 });
 });
 
-Then('the route should go from player to nearest shop', async ({ page }) => {
-    // Route should exist and be visible
-    const markers = page.locator(SELECTOR_NAV_ROUTE_MARKER);
-    await expect(markers.first()).toBeVisible();
+/**
+ * Whether the navigation's first open stop is the nearest to a place (overworld-equivalent)
+ * @param page - Page
+ * @param from - The player's place
+ * @param from.x - Its x
+ * @param from.z - Its z
+ * @param from.world - Its world
+ * @returns True when it is
+ */
+async function firstStopIsNearest(page: Page, from: { readonly x: number; readonly z: number; readonly world: string }): Promise<boolean> {
+    return page.evaluate((place) => {
+        const route = globalThis.__navCurrentRoute ?? [];
+        const scale = /nether/iu.test(place.world) ? 8 : 1;
+        const distances = route.map(stop => Math.hypot(stop.displayX - place.x * scale, stop.displayZ - place.z * scale));
+        const first = distances[0];
+        return first !== undefined && first <= Math.min(...distances);
+    }, from);
+}
+
+Then('the route should go from player to nearest shop', async ({ page, playerMock }) => {
+    const { x, z } = playerMock.state.position;
+    const world = playerMock.state.world ?? 'World';
+    await expect.poll(() => firstStopIsNearest(page, { x, z, world }), { message: 'the first stop is the nearest (overworld-equivalent)' }).toBe(true);
 });
 
 Then('the distance should be calculated using 8x nether coordinates', async ({ page }) => {

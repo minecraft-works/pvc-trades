@@ -138,6 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
             favoritesUI.checkAlerts();
             startHistoryUpdates();
             app.onShopData?.();
+            app.navigation.shopDataChanged();
         },
     });
     const quickSearch = createQuickSearch(app);

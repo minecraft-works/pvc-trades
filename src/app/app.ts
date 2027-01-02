@@ -101,8 +101,6 @@ export interface ViewHandler {
     readonly hide: () => void;
     /** The search ran again while the view shows */
     readonly searched?: () => void;
-    /** Escape leaves the view (back to the view before), when no field, menu or modal has it */
-    readonly leavesOnEscape?: boolean;
     /** Back or Forward within the view: show what the entry (`history.state`) says (the Map view's look and shop) */
     readonly restore?: (entry: unknown) => void;
     /** A gallery's layer on the Map view (Collectables, Art), if it has one */
@@ -131,7 +129,7 @@ export interface Views {
     readonly step: (shown: object) => void;
     /** Keep something in the current history entry without a new one (where the Map view's map looks) */
     readonly note: (patch: object) => void;
-    /** Leave the view shown (its ✕, Escape): back to the view before when this page showed it, else to the trades */
+    /** Leave the view shown: back to the view before when this page showed it, else to the trades */
     readonly back: () => void;
     /** A view's code failed to load: if it is the one chosen, the step that chose it is undone (Back to the view before), or, for an address that named it, the trades show in its place (no new history entry) */
     readonly fallBack: (view: ViewId) => void;
@@ -157,6 +155,8 @@ export interface Navigation {
     readonly updateLiveDistance: () => void;
     /** End navigation (when navigating) */
     readonly stopNavigation: () => void;
+    /** New shop data: mark again the route's sold-out stops, when the navigation's code is in */
+    readonly shopDataChanged: () => void;
     /** Wire the cart's Start Navigation button */
     readonly setupControls: () => void;
 }

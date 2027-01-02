@@ -90,7 +90,7 @@ export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
     const suggestionsOf = createShopSuggestionSource();
     const getShopSuggestions = (): readonly ShopSuggestion[] => suggestionsOf(deps.getTrades());
 
-    function shopAction(suggestion: ShopSuggestion): MenuEntry {
+    function shopAction(suggestion: ShopSuggestion, completes = false): MenuEntry {
         const current = isSameShop(deps.getScope().shop, suggestion.filter);
         const action: ActionSuggestion = {
             current,
@@ -98,6 +98,7 @@ export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
             detail: suggestion.detail,
             actionLabel: suggestion.kind === 'shop' ? 'Show only this shop' : 'Show only shops of this player',
             tone: 'who',
+            ...(completes && { completes }),
             accept: () => { deps.setShop(current ? undefined : suggestion.filter); },
         };
         return { kind: 'action', action };
@@ -154,7 +155,7 @@ export function createShopMenu(deps: FieldMenuDeps): ShopMenu {
         const typedShops = rankShopSuggestions(all, typed, MAX_TYPED_SHOPS).filter(suggestion => suggestion !== admin);
         return [
             ...(admin ? [adminAction(counts)] : []),
-            ...typedShops.map(suggestion => shopAction(suggestion)),
+            ...typedShops.map(suggestion => shopAction(suggestion, true)),
             {
                 kind: 'submenu', label: 'Shops & owners',
                 detail: shop ? formatShopFilter(shop) : plural(counts.owners, 'owner'),

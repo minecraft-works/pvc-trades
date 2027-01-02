@@ -1,3 +1,6 @@
+# @no-touch: no control of its own; how a query is read is the same whoever types it, and typing and tapping the search on a phone are search-and-filter.feature's @touch scenario
+# @no-keyboard: no control of its own; the search field's keys are search-and-filter.feature's @keyboard scenarios
+@no-touch @no-keyboard
 Feature: Search Variations
   As a player searching for trades
   I want flexible search that handles different input formats
@@ -20,7 +23,7 @@ Feature: Search Variations
       | iron ingot | Iron     |
       | ironingot  | Iron     |
 
-  @search @security
+  @search @security @error
   Scenario: Hostile or unusual search input is handled safely
     Then none of these searches should run injected code or break the page:
       | query                                    |

@@ -34,7 +34,7 @@ Feature: Tile Loading
     When I open the navigation map with a far-away shop item
     Then tiles containing the block position (50000, 50000) should be requested at both levels
 
-  @tiles @missing @fallback
+  @tiles @missing @fallback @error
   Scenario: Overview stays visible when the server has no detail tiles
     Given the map server has no detail tiles
     When I open the navigation map with an overworld item
@@ -49,6 +49,24 @@ Feature: Tile Loading
     And I zoom the map out to level -1
     When I pan the map far to the east
     Then detail tiles east of the first view should be requested
+
+  # Chosen from the overview, the view east of the one seen so far has no
+  # detail yet: a pinch that ends in it must load it (the gesture fires no
+  # zoom events until it ends)
+  @tiles @dynamic @touch
+  Scenario: On a phone, pinching into the overview loads the detail tiles of the new view
+    Given the navigation map is open with an overworld item
+    When I pinch the navigation map to level -3
+    And I pinch the navigation map to level -1 on a spot 4000 blocks east of its middle
+    Then the navigation map shows the detail tiles of its whole view
+
+  @tiles @dynamic @pan @keyboard
+  Scenario: Moving the map with the arrow keys requests the tiles of the new area
+    Given the navigation map is open with an overworld item
+    When I zoom the navigation map out with the "-" key
+    And I press "ArrowRight" 10 times on the navigation map
+    Then the navigation map requests detail tiles east of where it looked before
+    And the navigation map keeps the keyboard focus
 
   # The detail tile under the player (512 blocks per tile, e.g. (13, -8) for
   # (7000, -4000)) and the overview tile around it must be requested.

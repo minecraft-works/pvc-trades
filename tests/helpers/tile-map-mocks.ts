@@ -45,7 +45,7 @@ export async function setupColoredTileMocks(page: Page): Promise<void> {
  * Mock data with shops in both overworld and nether
  * Includes multiple shops for testing route display, timeline, and coordinate display
  */
-const MULTI_WORLD_SHOP_DATA = {
+export const MULTI_WORLD_SHOP_DATA = {
     data: [
         ...MULTI_WORLD_SHOPS,
         {

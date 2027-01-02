@@ -1,3 +1,5 @@
+# @no-error: the altitude's zoom has no failure of its own: a feed that stops answering holds the last position, and with it the zoom (live-navigation's "While the map server does not answer the last position holds…")
+@no-error
 Feature: Zoom Behavior
   As a player navigating to shops
   I want the map to zoom automatically based on my altitude
@@ -34,3 +36,19 @@ Feature: Zoom Behavior
     When player position updates
     Then the map should stay at zoom -1
     And the map should not re-center
+
+  # A zoom of mine hands the map over (ADR-065), whatever the gesture: climbing
+  # to Y=300 would zoom a followed map out to -3
+  @zoom @manual @touch
+  Scenario: On a phone a pinch hands the zoom to me: climbing high no longer zooms the map out
+    When I pinch the navigation map to level 0
+    Then the follow toggle button should show manual mode
+    When player is at position (100, 300, 200)
+    Then the map stays at zoom 0 as the player walks on
+
+  @zoom @manual @keyboard
+  Scenario: A zoom by key hands the zoom to me: climbing high no longer zooms the map out
+    When I zoom the navigation map out with the "-" key
+    Then the follow toggle button should show manual mode
+    When player is at position (100, 300, 200)
+    Then the map stays at zoom 1 as the player walks on

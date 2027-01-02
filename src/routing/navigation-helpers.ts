@@ -89,15 +89,18 @@ export function buildMarkerContent(isCompleted: boolean, index: number, isNether
  *
  * @param stop - The route stop to build tooltip for
  * @param isCompleted - Whether the stop is marked as visited
+ * @param soldOut - Whether its shop has none of the item left to sell (cart/stop-availability.ts)
  * @returns Multi-line tooltip string
  */
-export function buildStopTooltip(stop: Readonly<RouteStop>, isCompleted: boolean): string {
+export function buildStopTooltip(stop: Readonly<RouteStop>, isCompleted: boolean, soldOut = false): string {
     let text = stop.cartItem
         ? formatQuantity(stop.cartItem.quantity, getResultTitle(stop.cartItem.trade))
         : 'Stop';
 
     if (isCompleted) {
         text = `✓ ${text} (completed)`;
+    } else if (soldOut) {
+        text += ' (sold out)';
     }
 
     if (stop.isNether) {

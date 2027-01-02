@@ -13,7 +13,13 @@ import { connectionBack, failUntilBack } from './helpers/outage';
  */
 const CHUNKS: Readonly<Record<string, RegExp>> = {
     'the Opportunities dialog': /\/exchange-rates-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the help': /\/help-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the map': /\/maps-lazy(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the bulk planner': /\/bulk-trade-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    // Not its loader's (trade-details-loader), which the page needs to start
+    'the item details': /\/trade-details(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the cart\'s removals': /\/cart-undo(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
+    'the watchlist': /\/favorites-dialog(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     'the Map Art page': /\/map-art-page(?:\.ts|-[\w-]+\.js)(?:\?|$)/u,
     // Not its loader's chunk (collectables-page-loader-<hash>.js): the tab must come on
     'the Collectables view': /\/collectables-page(?:\.ts|-[\w-]{8}\.js)(?:\?|$)/u,

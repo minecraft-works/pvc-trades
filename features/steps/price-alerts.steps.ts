@@ -14,6 +14,7 @@ import {
 } from '../../tests/helpers/data-refresh-mocks';
 import { Given, Then, When } from './fixtures';
 import { dataMockOf, setDataMock } from './helpers/dynamic-data';
+import { fullChestStock } from './helpers/full-chest';
 import { waitForAnimationFrames } from './helpers/page';
 
 const FAVORITES_KEY = 'shop-trades-favorites';
@@ -82,13 +83,37 @@ async function refreshAndWaitForCheck(page: Page): Promise<void> {
     await waitForAnimationFrames(page);
 }
 
-function elytraShop(shop: { readonly name: string; readonly x: number }, price: number): Parameters<DynamicDataMock['addShop']>[0] {
+/**
+ * The game's item type of a name: "Blaze rod" is BLAZE_ROD
+ * @param name - Item name
+ * @returns Its type
+ */
+function itemType(name: string): string {
+    return name.toUpperCase().replaceAll(' ', '_');
+}
+
+/**
+ * A shop selling one item for a price in a currency
+ * @param shop - Its name and x coordinate
+ * @param shop.name - Its name
+ * @param shop.x - Its x coordinate
+ * @param offer - What it sells, for how much of which currency
+ * @param offer.item - The item sold, e.g. "Elytra"
+ * @param offer.price - How many of the currency one costs
+ * @param offer.currency - The currency, e.g. "Diamond"
+ * @returns The shop, in the shop data's shape
+ */
+function shopSelling(shop: { readonly name: string; readonly x: number }, offer: { readonly item: string; readonly price: number; readonly currency: string }): Parameters<DynamicDataMock['addShop']>[0] {
     return {
         shopName: shop.name,
         shopOwner: 'Wing',
         location: `${shop.x}.0, 64.0, 900.0`,
         world: 'World',
-        recipes: [{ resultItem: { type: 'ELYTRA', name: 'Elytra', amount: 1 }, item1: { type: 'DIAMOND', name: 'Diamond', amount: price }, stock: 3 }],
+        recipes: [{
+            resultItem: { type: itemType(offer.item), name: offer.item, amount: 1 },
+            item1: { type: itemType(offer.currency), name: offer.currency, amount: offer.price },
+            stock: 3,
+        }],
     };
 }
 
@@ -125,8 +150,8 @@ Given('my watchlist was saved by an older version with a threshold and a target 
     ]);
 });
 
-Given('a shop sells {string} for {int} {string}', ({ page }, _item: string, price: number, _currency: string) => {
-    dataMockOf(page).addShop(elytraShop(FIRST_SHOP, price));
+Given('a shop sells {string} for {int} {string}', ({ page }, item: string, price: number, currency: string) => {
+    dataMockOf(page).addShop(shopSelling(FIRST_SHOP, { item, price, currency }));
 });
 
 /**
@@ -192,19 +217,34 @@ When('I open the watchlist', async ({ page }) => {
     await expect(page.locator('#favorites-dialog')).toBeVisible();
 });
 
-When('a shop starts selling {string} for {int} {string}', async ({ page }, _item: string, price: number, _currency: string) => {
-    dataMockOf(page).addShop(elytraShop(CHEAP_SHOP, price));
+When('a shop starts selling {string} for {int} {string}', async ({ page }, item: string, price: number, currency: string) => {
+    dataMockOf(page).addShop(shopSelling(CHEAP_SHOP, { item, price, currency }));
     await refreshAndWaitForCheck(page);
 });
 
-When('the shop data changes while the {string} offer stays', async ({ page }, _item: string) => {
+When('a shop whose chest is full starts selling {string} for {int} {string}', async ({ page }, item: string, price: number, currency: string) => {
+    const shop = shopSelling(CHEAP_SHOP, { item, price, currency });
+    dataMockOf(page).addShop({ ...shop, recipes: shop.recipes.map(recipe => ({ ...recipe, stock: fullChestStock(recipe.resultItem.type, recipe.resultItem.amount) })) });
+    await refreshAndWaitForCheck(page);
+});
+
+When('a shop of {string} starts selling {string} for {int} {string}', async ({ page }, owner: string, item: string, price: number, currency: string) => {
+    dataMockOf(page).addShop({ ...shopSelling(CHEAP_SHOP, { item, price, currency }), shopOwner: owner });
+    await refreshAndWaitForCheck(page);
+});
+
+When('the shop data changes while the {string} offer stays', async ({ page }, item: string) => {
+    const { shops } = dataMockOf(page);
+    expect(shops.find(shop => shop.shopName === CHEAP_SHOP.name)?.recipes[0]?.resultItem.name, 'the cheaper offer stays').toBe(item);
     dataMockOf(page).addTrade('Gold Ingot', 'GOLD_INGOT', 'Emerald', 'EMERALD', 3);
     await refreshAndWaitForCheck(page);
 });
 
-When('the cheaper {string} offer is gone', async ({ page }, _item: string) => {
+When('the cheaper {string} offer is gone', async ({ page }, item: string) => {
     const { shops } = dataMockOf(page);
-    shops.splice(shops.findIndex(shop => shop.shopName === CHEAP_SHOP.name), 1);
+    const index = shops.findIndex(shop => shop.shopName === CHEAP_SHOP.name);
+    expect(shops[index]?.recipes[0]?.resultItem.name, 'the cheaper offer to remove').toBe(item);
+    shops.splice(index, 1);
     await refreshAndWaitForCheck(page);
 });
 

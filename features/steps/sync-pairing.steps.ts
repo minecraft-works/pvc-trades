@@ -36,6 +36,8 @@ When('I tap {string} in Sync on my laptop, a full touch target', async ({ page, 
     countCodeRequests(page);
     await openSyncDialog(page);
     const button = page.locator('#sync-dialog').getByRole('button', { name, exact: true });
+    // The dialog draws its controls once its code and the account's state are in
+    await expect(button).toBeVisible();
     const box = await button.boundingBox();
     expect(box?.height).toBeGreaterThanOrEqual(44);
     await button.tap();

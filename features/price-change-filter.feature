@@ -48,7 +48,7 @@ Feature: Price change filter
     Then only diamond sword trades are listed
     And the "Cheapest ▼ 24 h" pill is shown
 
-  @price-change
+  @price-change @error
   Scenario: When the price history fails the empty results say there are no changes
     Given the price trends are unavailable
     When I open the app with "?change=drop-24h"
@@ -105,3 +105,27 @@ Feature: Price change filter
     Then the "Last hour" window under "Price dropped" shows a count
     And the "Last 24 hours" window under "Price dropped" shows a count
     And the "Last 7 days" window under "Price rose" shows a count
+
+  @price-change @keyboard
+  Scenario: A window is picked with the arrows and Enter
+    When I open the Buying menu with the keyboard
+    And I arrow down to "Price change" in the Buying menu
+    And I press "ArrowRight"
+    And I arrow down to "Last 24 hours" in the Buying menu
+    And I press "Enter"
+    Then the Buying menu should be closed
+    And the want field should be focused
+    And the "Cheapest ▼ 24 h" pill is shown
+    And only diamond sword trades are listed
+
+  @price-change @touch
+  Scenario: On a touch screen a window is picked with taps, and a tap on the arrow shows the price history
+    When I tap the Buying field
+    And I tap "Price change" in the Buying menu
+    And I tap "Last 24 hours" in the Buying menu
+    Then the Buying menu should be closed
+    And the "Cheapest ▼ 24 h" pill is shown
+    And only diamond sword trades are listed
+    When I tap the price arrow of the "Diamond Sword" trade
+    Then the trade details dialog should be visible
+    And the dialog title should be "Item Details" with "What you get"

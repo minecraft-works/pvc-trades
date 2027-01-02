@@ -509,6 +509,18 @@
     color: var(--color-accent);
 }
 
+/* A stop whose shop has none of its item left or a full chest
+   (cart/stop-availability.ts): marked in the trade table's sold-out colour */
+.stop-sold-out {
+    color: var(--color-bad-deal);
+    font-weight: 600;
+}
+
+.nav-route-marker--sold-out .nav-marker {
+    border-color: var(--color-bad-deal);
+    opacity: 0.6;
+}
+
 /* Nether shops in the Nether's colour; overworld shops keep the text colour */
 .timeline-stop-nether :is(.timeline-dot, .stop-text .trade-get) {
     color: var(--color-nether);

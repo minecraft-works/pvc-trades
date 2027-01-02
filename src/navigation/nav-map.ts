@@ -51,6 +51,8 @@ export interface NavMapDeps {
     centerMapOnPlayer: () => boolean;
     /** Draw what belongs to the player on a map that has its view: their marker, the line to the next stop, the game's extras */
     drawPlayerLayers: () => void;
+    /** Whether a stop's shop has none of its item left to sell (cart/stop-availability.ts) */
+    isSoldOut: (stop: RouteStop) => boolean;
 }
 
 /** Public API returned by the factory */
@@ -206,6 +208,7 @@ export function createNavMapHandler(state: NavState, deps: NavMapDeps): NavMapHa
             centerTileX, centerTileZ, completedKeys,
             viewWorld: deps.navigationStore.viewWorld,
             onClick: (stop) => { deps.toggleStopCompletion(stop, state.currentWorldRoute); },
+            isSoldOut: deps.isSoldOut,
         });
         state.drawnCompleted = completedSignature(completedKeys);
         return routePoints;

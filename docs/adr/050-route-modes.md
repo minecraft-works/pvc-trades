@@ -54,11 +54,15 @@ Every view takes the next stop from one list (`currentRoute`): the distance,
 the arrival check and the dotted line.
 
 A stop is reached once the player has stood within 4 blocks of it
-(horizontally and vertically, in its world) for 5 seconds without leaving (it was 8
+(horizontally and vertically, in its world; strictly closer than 4, so
+exactly 4 blocks away is not at it) for 5 seconds without leaving (it was 8
 blocks at once, which ticked off shops the player only walked past in dense
 areas). The site checks the next stop again 5 seconds after arriving, as
 the player feed sends nothing while the player stands still; the mod checks
-every open stop the same way. While the mod reports the player's position,
+every open stop the same way. A feed without the player (offline, or the map
+server can't be reached: the feed then has no players) stops the count
+(2027-01): where they stand is unknown, so their last position ticks nothing
+off, and the 5 seconds start over at the next position. While the mod reports the player's position,
 only the mod ticks stops off. A mode or static order from another
 device or the mod is taken in when it arrives (`onReceived` of the sync
 client); the site publishes the route after every cart change, mode change
@@ -67,8 +71,8 @@ and re-plan, a static one with the order the cart's changes gave it.
 **A stop unticked by hand stays open while the player stands at it**
 (2026-12-15): when a stop's progress entry is removed (unticked, on any
 device) while the player is within its arrival area, it is not reached
-again by standing there until the player has been outside that area (more
-than `ARRIVAL_DISTANCE` horizontally or vertically, or in another world) at
+again by standing there until the player has been outside that area (4
+blocks or more away horizontally or vertically, or in another world) at
 least once since it was unticked; then the 5 seconds count again. Without
 it, unticking a stop the player stands at undid itself 5 seconds later. The
 site keeps the held stops in `navigation/nav-arrival.ts`
@@ -90,6 +94,17 @@ An untick is gone with it: Undo is the way back, and the hold rule above
 keeps a stop put back while the player stands at it open until they leave.
 Old clients need no change: they apply `changes` whoever sent them, and the
 echo comes after the `ack`.
+
+**A stop whose shop sold out is marked, and stays** (2027-01-01): the cart
+keeps a line's trade as it was added (ADR-041), so a stop outlives its
+trade. When the current shop data has no tradable offer of the stop's item
+at its shop (`isTradable()`: the trade is gone, its stock ran out or its
+chest is full, ADR-038; a new price doesn't count), the Route tab marks the
+stop "Sold out" and the route map draws its marker faded, with "(sold out)"
+in its tooltip (`cart/stop-availability.ts`). The stop keeps its place:
+the player decides whether to go (the stock may come back) or to remove it.
+Every shop data load marks the stops again (`Navigation.shopDataChanged`).
+Before, the route kept pointing at such a stop without a word.
 
 ## Alternatives
 

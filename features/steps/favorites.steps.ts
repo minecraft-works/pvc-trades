@@ -3,7 +3,7 @@
  * favorites, the badge and the favorites filter.
  * Steps for the favorites dialog are in favorites-dialog.steps.ts.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
 import { setupColoredTileMocks, setupMultiWorldDataMock } from '../../tests/helpers/tile-map-mocks';
@@ -16,19 +16,6 @@ import {
     rememberItemName,
     TRADE_ROW_SELECTOR,
 } from './helpers/favorites';
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-/**
- * Get the first visible trade's item name
- * @param page
- */
-async function getFirstTradeItemName(page: Page): Promise<string> {
-    await page.waitForSelector(FAVORITE_STAR_SELECTOR);
-    return await page.locator(FAVORITE_STAR_SELECTOR).first().getAttribute('data-item') ?? 'unknown';
-}
 
 // ============================================================================
 // GIVEN Steps
@@ -46,14 +33,6 @@ Given('I have no favorites', async ({ page }) => {
 });
 
 Given('I have {string} in my favorites', async ({ page }, itemName: string) => {
-    // If placeholder item, use first visible trade's item
-    let actualItemName = itemName;
-    const placeholders = ['Diamond', 'TestItem', 'Diamond Pickaxe', 'Mending Book'];
-    
-    if (placeholders.includes(itemName)) {
-        actualItemName = await getFirstTradeItemName(page);
-    }
-    
     await page.evaluate((name) => {
         const existing = localStorage.getItem('shop-trades-favorites');
         const favorites = existing ? JSON.parse(existing) : [];
@@ -61,7 +40,7 @@ Given('I have {string} in my favorites', async ({ page }, itemName: string) => {
             favorites.push({ itemName: name, addedAt: Date.now() });
             localStorage.setItem('shop-trades-favorites', JSON.stringify(favorites));
         }
-    }, actualItemName.toLowerCase());
+    }, itemName.toLowerCase());
     
     // Re-apply mocks before reload
     await setupColoredTileMocks(page);
@@ -109,17 +88,8 @@ When('I press Enter on the star of a trade row for a new item', async ({ page })
 });
 
 When('I click the filled star on a {string} trade row', async ({ page }, itemName: string) => {
-    // Find any star for this item (filled or hollow - star is clickable regardless)
-    let actualItemName = itemName;
-    const placeholders = ['Diamond', 'TestItem', 'Diamond Pickaxe'];
-    
-    if (placeholders.includes(itemName)) {
-        // Get the original case item name from the page
-        actualItemName = await page.locator(`${TRADE_ROW_SELECTOR} .result-name`).first().textContent() ?? itemName;
-    }
-    
-    // data-item attribute preserves original case, so we search with that case
-    const star = page.locator(`${FAVORITE_STAR_SELECTOR}[data-item="${actualItemName}"]`).first();
+    const star = starsOf(page, itemName).first();
+    await expect(star).toHaveClass(/active/);
     rememberItemName(page, await star.getAttribute('data-item') ?? '');
     await star.click();
 });
@@ -146,18 +116,35 @@ Then('the focused star should be filled', async ({ page }) => {
     await expect(focused).toHaveAttribute('data-item', rememberedItemName(page));
 });
 
-Then('the star should remain hollow', async ({ page }) => {
-    await expect(page.locator(FAVORITE_STAR_SELECTOR).first()).not.toHaveClass(/active/);
-});
-
 Then('the star should be hollow', async ({ page }) => {
     await expect(page.locator(FAVORITE_STAR_SELECTOR).first()).not.toHaveClass(/active/);
 });
 
-Then('all {string} trade rows should show filled stars', async ({ page }, _itemName: string) => {
-    const stars = page.locator(`${FAVORITE_STAR_SELECTOR}.active`);
-    const count = await stars.count();
-    expect(count).toBeGreaterThan(0);
+/**
+ * The stars of an item's trade rows, whatever the case of its name
+ * @param page - Page
+ * @param itemName - The item, e.g. "Iron Ingot"
+ * @returns Its stars
+ */
+function starsOf(page: Page, itemName: string): Locator {
+    return page.locator(`${FAVORITE_STAR_SELECTOR}[data-item="${itemName}" i]`);
+}
+
+/**
+ * Check every trade row of an item shows a filled star, and that it has at least one
+ * @param page - Page
+ * @param itemName - The item
+ */
+async function expectFilledStars(page: Page, itemName: string): Promise<void> {
+    const stars = starsOf(page, itemName);
+    await expect(stars.first()).toBeVisible();
+    for (const star of await stars.all()) { await expect(star).toHaveClass(/active/); }
+}
+
+Then('all {string} trade rows should show filled stars', async ({ page }, itemName: string) => {
+    await expectFilledStars(page, itemName);
+    // Only that item is watched: no other row's star is filled
+    await expect(page.locator(`${FAVORITE_STAR_SELECTOR}.active:not([data-item="${itemName}" i])`)).toHaveCount(0);
 });
 
 Then('all trade rows should show hollow stars', async ({ page }) => {
@@ -165,10 +152,8 @@ Then('all trade rows should show hollow stars', async ({ page }) => {
     await expect(activeStars).toHaveCount(0);
 });
 
-Then('{string} trade rows should show filled stars', async ({ page }, _itemName: string) => {
-    const stars = page.locator(`${FAVORITE_STAR_SELECTOR}.active`);
-    const count = await stars.count();
-    expect(count).toBeGreaterThan(0);
+Then('{string} trade rows should show filled stars', async ({ page }, itemName: string) => {
+    await expectFilledStars(page, itemName);
 });
 
 // ============================================================================
@@ -233,14 +218,9 @@ Then('{string} should be in my favorites', async ({ page }, itemName: string) =>
     expect(hasFavorite).toBe(true);
 });
 
-Then('I should still have {string} in my favorites', async ({ page }, _itemName: string) => {
-    const hasFavorites = await page.evaluate(() => {
-        const data = localStorage.getItem('shop-trades-favorites');
-        if (!data) { return false; }
-        const favorites = JSON.parse(data);
-        return favorites.length > 0;
-    });
-    expect(hasFavorites).toBe(true);
+Then('I should still have {string} in my favorites', async ({ page }, itemName: string) => {
+    const saved = await savedFavorites(page);
+    expect(saved.map(fav => fav.itemName)).toContain(itemName.toLowerCase());
 });
 
 // ============================================================================
@@ -262,14 +242,9 @@ Then('the favorites badge should show {int}', async ({ page }, count: number) =>
 
 Then('I should only see trades for favorited items', async ({ page }) => {
     const rows = page.locator(TRADE_ROW_SELECTOR);
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(0);
-    
-    // Each visible row should have an active star
-    for (let index = 0; index < Math.min(count, 5); index++) {
-        const row = rows.nth(index);
-        await expect(row.locator(`${FAVORITE_STAR_SELECTOR}.active`)).toBeVisible();
-    }
+    await expect(rows.first()).toBeVisible();
+    // Every row drawn is a watched item's: none without a filled star
+    await expect(page.locator(`${TRADE_ROW_SELECTOR}:not(:has(${FAVORITE_STAR_SELECTOR}.active))`)).toHaveCount(0);
 });
 
 Then('I should see all trades', async ({ page }) => {

@@ -118,7 +118,7 @@ function draw(host: HTMLElement, deps: LayersMenuDependencies): void {
     const toggle = (): void => { setOpen(host, deps, !open); };
     const onKey = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape' || !open) { return; }
-        // The panel's, not the view's: Escape on the map otherwise leaves the Map view
+        // The panel's: Escape closes it and gives the focus back to its button
         event.preventDefault();
         setOpen(host, deps, false);
         focusToggle(host);

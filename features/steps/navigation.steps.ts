@@ -30,11 +30,13 @@ Given('the app is loaded with shops in overworld and nether', async ({ page, pla
     await expect(page.locator('.trade-row').first()).toBeVisible();
 });
 
-Given(String.raw`player {string} is in the overworld at \({int}, {int})`, async ({ playerMock }, _playerName: string, x: number, z: number) => {
+Given(String.raw`player {string} is in the overworld at \({int}, {int})`, ({ playerMock }, playerName: string, x: number, z: number) => {
+    playerMock.state.name = playerName;
     playerMock.moveToOverworld(x, z);
 });
 
-Given(String.raw`player {string} is in the nether at \({int}, {int})`, async ({ playerMock }, _playerName: string, x: number, z: number) => {
+Given(String.raw`player {string} is in the nether at \({int}, {int})`, ({ playerMock }, playerName: string, x: number, z: number) => {
+    playerMock.state.name = playerName;
     playerMock.moveToNether(x, z);
 });
 
