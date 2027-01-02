@@ -211,7 +211,7 @@ describe('the stored index after an edit (ADR-055 section 3)', () => {
 const GUESS = { name: 'Guess', seen: { x: 400, y: 70, z: 400, world: 'overworld' }, width: 2, height: 1, cells: (PIECE['cells'] as unknown[]).slice(0, 2) };
 
 describe('a mod never undoes a layout made by hand', () => {
-    test('a layout saved by hand replaces the mod\'s guesses at its maps', async () => {
+    test('a layout saved by hand replaces the mod\'s guesses at its maps and carries over their places', async () => {
         const module_ = await moduleToken();
         await post('/map-art', module_, SUNSET);
         await post('/map-art', module_, CHESS);
@@ -219,7 +219,7 @@ describe('a mod never undoes a layout made by hand', () => {
 
         await post('/map-art/piece', await browserToken(true), { ...ARRANGED, name: 'By hand' });
 
-        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'By hand' }] });
+        expect(await index()).toMatchObject({ pieces: [{ key: PIECE_KEY, name: 'By hand', places: [GUESS.seen] }] });
     });
 
     test('the mod\'s report of the same layout keeps the name given by hand, and adds where it hangs', async () => {

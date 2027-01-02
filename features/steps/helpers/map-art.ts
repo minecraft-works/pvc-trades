@@ -183,8 +183,9 @@ export async function mockMapArt(page: Page, items: readonly { type: string; nam
             const at = Math.floor(Date.now() / 1000) - order * 86_400;
             return { hash: hashOf(picture), name, ...(seen && { seen }), places: places.map(place => ({ ...place, at })), at };
         }),
-        pieces: pieces.map(({ name, seen, places = [], width, height, cells }) => ({
-            key: 'e'.repeat(64), name, ...(seen && { seen }), width, height, at: Math.floor(Date.now() / 1000) + 60,
+        pieces: pieces.map(({ name, seen, places = [], width, height, cells }, order) => ({
+            key: order === 0 ? 'e'.repeat(64) : `${order.toString(16).padStart(2, '0')}${'e'.repeat(62)}`,
+            name, ...(seen && { seen }), width, height, at: Math.floor(Date.now() / 1000) + 60 - order,
             places: places.map(place => ({ ...place, at: Math.floor(Date.now() / 1000) })),
             cells: cells.map(cell => (cell ? [hashOf(cell.picture), cell.rotation] : null)),
         })),

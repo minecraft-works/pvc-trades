@@ -117,14 +117,14 @@ export function buildMapArtLookup(index: Readonly<MapArtIndex>): MapArtLookup {
 }
 
 /**
- * Whether a place is within {@link NAME_DISTANCE} of a shop
- * @param place - Where a picture hangs
- * @param shop - The shop
+ * Whether two places are within {@link NAME_DISTANCE} of each other
+ * @param a - First place
+ * @param b - Second place
  * @returns True when close, in the same world
  */
-function isNear(place: MapArtPlace, shop: Readonly<MapArtTrade>): boolean {
-    return getWorldId(place.world) === getWorldId(shop.world)
-        && Math.hypot(place.x - shop.x, place.y - shop.y, place.z - shop.z) <= NAME_DISTANCE;
+function isNear(a: Readonly<MapArtPlace>, b: Readonly<MapArtPlace>): boolean {
+    return getWorldId(a.world) === getWorldId(b.world)
+        && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= NAME_DISTANCE;
 }
 
 /**
@@ -212,15 +212,35 @@ export function photoMaps(picture: GalleryPicture): readonly string[] {
 }
 
 /**
+ * Places a piece without its own places inherits from its maps: newest first,
+ * collapsing frames within {@link NAME_DISTANCE} in the same world into one
+ * @param cells - The piece's cells
+ * @param byHash - Gallery entries by hash
+ * @returns Deduplicated places
+ */
+function cellPlaces(cells: readonly (readonly [string, number] | null)[], byHash: ReadonlyMap<string, MapArtIndex['gallery'][number]>): readonly MapArtPlace[] {
+    const all = cells.flatMap(cell => (cell ? (byHash.get(cell[0])?.places ?? []) : [])).toSorted((a, b) => b.at - a.at);
+    const kept: MapArtPlace[] = [];
+    for (const place of all) {
+        if (!kept.some(other => isNear(other, place))) { kept.push(place); }
+    }
+    return kept;
+}
+
+/**
  * The published pieces as layouts
  * @param index - The document, already validated
  * @returns Its pieces, newest first, with their name, places and time, and no sales yet
  */
 function readPieces(index: Readonly<MapArtIndex>): readonly (GalleryPicture & { readonly piece: MapArtPiece })[] {
-    const firsts = new Map(index.gallery.map(entry => [entry.hash, entry.first ?? entry.at]));
+    const byHash = new Map(index.gallery.map(entry => [entry.hash, entry]));
     return index.pieces.map(({ key, name, seen, places, at, width, height, cells }) => ({
-        name, seen, places, at,
-        first: Math.min(at, ...cells.flatMap(cell => (cell ? [firsts.get(cell[0]) ?? at] : []))),
+        name, seen, at,
+        places: places.length > 0 ? places : cellPlaces(cells, byHash),
+        first: Math.min(at, ...cells.flatMap((cell) => {
+            const entry = cell ? byHash.get(cell[0]) : undefined;
+            return entry ? [entry.first ?? entry.at] : [];
+        })),
         hash: key,
         sales: [],
         piece: { width, height, cells: cells.map(cell => (cell ? { hash: cell[0], rotation: cell[1] } : undefined)) },

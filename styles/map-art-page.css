@@ -873,6 +873,23 @@
     outline-offset: -3px;
 }
 
+/* A picture just saved in Arrange lights up a moment so the player spots it */
+.map-art-photo--saved .map-art-photo-open {
+    animation: map-art-saved 1.8s ease-out 1;
+}
+
+@keyframes map-art-saved {
+    from {
+        outline: 3px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+
+    to {
+        outline: 3px solid transparent;
+        outline-offset: 6px;
+    }
+}
+
 .map-art-arrange-toggle[aria-pressed="true"] {
     color: var(--color-bg);
     background: var(--color-accent);

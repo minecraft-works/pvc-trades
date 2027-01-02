@@ -108,13 +108,16 @@ export async function savePiece(historyUrl: string, piece: ArrangedPiece): Promi
     const at = Math.floor(Date.now() / 1000);
     const maps = new Set(piece.cells.flatMap(cell => (cell ? [cell.hash] : [])));
     const overlaps = (cells: MapArtIndex['pieces'][number]['cells']): boolean => cells.some(cell => (cell ? maps.has(cell[0]) : false));
-    await changeMapArtIndex(historyUrl, index => ({
-        ...index,
-        pieces: [
-            { key, at, name: piece.name, places: [], width: piece.width, height: piece.height, cells: piece.cells.map(cell => cell && [cell.hash, cell.rotation]) },
-            ...index.pieces.filter(entry => entry.key !== key && !overlaps(entry.cells)),
-        ],
-    }));
+    await changeMapArtIndex(historyUrl, (index) => {
+        const places = index.pieces.filter(entry => entry.key !== key && overlaps(entry.cells)).flatMap(entry => entry.places);
+        return {
+            ...index,
+            pieces: [
+                { key, at, places, name: piece.name, width: piece.width, height: piece.height, cells: piece.cells.map(cell => cell && [cell.hash, cell.rotation]) },
+                ...index.pieces.filter(entry => entry.key !== key && !overlaps(entry.cells)),
+            ],
+        };
+    });
     return 'done';
 }
 

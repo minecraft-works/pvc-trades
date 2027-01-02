@@ -27,8 +27,8 @@ export interface ArrangeRequest {
     /** A larger picture being changed: its layout to start from (extra maps in the tray), its name, and its key, replaced on save */
     readonly from?: { readonly arrangement: Arrangement; readonly key: string; readonly name: string } | undefined;
     readonly historyUrl: string;
-    /** Called after a save: the page shows the new picture */
-    readonly saved: () => void;
+    /** Called after a save with the saved piece's key: the page shows and reveals the new picture */
+    readonly saved: (key: string) => void;
 }
 
 /** The dialog's state while it is open */
@@ -234,9 +234,10 @@ async function save(current: ArrangeState): Promise<void> {
         showToast({ message: describeOutcome(outcome), tone: 'alert' });
         return;
     }
-    if (request.from && await pieceKey({ ...piece, name }) !== request.from.key) { await removePiece(request.historyUrl, request.from.key); }
+    const key = await pieceKey({ ...piece, name });
+    if (request.from && key !== request.from.key) { await removePiece(request.historyUrl, request.from.key); }
     dialog.close();
-    request.saved();
+    request.saved(key);
     const what = name ? `\u201C${name}\u201D` : 'the larger picture';
     showToast({ message: `Saved ${what}: ${String(piece.width)} \u00D7 ${String(piece.height)} maps` });
 }

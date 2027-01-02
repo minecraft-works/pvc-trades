@@ -158,6 +158,23 @@ When('I turn on Arrange', async ({ page }) => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 });
 
+When('I pick a visible picture and put it in a new group', async ({ page }) => {
+    const hash = await page.evaluate(() => {
+        const topBar = document.querySelector('#map-art-page .map-art-page-bar')?.getBoundingClientRect().bottom ?? 0;
+        const bottomBar = document.querySelector('#map-art-page .map-art-arrange-bar')?.getBoundingClientRect().top ?? globalThis.innerHeight;
+        const visible = [...document.querySelectorAll<HTMLElement>('#map-art-page .map-art-photo')].find((item) => {
+            const rect = item.getBoundingClientRect();
+            const mid = (rect.top + rect.bottom) / 2;
+            return mid >= topBar && mid <= bottomBar;
+        });
+        return visible?.dataset['hash'] ?? '';
+    });
+    expect(hash).not.toBe('');
+    await page.locator(`${PAGE} .map-art-photo[data-hash="${hash}"] .map-art-card-select`).click();
+    await page.evaluate((moved) => { Object.assign(globalThis, { __movedHash: moved }); }, hash);
+    await page.locator(`${PAGE} .map-art-arrange-bar`).getByRole('button', { name: 'New group', exact: true }).click();
+});
+
 Then('the arrange bar stands at the window\'s foot', async ({ page }) => {
     const bar = page.locator(`${PAGE} .map-art-arrange-bar`);
     await expect(bar).toBeInViewport();

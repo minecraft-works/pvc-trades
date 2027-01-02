@@ -39,8 +39,9 @@ let drawn = 0;
  * @param total - How many photos there are
  * @param draw - Draws the first `count` photos, with the end element when `more` are to come
  * @param keep - Draw as many as the last drawing at once
+ * @param minCount - Minimum photos to draw at once (e.g. to include a newly saved picture)
  */
-export function drawInBatches(body: HTMLElement, total: number, draw: (count: number, more: boolean) => void, keep = false): void {
+export function drawInBatches(body: HTMLElement, total: number, draw: (count: number, more: boolean) => void, keep = false, minCount = 0): void {
     let count = 0;
     const show = (upTo: number): void => {
         count = Math.min(total, upTo);
@@ -55,7 +56,7 @@ export function drawInBatches(body: HTMLElement, total: number, draw: (count: nu
     again = () => {
         if (next === batch && body.isConnected) { draw(count, count < total); }
     };
-    show(keep ? Math.max(drawn, BATCH) : BATCH);
+    show(Math.max(keep ? drawn : 0, BATCH, minCount));
 }
 
 /** Draw the photos drawn last again, as many as are drawn, for a change of their state */

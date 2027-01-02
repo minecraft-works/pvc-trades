@@ -44,6 +44,8 @@ import { type CardSize, type PageState, parseCardSize, parseSort, photosOf, show
 import { emptyTemplate, failedTemplate, frameTemplate, loadingTemplate, PAGE_BODY, type PageControls } from './map-art-page-view.js';
 import { createPaintQueue } from './map-art-paint-queue.js';
 import { drawPictureOnMap, paint, pictureLayerMarks } from './map-art-placed-view.js';
+import { findPhotoIndex } from './map-art-reveal.js';
+import { revealSavedPhoto } from './map-art-reveal-view.js';
 import { countSales, pictureSearch } from './map-art-sales.js';
 import type { ArtSort } from './map-art-sort.js';
 import { stackBarTemplate, stackEditTemplate } from './map-art-stack-view.js';
@@ -247,6 +249,9 @@ function cardActions(app: App, page: HTMLElement): CardActions {
     };
 }
 
+/** The key of a picture just saved in Arrange, to reveal clear of the bars once drawn */
+let revealSaved: string | undefined;
+
 /**
  * What draws the page again after a change made in arrange mode (a layout
  * saved, photos moved, a picture removed): the picks it was made with are done
@@ -254,9 +259,10 @@ function cardActions(app: App, page: HTMLElement): CardActions {
  * @param app - The app's handlers
  * @returns It
  */
-function afterChange(page: HTMLElement, app: App): () => void {
-    return () => {
+function afterChange(page: HTMLElement, app: App): (savedKey?: string) => void {
+    return (savedKey?: string) => {
         clearSelection();
+        if (savedKey !== undefined) { revealSaved = savedKey; }
         refreshPage(page, app);
     };
 }
@@ -301,6 +307,27 @@ function resortCards(context: PageContext, sort: ArtSort): void {
 }
 
 /**
+ * Consume the pending saved picture key (if any) and locate its photo in the listed gallery
+ * @param listed - The photos shown on the page, in order
+ * @returns The listed photo's hash (to reveal) and minimum batch count to draw
+ */
+function takeSavedTarget(listed: readonly GalleryPicture[]): { readonly hash: string | undefined; readonly minCount: number } {
+    const target = revealSaved;
+    revealSaved = undefined;
+    const index = target === undefined ? -1 : findPhotoIndex(listed, target);
+    return { hash: index >= 0 ? listed[index]?.hash : undefined, minCount: index >= 0 ? index + 1 : 0 };
+}
+
+/**
+ * Reveal a newly saved picture clear of the bars when one was saved
+ * @param page - The view's element
+ * @param savedHash - The listed photo's hash to reveal, if any
+ */
+function revealIfSaved(page: HTMLElement, savedHash: string | undefined): void {
+    if (savedHash !== undefined) { revealSavedPhoto(page, savedHash); }
+}
+
+/**
  * Draw the cards for a filter, at the chosen size
  * @param context - The view, the app and every picture
  * @param filter - Every picture seen, or those the search's shops sell
@@ -338,6 +365,7 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
     });
     const body = drawFrame(page);
     if (!body) { return false; }
+    const saved = takeSavedTarget(photos.listed);
     if (photos.listed.length === 0) {
         showInstead(body, emptyTemplate(photos.empty));
     } else {
@@ -349,9 +377,9 @@ function drawCards(context: PageContext, filter: ViewShow, onlyIfChanged = false
         drawInBatches(body, photos.listed.length, (count, more) => {
             renderTemplate(cardsTemplate(firstPhotos(photos.groups, count), actions, groupEdit, more), body);
             paintInView(body, photos.listed, historyUrl, UNPAINTED);
-        }, !asked);
+        }, !asked, saved.minCount);
     }
-    if (asked) { globalThis.scrollTo(0, 0); }
+    if (asked) { globalThis.scrollTo(0, 0); } else { revealIfSaved(page, saved.hash); }
     if (editing) { attachGroupDrag(page, editing); }
     return true;
 }

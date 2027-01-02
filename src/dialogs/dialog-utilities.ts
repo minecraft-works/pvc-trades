@@ -127,6 +127,17 @@ function findFocusTarget(opener: Element | null, tradeKey: string | undefined): 
 }
 
 /**
+ * Whether an element is already within the viewport (focusing it must not
+ * trigger a scroll jump, e.g. for a button inside a sticky footer bar)
+ * @param element - Element to check
+ * @returns True when any part of the element is within the viewport height
+ */
+function isInViewport(element: HTMLElement): boolean {
+    const rect = element.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > 0 && rect.top < globalThis.innerHeight;
+}
+
+/**
  * Give the focus back to the control that opened a dialog, unless it has
  * moved on since (to another dialog, or a control outside this one)
  * @param dialog - The dialog that closed
@@ -138,7 +149,7 @@ function restoreFocus(dialog: HTMLDialogElement, opener: Element | null, tradeKe
     const focusLost = active === null || active === document.body || dialog.contains(active);
     if (focusLost) {
         const target = findFocusTarget(opener, tradeKey);
-        if (target) { giveFocusBack(target); }
+        if (target) { giveFocusBack(target, isInViewport(target) ? { preventScroll: true } : undefined); }
     } else if (active === opener) {
         markFocusBack(active);
     }

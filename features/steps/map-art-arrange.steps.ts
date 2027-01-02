@@ -7,7 +7,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { SYNC_ROUTE_PATTERN } from '../../tests/helpers/endpoints';
 import { Given, Then, When } from './fixtures';
-import { ARRANGE, drag, PAGE, photo, VIEWER } from './helpers/map-art';
+import { ARRANGE, drag, FIRE, mockMapArt, PAGE, photo, plain, SUNSET, VIEWER, WATER } from './helpers/map-art';
 import { pairWithTrustedAccount, SYNC_CORS_HEADERS as CORS_HEADERS, syncRequests } from './helpers/map-art-sync';
 import { failUntilBack } from './helpers/outage';
 import { swipe } from './helpers/touch';
@@ -172,8 +172,11 @@ When('I press Enter on the first waiting map, {int} times', async ({ page }, tim
     }
 });
 
+/** 0-based index of an ordinal word */
+const ORDINALS: Readonly<Record<string, number>> = { first: 0, second: 1, third: 2 };
+
 When('I press {word} on the {word} placed map', async ({ page }, key: string, ordinal: string) => {
-    const map = page.locator(`${ARRANGE} .map-art-arrange-cell--map`).nth(ordinal === 'first' ? 0 : 1);
+    const map = page.locator(`${ARRANGE} .map-art-arrange-cell--map`).nth(ORDINALS[ordinal] ?? 0);
     await map.focus();
     await page.keyboard.press(key);
 });
@@ -230,4 +233,127 @@ Then('the toast stands above the Arrange bar', async ({ page }) => {
         const bar = document.querySelector('.map-art-arrange-bar')?.getBoundingClientRect();
         return toast !== undefined && bar !== undefined && toast.bottom <= bar.top;
     })).toBe(true);
+});
+
+When('I scroll halfway down the Map Art page', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(page.locator(`${PAGE} .map-art-photo`).first()).toBeVisible();
+    await page.evaluate(() => {
+        globalThis.scrollTo(0, Math.round((document.documentElement.scrollHeight - globalThis.innerHeight) / 2));
+        Object.assign(globalThis, { __arrangedAt: globalThis.scrollY });
+    });
+    expect(await page.evaluate(() => globalThis.scrollY)).toBeGreaterThan(200);
+});
+
+When('I pick two visible pictures to arrange', async ({ page }) => {
+    const picked = await page.evaluate(() => {
+        const topBar = document.querySelector('#map-art-page .map-art-page-bar')?.getBoundingClientRect().bottom ?? 0;
+        const bottomBar = document.querySelector('#map-art-page .map-art-arrange-bar')?.getBoundingClientRect().top ?? globalThis.innerHeight;
+        const visible = [...document.querySelectorAll<HTMLElement>('#map-art-page .map-art-photo')].filter((item) => {
+            const rect = item.getBoundingClientRect();
+            const mid = (rect.top + rect.bottom) / 2;
+            return mid >= topBar && mid <= bottomBar;
+        });
+        if (visible.length < 2) { return []; }
+        return visible.slice(0, 2).map(item => item.dataset['hash'] ?? '');
+    });
+    expect(picked).toHaveLength(2);
+    for (const hash of picked) {
+        await page.locator(`${PAGE} .map-art-photo[data-hash="${hash}"] .map-art-card-select`).click();
+    }
+    await expect(page.locator(`${PAGE} .map-art-arrange-count`)).toHaveText('2 maps picked');
+    await page.evaluate(() => { Object.assign(globalThis, { __arrangedAt: globalThis.scrollY }); });
+    await page.locator(`${PAGE} .map-art-arrange-go`).click();
+    await expect(page.locator(ARRANGE)).toBeVisible();
+});
+
+Then('{string} is visible in the window, clear of the bars', async ({ page }, name: string) => {
+    const card = photo(page, name);
+    await expect(card).toBeVisible();
+    await expect.poll(() => card.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const headerBottom = document.querySelector('body > header')?.getBoundingClientRect().bottom ?? 0;
+        const pageBarBottom = document.querySelector('#map-art-page .map-art-page-bar')?.getBoundingClientRect().bottom ?? 0;
+        const topClear = Math.max(0, headerBottom, pageBarBottom);
+        const arrangeBar = document.querySelector<HTMLElement>('#map-art-page .map-art-arrange-bar');
+        const bottomClear = arrangeBar && !arrangeBar.hidden ? arrangeBar.getBoundingClientRect().top : globalThis.innerHeight;
+        return {
+            top: Math.round(rect.top),
+            bottom: Math.round(rect.bottom),
+            topClear: Math.round(topClear),
+            bottomClear: Math.round(bottomClear),
+            visible: rect.top >= topClear - 1 && rect.bottom <= bottomClear + 1,
+        };
+    })).toMatchObject({ visible: true });
+});
+
+Then('the page stayed near where I was', async ({ page }) => {
+    const { before, after } = await page.evaluate(() => ({
+        before: (globalThis as unknown as { __arrangedAt?: number }).__arrangedAt ?? 0,
+        after: globalThis.scrollY,
+    }));
+    // Within one viewport height of where the player was (didn't jump to top or bottom)
+    expect(Math.abs(after - before)).toBeLessThan(500);
+});
+
+Given('players saw a wall of 1 × 2 maps and a single map {string} hanging in item frames', async ({ page }, extra: string) => {
+    const top = { x: -6835, y: 66, z: 5848, world: 'overworld' };
+    const bottom = { x: -6835, y: 65, z: 5848, world: 'overworld' };
+    const side = { x: -6834, y: 65, z: 5848, world: 'overworld' };
+    const upper = plain(WATER);
+    const lower = plain(FIRE);
+    await mockMapArt(page, [], [
+        { picture: upper, name: 'Top', seen: top, places: [top] },
+        { picture: lower, name: 'Bottom', seen: bottom, places: [bottom] },
+        { picture: SUNSET, name: extra, seen: side, places: [side] },
+    ], [{ name: 'Wall', width: 1, height: 2, seen: top, places: [top], cells: [{ picture: upper, rotation: 0 }, { picture: lower, rotation: 0 }] }]);
+});
+
+When('I open Arrange for the picked maps', async ({ page }) => {
+    await page.locator(`${PAGE} .map-art-arrange-go`).click();
+    await expect(page.locator(ARRANGE)).toBeVisible();
+});
+
+Given('players saw a wall of 3 × 1 maps, {string}, {string} and {string}, hanging in item frames', async ({ page }, left: string, middle: string, right: string) => {
+    const frames = [
+        { x: 100, y: 70, z: 200, world: 'overworld' },
+        { x: 101, y: 70, z: 200, world: 'overworld' },
+        { x: 102, y: 70, z: 200, world: 'overworld' },
+    ] as const;
+    const pictures = [plain(WATER), plain(FIRE), SUNSET] as const;
+    await mockMapArt(page, [], [
+        { picture: pictures[0], name: left, seen: frames[0], places: [frames[0]] },
+        { picture: pictures[1], name: middle, seen: frames[1], places: [frames[1]] },
+        { picture: pictures[2], name: right, seen: frames[2], places: [frames[2]] },
+    ], [{
+        name: 'Wall', width: 3, height: 1, seen: frames[0], places: [frames[0]],
+        cells: pictures.map(picture => ({ picture, rotation: 0 })),
+    }]);
+});
+
+Then('the page shows {string} on its own', async ({ page }, name: string) => {
+    await expect(photo(page, name).locator('canvas')).toHaveAttribute('width', '128');
+    await expect(photo(page, name).locator('canvas')).toHaveAttribute('height', '128');
+});
+
+Given('players saw two 1 × 2 walls, {string} and {string}, hanging in item frames', async ({ page }, first: string, second: string) => {
+    const leftTop = { x: 200, y: 71, z: 300, world: 'overworld' };
+    const leftBottom = { x: 200, y: 70, z: 300, world: 'overworld' };
+    const rightTop = { x: 201, y: 71, z: 300, world: 'overworld' };
+    const rightBottom = { x: 201, y: 70, z: 300, world: 'overworld' };
+    const [a, b, c, d] = [plain(WATER), plain(FIRE), plain(4 * 1 + 2), plain(4 * 2 + 2)] as const;
+    await mockMapArt(page, [], [
+        { picture: a, name: 'A', seen: leftTop, places: [leftTop] },
+        { picture: b, name: 'B', seen: leftBottom, places: [leftBottom] },
+        { picture: c, name: 'C', seen: rightTop, places: [rightTop] },
+        { picture: d, name: 'D', seen: rightBottom, places: [rightBottom] },
+    ], [
+        { name: first, width: 1, height: 2, seen: leftTop, places: [leftTop], cells: [{ picture: a, rotation: 0 }, { picture: b, rotation: 0 }] },
+        { name: second, width: 1, height: 2, seen: rightTop, places: [rightTop], cells: [{ picture: c, rotation: 0 }, { picture: d, rotation: 0 }] },
+    ]);
+});
+
+When('I cancel the arrange dialog', async ({ page }) => {
+    await page.locator(ARRANGE).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.locator(ARRANGE)).toBeHidden();
 });

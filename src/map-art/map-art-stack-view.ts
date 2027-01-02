@@ -22,8 +22,8 @@ export interface StackEditContext {
     readonly historyUrl: string;
     /** The photos picked in arrange mode */
     readonly picked: () => readonly GalleryPicture[];
-    /** Draws the page again after a change */
-    readonly refresh: () => void;
+    /** Draws the page again after a change, revealing the photo that changed */
+    readonly refresh: (savedKey?: string) => void;
 }
 
 /**
@@ -42,7 +42,7 @@ async function restack(context: StackEditContext, pictures: readonly GalleryPict
         return;
     }
     showToast({ message: change.done });
-    context.refresh();
+    context.refresh(pictures[0]?.hash);
 }
 
 /**
